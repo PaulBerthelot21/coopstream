@@ -5,16 +5,15 @@ import Image from "next/image"
 import { StudioHeader, StudioModeSwitch, type StudioMode } from "@/components/studio/editor-chrome"
 import {
   Download,
+  LayoutTemplate,
+  Smartphone,
+  Tag,
   Undo2,
   Redo2,
   FilePlus2,
   Check,
   ImageIcon,
   Layers,
-  Lock,
-  LockOpen,
-  Eye,
-  EyeOff,
   ChevronDown,
   Settings2,
   ImagePlus,
@@ -28,6 +27,9 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { BadgeControls } from "@/components/thumbnails/badge-controls"
+import { TextSpacingControls } from "@/components/thumbnails/text-spacing-controls"
+import { ImageImport, LayerTools, CompositionLayers } from "@/components/thumbnails/layer-tools"
 import { StudioPreview } from "@/components/thumbnails/studio-preview"
 import { createStudioState, createBlankState } from "@/lib/thumbnails/studio"
 import { readDraft, saveDraft } from "@/lib/thumbnails/draft"
@@ -44,8 +46,6 @@ import {
 import { Input } from "@/components/ui/input"
 import {
   BADGE_PRESETS,
-  IMAGE_LAYER_LABELS,
-  IMAGE_LAYER_STACK,
   THUMBNAIL_DEMO_BACKGROUNDS,
   THUMBNAIL_DEMO_HEADS,
   THUMBNAIL_DEMO_PROPS,
@@ -61,7 +61,6 @@ import {
   getThumbnailFont,
   isImageLayerId,
   type BadgeVariant,
-  type ImageLayerId,
   type RelRect,
   type SelectedId,
   type TextItem,
@@ -111,11 +110,13 @@ function TextControls({
 }) {
   const patch = (partial: Partial<TextItem>) => onChange({ ...item, ...partial })
 
+  if (item.kind === "badge") return <BadgeControls item={item} onChange={onChange} />
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold">
-          {item.kind === "badge" ? "Badge" : "Texte"}
+          Texte
         </div>
         <Button type="button" size="sm" variant="destructive" onClick={onDelete}>
           <Trash2 className="mr-1.5 h-3.5 w-3.5" />
@@ -129,55 +130,14 @@ function TextControls({
         { label: "Lavande", color: "#d8b4fe", stroke: "transparent", mode: "solid" as const },
       ].map(style => <button type="button" key={style.label} onClick={() => patch({ color: style.color, stroke: style.stroke, fillMode: style.mode, strokeWidth: style.mode === "outline" ? 2.5 : 0, fontId: "lecalme", italic: true, tightTracking: true })} className="rounded-lg border border-primary/20 bg-primary/5 px-2 py-3 text-xs font-black uppercase italic text-foreground hover:bg-primary/15">{style.label}</button>)}</div>}
 
-      <Input
-        aria-label="Contenu du texte"
-        value={item.text}
-        onChange={(e) => patch({ text: e.target.value })}
-        placeholder={item.kind === "badge" ? "Label badge" : "Texte"}
-        className="h-10 text-base"
-      />
+      <label className="block space-y-2 text-xs font-medium">Ton texte<textarea aria-label="Contenu du texte" value={item.text} onChange={e => patch({ text: e.target.value })} rows={3} placeholder="Écris ton titre…" className="w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-primary" /></label>
+      <TextSpacingControls item={item} onChange={onChange} />
 
       <details className="group rounded-xl border border-border/60 bg-background/30">
         <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"><Settings2 className="h-3.5 w-3.5" />Réglages avancés<ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-open:rotate-180" /></summary>
         <div className="space-y-4 border-t border-border/50 p-3">
       <label className="block text-xs text-muted-foreground">Ombre du texte ({Math.round((item.shadow ?? .75) * 100)}%)<input type="range" min={0} max={1} step={.05} value={item.shadow ?? .75} onChange={e => patch({ shadow: Number(e.target.value) })} className="mt-2 w-full" /></label>
-      {item.kind === "badge" ? (
-        <div className="space-y-2">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            Type de badge
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {BADGE_PRESETS.map((b) => {
-              const active = item.badgeVariant === b.id
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  onClick={() =>
-                    patch({
-                      badgeVariant: b.id,
-                      text: b.label,
-                      color: b.fg,
-                    })
-                  }
-                  className={[
-                    "rounded-lg border px-2 py-2.5 text-center text-xs font-bold tracking-wide transition",
-                    active ? "ring-2 ring-white/80 ring-offset-2 ring-offset-background" : "",
-                  ].join(" ")}
-                  style={{
-                    background: b.bg,
-                    color: b.fg,
-                    borderColor: "transparent",
-                  }}
-                >
-                  {b.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      ) : (
-        <>
+      <>
           <div className="space-y-2">
             <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               Police · {getThumbnailFont(item.fontId).label}
@@ -332,7 +292,6 @@ function TextControls({
             />
           </label>
         </>
-      )}
         </div>
       </details>
 
@@ -498,6 +457,7 @@ export function ThumbnailEditor() {
       }
       return {
         ...prev,
+        images: prev.images?.map(image => image.id === id ? { ...image, rect } : image),
         texts: prev.texts.map((t) => (t.id === id ? { ...t, rect } : t)),
       }
     })
@@ -505,21 +465,8 @@ export function ThumbnailEditor() {
 
   const selectItem = React.useCallback((id: SelectedId | null) => {
     setSelected(id)
-    if (id && !isImageLayerId(id)) setPanel("edit")
+    if (id) setPanel("edit")
   }, [])
-
-  const patchImageLayer = (
-    id: ImageLayerId,
-    partial: Partial<ThumbnailEditorState["layers"][ImageLayerId]>,
-  ) => {
-    setState((prev) => ({
-      ...prev,
-      layers: {
-        ...prev.layers,
-        [id]: { ...prev.layers[id], ...partial },
-      },
-    }))
-  }
 
   const updateText = (id: string, next: TextItem) => {
     setState((prev) => ({
@@ -610,10 +557,11 @@ export function ThumbnailEditor() {
       <StudioModeSwitch value={mode} onChange={setMode} />
 
       {/* Workspace */}
-      <div className={`grid min-h-0 flex-1 items-start gap-3 ${mode === "edit" ? "xl:grid-cols-[300px_minmax(0,1fr)_300px]" : "mx-auto w-full max-w-[1200px]"}`}>
+      <div className={`grid min-h-0 flex-1 items-start gap-3 ${mode === "edit" ? "xl:grid-cols-[220px_minmax(0,1fr)_300px]" : "mx-auto w-full max-w-[1200px]"}`}>
       <section aria-label="Modèles prêts à personnaliser" className={`space-y-3 rounded-2xl border border-border/60 bg-card/60 p-3 xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`}>
-        <div className="px-1 py-1"><h2 className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground">Compositions</h2><p className="mt-1 text-[11px] text-muted-foreground">Tes images et tes titres suivent le modèle.</p></div>
-        <div className="grid grid-cols-2 gap-2 xl:max-h-[calc(100dvh-20rem)] xl:overflow-y-auto xl:pr-1">
+        <div className="px-1 py-1"><h2 className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground"><LayoutTemplate className="mr-2 inline h-4 w-4 text-primary" />Compositions</h2><p className="mt-1 text-[11px] text-muted-foreground">Tes images et tes titres suivent le modèle.</p></div>
+        <div className="grid grid-cols-2 gap-2 xl:grid-cols-1 xl:max-h-[calc(100dvh-20rem)] xl:overflow-y-auto xl:pr-1">
+          <TemplateCard id="blank" label="Vierge" description="Un fond vide, sans texte, image ni effet. À toi de composer." active={state.templateId === "blank"} onClick={() => setBlankOpen(true)} />
           {THUMBNAIL_TEMPLATES.filter(t => t.studio).map(t => (
             <TemplateCard key={t.id} id={t.id} label={t.label} description={t.description} active={state.templateId === t.id} onClick={() => {
               const next = createStudioState(t.id, state)
@@ -632,10 +580,10 @@ export function ThumbnailEditor() {
               {mode === "preview" ? "Aperçu du rendu final" : "Sélectionne · déplace · redimensionne"}
             </div>
             <div className="text-[11px] text-muted-foreground">
-              {mode === "preview" ? "Rendu final sans repères" : "Flèches : déplacer · Maj : accélérer"}
+              {mode === "preview" ? "Rendu final sans repères" : "Centrage magnétique · Alt : libre"}
             </div>
           </div>
-          <div className="flex min-h-[420px] flex-1 items-center justify-center bg-[#090c13] p-5 sm:p-8">
+          <div className="thumbnail-workspace flex min-h-[300px] flex-1 items-center justify-center p-4 sm:p-6">
             <div className="w-full max-w-[1280px]">
               <ThumbnailStage
                 canvasRef={canvasRef}
@@ -648,7 +596,7 @@ export function ThumbnailEditor() {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-4 py-3">
-            <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary" disabled={mode === "preview"} onClick={addText}><Plus className="mr-1 h-3 w-3" />Texte</Button><Button size="sm" variant="ghost" onClick={() => setMobilePreview(v => !v)}>{mobilePreview ? "Masquer l’aperçu mobile" : "Vérifier sur mobile"}</Button></div>
+            <div className="flex flex-wrap gap-2">{mode === "edit" && <><ImageImport setState={setState} onSelect={selectItem} /><Button size="sm" variant="secondary" onClick={() => setPanel("layers")}><Tag className="mr-1.5 h-4 w-4" />Badge</Button></>}<Button size="sm" variant="secondary" disabled={mode === "preview"} onClick={addText}><Plus className="mr-1 h-3 w-3" />Texte</Button><Button size="sm" variant="ghost" onClick={() => setMobilePreview(v => !v)}><Smartphone className="mr-1.5 h-4 w-4" />{mobilePreview ? "Masquer le mobile" : "Aperçu mobile"}</Button></div>
             <span className="text-[11px] text-muted-foreground">1280 × 720 · 16:9</span>
           </div>
           {mobilePreview && <div className="mx-auto mb-4 w-full max-w-[320px] overflow-hidden rounded-xl border border-border bg-card"><StudioPreview state={state} /><div className="p-3"><p className="text-sm font-semibold">{state.texts.filter(t => t.kind === "text").map(t => t.text).join(" ") || "Ta prochaine vidéo"}</p><p className="mt-1 text-xs text-muted-foreground">Aperçu de lisibilité</p></div></div>}
@@ -679,165 +627,12 @@ export function ThumbnailEditor() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4">
-            {panel === "layers" ? (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Images
-                  </div>
-                  {[...IMAGE_LAYER_STACK].reverse().map((id) => {
-                    const layer = state.layers[id]
-                    const active = selected === id
-                    return (
-                      <div
-                        key={id}
-                        className={[
-                          "flex items-center gap-2 rounded-xl border px-2.5 py-2",
-                          active
-                            ? "border-primary/50 bg-primary/10"
-                            : "border-border/60 bg-background/40",
-                        ].join(" ")}
-                      >
-                        <button
-                          type="button"
-                          className="min-w-0 flex-1 text-left text-sm font-medium"
-                          onClick={() => selectItem(id)}
-                        >
-                          {IMAGE_LAYER_LABELS[id]}
-                        </button>
-                        <Button type="button" size="sm" variant="ghost" className="h-8 w-8 shrink-0 p-0" aria-pressed={layer.visible} aria-label={`${layer.visible ? "Masquer" : "Afficher"} ${IMAGE_LAYER_LABELS[id]}`} title={layer.visible ? "Masquer le calque" : "Afficher le calque"} onClick={() => patchImageLayer(id, { visible: !layer.visible })}>{layer.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}</Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 w-8 p-0"
-                          aria-pressed={layer.locked}
-                          aria-label={`${layer.locked ? "Déverrouiller" : "Verrouiller"} ${IMAGE_LAYER_LABELS[id]}`}
-                          title={layer.locked ? "Déverrouiller le calque" : "Verrouiller le calque"}
-                          onClick={() =>
-                            patchImageLayer(id, { locked: !layer.locked })
-                          }
-                        >
-                          {layer.locked ? (
-                            <Lock className="h-3.5 w-3.5" />
-                          ) : (
-                            <LockOpen className="h-3.5 w-3.5" />
-                          )}
-                        </Button>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                <div className="space-y-3 border-t border-border/50 pt-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      Textes & badges
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={addText}
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" />
-                      Texte
-                    </Button>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2">
-                    {BADGE_PRESETS.map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => addBadge(b.id)}
-                        className="rounded-lg px-2 py-2 text-[11px] font-bold tracking-wide shadow-sm"
-                        style={{ background: b.bg, color: b.fg }}
-                      >
-                        + {b.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="space-y-2">
-                    {state.texts.length === 0 ? (
-                      <p className="text-[12px] text-muted-foreground">
-                        Aucun texte — ajoute un texte ou un badge.
-                      </p>
-                    ) : (
-                      [...state.texts].reverse().map((t) => {
-                        const active = selected === t.id
-                        const accent =
-                          t.kind === "badge"
-                            ? BADGE_PRESETS.find(
-                                (b) => b.id === t.badgeVariant,
-                              )?.bg
-                            : undefined
-                        return (
-                          <div
-                            key={t.id}
-                            className={[
-                              "flex items-center gap-2 rounded-xl border px-2.5 py-2",
-                              active
-                                ? "border-primary/50 bg-primary/10"
-                                : "border-border/60 bg-background/40",
-                            ].join(" ")}
-                          >
-                            <button
-                              type="button"
-                              className="min-w-0 flex-1 truncate text-left text-sm font-medium"
-                              onClick={() => selectItem(t.id)}
-                            >
-                              {t.kind === "badge" ? (
-                                <span
-                                  className="mr-1.5 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold"
-                                  style={{
-                                    background: accent,
-                                    color:
-                                      t.badgeVariant === "resume"
-                                        ? "#111"
-                                        : "#fff",
-                                  }}
-                                >
-                                  {t.text}
-                                </span>
-                              ) : (
-                                <>
-                                  <Type className="mr-1 inline h-3.5 w-3.5 opacity-70" />
-                                  {t.text || "Texte"}
-                                </>
-                              )}
-                            </button>
-                            <Button type="button" size="sm" variant="ghost" className="h-8 w-8 shrink-0 p-0" aria-pressed={t.visible} aria-label={`${t.visible ? "Masquer" : "Afficher"} ${t.text || "Texte"}`} title={t.visible ? "Masquer le calque" : "Afficher le calque"} onClick={() => updateText(t.id, { ...t, visible: !t.visible })}>{t.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}</Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 w-8 p-0"
-                              aria-pressed={t.locked}
-                              aria-label={`${t.locked ? "Déverrouiller" : "Verrouiller"} ${t.text || "Texte"}`}
-                              title={t.locked ? "Déverrouiller le calque" : "Verrouiller le calque"}
-                              onClick={() =>
-                                updateText(t.id, {
-                                  ...t,
-                                  locked: !t.locked,
-                                })
-                              }
-                            >
-                              {t.locked ? (
-                                <Lock className="h-3.5 w-3.5" />
-                              ) : (
-                                <LockOpen className="h-3.5 w-3.5" />
-                              )}
-                            </Button>
-                          </div>
-                        )
-                      })
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : null}
+            <div className="mb-5 rounded-xl border border-border/60 bg-background/40 p-3"><LayerTools state={state} setState={setState} selected={selected} onSelect={selectItem} /></div>
+            {panel === "layers" && <div className="mb-5"><CompositionLayers state={state} selected={selected} onSelect={setSelected} /></div>}
+            {panel === "layers" && <div className="space-y-4">
+              <button type="button" onClick={() => setSelected("background")} className="flex w-full items-center gap-2 rounded-xl border border-border/60 px-3 py-2.5 text-left text-xs"><ImageIcon className="h-4 w-4" />Fond de la composition</button>
+              <div className="space-y-3 border-t border-border/50 pt-4"><div className="flex items-center gap-2"><Tag className="h-4 w-4 text-primary" /><p className="text-xs font-semibold">Ajouter un badge</p></div><p className="text-[11px] leading-relaxed text-muted-foreground">Choisis un point de départ, puis personnalise sa forme et ses couleurs.</p><div className="grid grid-cols-2 gap-2">{BADGE_PRESETS.map(b => <button key={b.id} type="button" onClick={() => addBadge(b.id)} className="group space-y-3 rounded-xl border border-border/60 bg-background/40 p-3 text-left transition hover:border-primary/50 hover:bg-primary/5"><span className="flex items-center gap-2 rounded-md border border-white/10 bg-[#120e20] px-2 py-2 text-[10px] font-bold text-white"><span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: b.bg }} />{b.label}</span><span className="flex items-center justify-between text-[11px] text-muted-foreground">{b.label}<Plus className="h-3.5 w-3.5 text-primary" /></span></button>)}</div></div>
+            </div>}
 
             {panel === "edit" ? (
               selectedText ? (
@@ -850,8 +645,7 @@ export function ThumbnailEditor() {
                 <div className="space-y-3 py-6 text-center">
                   <Type className="mx-auto h-8 w-8 text-muted-foreground/60" />
                   <p className="text-sm text-muted-foreground">
-                    Sélectionne un texte ou un badge sur le canvas (ou dans
-                    Calques) pour l’éditer.
+                    Sélectionne un texte pour modifier son contenu. Les outils de placement sont juste au-dessus.
                   </p>
                   <div className="flex justify-center gap-2">
                     <Button type="button" size="sm" onClick={addText}>
@@ -1028,9 +822,9 @@ export function ThumbnailEditor() {
 }
 
 function TemplateCard({ id, label, description, active, onClick }: { id: string; label: string; description: string; active: boolean; onClick: () => void }) {
-  const preview = React.useMemo(() => createStudioState(id), [id])
+  const preview = React.useMemo(() => id === "blank" ? createBlankState() : createStudioState(id), [id])
   return <button type="button" onClick={onClick} aria-label={label} title={description} aria-pressed={active} className={`group min-w-0 overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary ${active ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-card hover:border-primary/50"}`}>
-    <div className="relative overflow-hidden"><StudioPreview state={preview} />{active && <span className="absolute right-2 top-2 rounded-full bg-primary p-1 text-primary-foreground"><Check className="h-3 w-3" /></span>}</div>
+    <div className="relative overflow-hidden"><StudioPreview state={preview} />{id === "blank" && <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><FilePlus2 className="h-8 w-8 text-white/40" /></span>}{active && <span className="absolute right-2 top-2 rounded-full bg-primary p-1 text-primary-foreground"><Check className="h-3 w-3" /></span>}</div>
     <div className="p-2"><p className="truncate text-xs font-semibold">{label}</p><p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">{description}</p></div>
   </button>
 }

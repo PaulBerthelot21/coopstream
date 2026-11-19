@@ -54,7 +54,25 @@ export type TextItem = {
   fillMode: TextFillMode
   /** Tracking négatif type intro (~ -0.04em) */
   tightTracking: boolean
+  verticalAlign?: "top" | "center" | "bottom"
+  paddingTop?: number
+  paddingBottom?: number
+  paddingX?: number
+  lineHeight?: number
+  letterSpacing?: number
   badgeVariant?: BadgeVariant
+  badgeStyle?: {
+    appearance?: "glass" | "solid" | "outline" | "soft"
+    background?: string
+    accent?: string
+    borderColor?: string
+    borderWidth?: number
+    radius?: number
+    padding?: number
+    opacity?: number
+    marker?: "square" | "dot" | "none"
+    tracking?: number
+  }
   shadow?: number
   rect: RelRect
   visible: boolean
@@ -91,7 +109,16 @@ export type ThumbnailTemplate = {
   }
 }
 
+export type FreeImageLayer = LayerState & {
+  id: string
+  name: string
+  url: string
+  fit: ImageFit
+}
+
 export type ThumbnailEditorState = {
+  images?: FreeImageLayer[]
+  layerOrder?: string[]
   templateId: string
   backgroundUrl: string | null
   headUrl: string | null

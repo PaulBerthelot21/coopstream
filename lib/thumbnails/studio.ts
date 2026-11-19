@@ -32,7 +32,7 @@ export function createStudioState(id: string, previous?: ThumbnailEditorState): 
 
 export function createBlankState(): ThumbnailEditorState {
   const base = defaultEditorState()
-  return { ...base, templateId: "blank", backgroundUrl: null, headUrl: null, propUrl: null, texts: [], titleBand: null,
+  return { ...base, templateId: "blank", images: [], layerOrder: [], backgroundUrl: null, headUrl: null, propUrl: null, texts: [], titleBand: null,
     layers: { ...base.layers, head: { ...base.layers.head, visible: false }, prop: { ...base.layers.prop, visible: false } },
     effects: { ...base.effects, leftShade: 0, textVeil: 0, vignette: 0, purpleWash: 0 },
   }

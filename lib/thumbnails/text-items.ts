@@ -51,6 +51,12 @@ export function createTextItem(
     visible: partial?.visible ?? true,
     locked: partial?.locked ?? false,
     shadow: partial?.shadow ?? .75,
+    verticalAlign: partial?.verticalAlign,
+    paddingTop: partial?.paddingTop,
+    paddingBottom: partial?.paddingBottom,
+    paddingX: partial?.paddingX,
+    lineHeight: partial?.lineHeight,
+    letterSpacing: partial?.letterSpacing,
   }
 }
 
@@ -64,7 +70,7 @@ export function createBadgeItem(
     kind: "badge",
     text: preset.label,
     fontId: "montserrat",
-    color: "#FFFFFF",
+    color: preset.fg,
     stroke: "transparent",
     strokeWidth: 0,
     sizeScale: 1,

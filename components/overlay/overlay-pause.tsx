@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { OverlayPortraitScene } from "./overlay-portrait-scene"
+import type { OverlayFormat } from "@/lib/overlay/format"
 import { motion } from "framer-motion"
 
 import { OverlayIntroParticles } from "@/components/overlay/overlay-intro-particles"
@@ -14,12 +16,14 @@ export function OverlayPause({
   subtitle = "",
   fx = "medium",
   preset = "default",
+  format = "landscape",
   coopstreamKey,
   channel,
 }: {
   title?: string
   subtitle?: string
   fx?: IntroFxLevel
+  format?: OverlayFormat
   preset?: OverlayPreset
   coopstreamKey?: string
   channel?: string
@@ -27,6 +31,7 @@ export function OverlayPause({
   if (preset === "lecalme-rebrand") {
     return (
       <OverlayIntroRebrand
+        format={format}
         variant="pause"
         subtitle={subtitle}
         coopstreamKey={coopstreamKey}
@@ -34,6 +39,8 @@ export function OverlayPause({
       />
     )
   }
+
+  if (format === "portrait") return <OverlayPortraitScene variant="pause" title={title} subtitle={subtitle} fx={fx} />
 
   return (
     <div className="pointer-events-none relative h-full w-full overflow-hidden bg-black">

@@ -4,7 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import { useOverlayPreset } from "./overlay-preset-provider"
 import { SOCIAL_PLATFORMS, CHIBI_VARIANTS, parseSocialPlatform, parseChibiVariant } from "@/lib/overlay/live-elements"
-import { Copy, Download } from "lucide-react"
+import { Copy, Download, Monitor, Smartphone } from "lucide-react"
+import type { OverlayFormat } from "@/lib/overlay/format"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -240,6 +241,7 @@ export function OverlaySelector({
   const [animateTitle, setAnimateTitle] = React.useState(true)
   const [animateChibi, setAnimateChibi] = React.useState(true)
   const [timerSeconds, setTimerSeconds] = React.useState("300")
+  const [sceneFormats, setSceneFormats] = React.useState<Record<string, OverlayFormat>>({})
   const [introSeconds, setIntroSeconds] = React.useState<string>("300")
   const [introSubtitle, setIntroSubtitle] = React.useState<string>("")
   const [introFx, setIntroFx] = React.useState<"low" | "medium" | "high" | "off">("medium")
@@ -498,6 +500,7 @@ export function OverlaySelector({
                   {o.href === "/overlay-social" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Réseau<select aria-label="Réseau social" value={socialPlatform} onChange={e => setSocialPlatform(parseSocialPlatform(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{SOCIAL_PLATFORMS.map(value => <option key={value} value={value}>{value === "youtube" ? "YouTube" : value === "tiktok" ? "TikTok" : value === "twitch" ? "Twitch" : "Instagram"}</option>)}</select></label><Input aria-label="Compte du réseau social" placeholder="@toncompte · vide = compte enregistré" value={socialHandle} onChange={e => setSocialHandle(e.target.value)} /></div>}
                   {o.href === "/overlay-chibi" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Variante<select aria-label="Variante du chibi" value={chibiVariant} onChange={e => setChibiVariant(parseChibiVariant(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{CHIBI_VARIANTS.map(value => <option key={value} value={value}>{({ goal: "Objectif", follow: "Follow", sub: "Sub", raid: "Raid" })[value]}</option>)}</select></label><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={animateChibi} onChange={e => setAnimateChibi(e.target.checked)} />Animation de flottement</label></div>}
                   {o.href === "/overlay-timer" && <label className="space-y-1 text-xs text-muted-foreground">Durée en secondes<Input aria-label="Durée du minuteur en secondes" type="number" min={0} max={86400} value={timerSeconds} onChange={e => setTimerSeconds(e.target.value)} /></label>}
+                  {["/overlay-intro", "/overlay-pause", "/overlay-outro"].includes(o.href) && <section className="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3" aria-label={`Format ${o.title}`}><p className="text-xs font-semibold">Format de diffusion</p><div role="group" aria-label={`Orientation ${o.title}`} className="grid grid-cols-2 gap-2">{([{ value: "landscape", label: "Paysage", icon: Monitor }, { value: "portrait", label: "Portrait mobile", icon: Smartphone }] as const).map(option => <Button key={option.value} size="sm" variant={(sceneFormats[o.href] ?? "landscape") === option.value ? "secondary" : "outline"} aria-pressed={(sceneFormats[o.href] ?? "landscape") === option.value} onClick={() => setSceneFormats(prev => ({ ...prev, [o.href]: option.value }))}><option.icon className="mr-1.5 h-4 w-4" />{option.label}</Button>)}</div><p className="text-[11px] text-muted-foreground">{sceneFormats[o.href] === "portrait" ? "OBS : 1080 × 1920 · 9:16 · composition verticale" : "OBS : 1920 × 1080 · 16:9"}</p></section>}
                   {o.href === "/overlay-intro" ? (
                     <div className="flex flex-col gap-2">
                       <div className="text-xs font-semibold text-muted-foreground">
@@ -622,6 +625,7 @@ export function OverlaySelector({
                         url.searchParams.set("preset", preset)
                       }
 
+                      if (["/overlay-intro", "/overlay-pause", "/overlay-outro"].includes(o.href) && sceneFormats[o.href] === "portrait") url.searchParams.set("format", "portrait")
                       if (o.href === "/overlay-brand-title") url.searchParams.set("animate", animateTitle ? "1" : "0")
                       if (o.href === "/overlay-social") {
                         url.searchParams.set("platform", socialPlatform)

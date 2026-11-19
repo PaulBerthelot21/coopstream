@@ -3,6 +3,7 @@
 import * as React from "react"
 import { motion } from "framer-motion"
 import styles from "./brand-title.module.css"
+import portraitStyles from "./overlay-portrait.module.css"
 
 function TitleWord({ children, from, meet, delay, className, style }: { children: React.ReactNode; from: number; meet: number; delay: number; className?: string; style?: React.CSSProperties }) {
   return <div className={`${styles.enter} w-fit ${className ?? ""}`} style={{ ...style, "--title-from": `${from}px`, "--title-drift": `${meet}px`, "--title-delay": `${delay}s`, "--title-idle-delay": `${delay + .75}s` } as React.CSSProperties}><span className={`${styles.drift} inline-block`}>{children}</span></div>
@@ -16,9 +17,18 @@ export function AnimatedChatSignature({ animated = true }: { animated?: boolean 
   </div>
 }
 
-export function OverlayIntroTitle({ variant = "intro", subtitle = "", animated = true }: { variant?: "intro" | "outro" | "pause"; subtitle?: string; animated?: boolean }) {
+export function OverlayIntroTitle({ variant = "intro", subtitle = "", animated = true, portrait = false }: { variant?: "intro" | "outro" | "pause"; subtitle?: string; animated?: boolean; portrait?: boolean }) {
   const isOutro = variant === "outro"
   const isPause = variant === "pause"
+  if (portrait) {
+    const words = isOutro ? ["MERCI", "D’AVOIR", "SUIVI"] : isPause ? ["PETITE", "PAUSE", "ON REVIENT", "BIENTÔT"] : ["LE", "CALME", "ARRIVE", "BIENTÔT"]
+    return <div data-intro-title data-title-layout="portrait" className={`${portraitStyles.title} ${animated ? "" : portraitStyles.still}`}>
+      <div className={portraitStyles.words} aria-label={words.join(" ")}>
+        {words.map((word, index) => <div key={word} aria-hidden="true" className={`${portraitStyles.line} ${index < 2 ? portraitStyles.outline : portraitStyles.solid} ${variant === "intro" && index === 1 ? portraitStyles.hero : ""} ${variant === "intro" && index === 0 ? portraitStyles.kicker : ""}`} style={{ "--word-delay": `${.12 + index * .14}s` } as React.CSSProperties}><span className={portraitStyles.drift}>{word}</span></div>)}
+      </div>
+      {subtitle.trim() && <p className={portraitStyles.subtitle}>{subtitle.trim()}</p>}
+    </div>
+  }
   const outlineStyle: React.CSSProperties = { color: "transparent", WebkitTextStroke: "2.5px rgba(255,255,255,.92)", textShadow: "0 8px 28px rgba(0,0,0,.45)" }
   return <div data-intro-title className={animated ? undefined : styles.still}>
               <div className="flex flex-col font-black uppercase italic leading-[0.82] tracking-[-0.04em]">

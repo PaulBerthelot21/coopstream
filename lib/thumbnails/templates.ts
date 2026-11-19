@@ -212,6 +212,16 @@ export const THUMBNAIL_TEMPLATES: ThumbnailTemplate[] = [
 ]
 
 export function getThumbnailTemplate(id: string): ThumbnailTemplate {
+  if (id === "blank") return {
+    id: "blank",
+    label: "Vierge",
+    description: "Une composition entièrement vide.",
+    background: { x: 0, y: 0, w: 1, h: 1 },
+    title: { x: .06, y: .2, w: .6, h: .3, style: { ...baseTitleStyle } },
+    head: { x: .5, y: .1, w: .5, h: .9, fit: "contain" },
+    prop: { x: .1, y: .1, w: .3, h: .3, fit: "contain" },
+    effects: { purpleWash: 0, textVeil: 0, leftShade: 0, vignette: 0, headShadow: false },
+  }
   return (
     THUMBNAIL_TEMPLATES.find((t) => t.id === id) ?? THUMBNAIL_TEMPLATES[0]!
   )

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { foregroundOrder } from "@/lib/thumbnails/layers"
 
 import {
   THUMB_H,
@@ -97,6 +98,7 @@ export function ThumbnailStage({
   onRectChange,
   preview = false,
 }: Props) {
+  const [guides, setGuides] = React.useState({ x: false, y: false })
   const stageRef = React.useRef<HTMLDivElement | null>(null)
   const dragRef = React.useRef<{
     id: SelectedId
@@ -132,8 +134,10 @@ export function ThumbnailStage({
               : "#EAB308"
           : undefined,
     }))
-    return [...imageItems, ...textItems]
-  }, [state.layers, state.texts, state.backgroundUrl, state.headUrl, state.propUrl])
+    const freeImages = (state.images ?? []).map(image => ({ ...image, label: image.name }))
+    const all = [...imageItems, ...freeImages, ...textItems]
+    return [all[0], ...foregroundOrder(state).map(id => all.find(item => item.id === id)!).filter(Boolean)]
+  }, [state])
 
   const clientToRel = React.useCallback((clientX: number, clientY: number) => {
     const el = stageRef.current
@@ -152,10 +156,17 @@ export function ThumbnailStage({
       const cur = clientToRel(e.clientX, e.clientY)
       const dx = cur.x - drag.originX
       const dy = cur.y - drag.originY
-      onRectChange(drag.id, applyHandle(drag.startRect, drag.handle, dx, dy))
+      const next = applyHandle(drag.startRect, drag.handle, dx, dy)
+      const snapX = drag.handle === "move" && !e.altKey && Math.abs(next.x + next.w / 2 - .5) < .008
+      const snapY = drag.handle === "move" && !e.altKey && Math.abs(next.y + next.h / 2 - .5) < .008
+      if (snapX) next.x = .5 - next.w / 2
+      if (snapY) next.y = .5 - next.h / 2
+      setGuides({ x: snapX, y: snapY })
+      onRectChange(drag.id, next)
     }
     const onUp = () => {
       dragRef.current = null
+      setGuides({ x: false, y: false })
     }
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerup", onUp)
@@ -174,7 +185,7 @@ export function ThumbnailStage({
       const item = items.find((i) => i.id === selected)
       if (!item || item.locked) return
       const tag = (e.target as HTMLElement | null)?.tagName
-      if (tag === "INPUT" || tag === "TEXTAREA") return
+      if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement | null)?.closest("[contenteditable=true],select")) return
 
       const step = e.shiftKey ? 0.02 : 0.005
       let { x, y } = item.rect
@@ -199,8 +210,9 @@ export function ThumbnailStage({
     e.preventDefault()
     e.stopPropagation()
     const item = items.find((i) => i.id === id)
-    if (!item || !item.visible || item.locked) return
+    if (!item || !item.visible) return
     onSelect(id)
+    if (item.locked) return
     const origin = clientToRel(e.clientX, e.clientY)
     dragRef.current = {
       id,
@@ -229,6 +241,7 @@ export function ThumbnailStage({
       {!preview && items.map((item) => {
         if (!item.visible) return null
         const isSel = selected === item.id
+        const text = state.texts.find(t => t.id === item.id)
         const r = item.rect
         const borderColor = isSel
           ? item.accent || "var(--primary)"
@@ -242,7 +255,7 @@ export function ThumbnailStage({
             className={[
               "group absolute box-border hover:ring-1 hover:ring-white/30",
               item.locked ? "cursor-not-allowed" : "cursor-move",
-              isSel ? "z-20" : "z-10",
+              "z-10",
             ].join(" ")}
             style={{
               left: `${r.x * 100}%`,
@@ -259,6 +272,7 @@ export function ThumbnailStage({
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(item.id) } }}
             onPointerDown={(e) => startDrag(e, item.id, "move")}
           >
+            {isSel && text?.kind === "text" && Boolean(text.paddingTop || text.paddingBottom || text.paddingX) && <div className="pointer-events-none absolute border border-dashed border-cyan-300/80 bg-cyan-300/5" style={{ top: `${Math.min(text.paddingTop ?? 0, r.h * THUMB_H) / (r.h * THUMB_H) * 100}%`, bottom: `${Math.min(text.paddingBottom ?? 0, r.h * THUMB_H) / (r.h * THUMB_H) * 100}%`, left: `${Math.min(text.paddingX ?? 0, r.w * THUMB_W / 2) / (r.w * THUMB_W) * 100}%`, right: `${Math.min(text.paddingX ?? 0, r.w * THUMB_W / 2) / (r.w * THUMB_W) * 100}%` }} />}
             <div
               className={`pointer-events-none absolute left-1 top-1 max-w-[90%] truncate rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${isSel ? "" : "opacity-0 group-hover:opacity-100"}`}
               style={{
@@ -277,7 +291,7 @@ export function ThumbnailStage({
                   <button
                     key={h.id}
                     type="button"
-                    aria-label={`Resize ${h.id}`}
+                    aria-label={`Redimensionner ${item.label} · ${h.id}`}
                     className={[
                       "absolute z-30 h-3 w-3 rounded-sm border border-white/80 shadow",
                       h.className,
@@ -293,6 +307,8 @@ export function ThumbnailStage({
         )
       })}
 
+      {!preview && guides.x && <div className="pointer-events-none absolute inset-y-0 left-1/2 z-40 border-l border-fuchsia-400" />}
+      {!preview && guides.y && <div className="pointer-events-none absolute inset-x-0 top-1/2 z-40 border-t border-fuchsia-400" />}
       {!preview && <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/55 px-2 py-1 text-[10px] text-white/75">
         Glisser · poignées · flèches (Shift = ×4)
         {selected && isImageLayerId(selected as string)

@@ -1,3 +1,4 @@
+import { foregroundOrder } from "./layers"
 import { getBadgePreset } from "@/lib/thumbnails/badges"
 import {
   ensureThumbnailFont,
@@ -183,6 +184,7 @@ function wrapLines(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
+  tracking = 0,
 ): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean)
   if (words.length === 0) return []
@@ -190,7 +192,7 @@ function wrapLines(
   let current = words[0]!
   for (let i = 1; i < words.length; i++) {
     const next = `${current} ${words[i]}`
-    if (ctx.measureText(next).width <= maxWidth) {
+    if (measureTrackedWidth(ctx, next, tracking) <= maxWidth) {
       current = next
     } else {
       lines.push(current)
@@ -220,6 +222,12 @@ function roundRect(
 }
 
 type DrawTextOpts = {
+  verticalAlign?: TextItem["verticalAlign"]
+  paddingTop?: number
+  paddingBottom?: number
+  paddingX?: number
+  lineHeight?: number
+  letterSpacing?: number
   shadow?: number
   fontId: string
   italic: boolean
@@ -288,7 +296,11 @@ function drawPlainText(
   opts: DrawTextOpts,
 ) {
   const font = getThumbnailFont(opts.fontId)
-  const box = toPx(rect)
+  const outer = toPx(rect)
+  const px = Math.min(opts.paddingX ?? 0, Math.max(0, (outer.w - 1) / 2))
+  const pt = Math.min(opts.paddingTop ?? 0, Math.max(0, outer.h - 1))
+  const pb = Math.min(opts.paddingBottom ?? 0, Math.max(0, outer.h - pt - 1))
+  const box = { x: outer.x + px, y: outer.y + pt, w: outer.w - px * 2, h: outer.h - pt - pb }
   const fontSize = Math.max(18, style.fontSize * sizeScale)
   const italic = opts.italic ? "italic " : ""
   ctx.font = `${italic}${font.weight} ${fontSize}px ${font.stack}`
@@ -297,13 +309,23 @@ function drawPlainText(
   ctx.miterLimit = 2
 
   const raw = opts.uppercase ? text.toUpperCase() : text
-  const trackingPx = opts.tightTracking ? fontSize * -0.04 : 0
+  const trackingPx = opts.letterSpacing ?? (opts.tightTracking ? fontSize * -0.04 : 0)
   const maxW = box.w * clamp01(style.maxWidth)
   const lineH =
-    fontSize * (opts.fillMode === "outline" ? 0.82 : style.lineHeight)
-  const lines = wrapLines(ctx, raw, maxW)
+    fontSize * (opts.lineHeight ?? (opts.fillMode === "outline" ? 0.82 : style.lineHeight))
+  const lines = raw.split("\n").flatMap(paragraph => paragraph.trim() ? wrapLines(ctx, paragraph, maxW, trackingPx) : [""])
   const blockH = lines.length * lineH
   let y = box.y + Math.max(0, (box.h - blockH) / 2)
+  if (opts.verticalAlign) {
+    // Position the visible glyphs, avoiding the invisible ascent above capital letters.
+    const metrics = lines.map(line => ctx.measureText(line || "M"))
+    const tops = metrics.map((m, i) => i * lineH - m.actualBoundingBoxAscent)
+    const bottoms = metrics.map((m, i) => i * lineH + m.actualBoundingBoxDescent)
+    const top = Math.min(...tops)
+    const inkHeight = Math.max(...bottoms) - top
+    const free = Math.max(0, box.h - inkHeight)
+    y = box.y - top + (opts.verticalAlign === "bottom" ? free : opts.verticalAlign === "center" ? free / 2 : 0)
+  }
 
   const outline = opts.fillMode === "outline"
   const fillColor = outline
@@ -363,50 +385,65 @@ function drawPlainText(
   }
 }
 
-function drawBadge(ctx: CanvasRenderingContext2D, item: TextItem) {
-  const preset = item.badgeVariant
-    ? getBadgePreset(item.badgeVariant)
-    : null
+export function drawBadge(ctx: CanvasRenderingContext2D, item: TextItem) {
+  const preset = getBadgePreset(item.badgeVariant ?? "rediff")
+  const style = item.badgeStyle ?? {}
+  const appearance = style.appearance ?? "glass"
   const box = toPx(item.rect)
-  const accent = preset?.bg ?? "#C41E3A"
+  if (box.w <= 0 || box.h <= 0) return
+  const accent = style.accent ?? preset.bg
   const font = getThumbnailFont(item.fontId || "montserrat")
-  const label = (item.uppercase ? item.text.toUpperCase() : item.text).trim()
-  const fontSize = Math.max(13, Math.min(box.h * 0.38, 22) * item.sizeScale)
-  const tracking = fontSize * 0.18
-  const radius = 4
-  const sq = Math.min(10, Math.max(8, box.h * 0.3))
-
-  ctx.font = `700 ${fontSize}px ${font.stack}`
-  const labelW = measureTrackedWidth(ctx, label || "BADGE", tracking)
-  const pillW = Math.min(box.w, 10 + sq + 8 + labelW + 14)
-  const pillH = Math.max(box.h, fontSize + 16)
-  const pillX = box.x
-  const pillY = box.y
-
-  // Fond verre sombre
-  roundRect(ctx, pillX, pillY, pillW, pillH, radius)
-  ctx.fillStyle = "rgba(8,6,14,0.72)"
-  ctx.fill()
-  roundRect(ctx, pillX, pillY, pillW, pillH, radius)
-  ctx.strokeStyle = "rgba(255,255,255,0.14)"
-  ctx.lineWidth = 1
-  ctx.stroke()
-
-  // Carré accent + label
-  const sqX = pillX + 10
-  const sqY = pillY + (pillH - sq) / 2
-  ctx.fillStyle = accent
-  ctx.fillRect(sqX, sqY, sq, sq)
-
-  ctx.font = `700 ${fontSize}px ${font.stack}`
+  const label = (item.uppercase ? item.text.toUpperCase() : item.text).trim() || "BADGE"
+  const padding = Math.min(style.padding ?? 14, box.w / 4)
+  const marker = style.marker ?? "square"
+  const markerSize = marker === "none" ? 0 : Math.min(12, box.h * .22)
+  const markerSpace = markerSize ? markerSize + 10 : 0
+  const available = Math.max(1, box.w - padding * 2 - markerSpace)
+  let fontSize = Math.max(1, Math.min(box.h * .5, 34) * item.sizeScale)
+  const trackingRatio = style.tracking ?? .12
+  ctx.save()
+  ctx.font = `${item.italic ? "italic " : ""}700 ${fontSize}px ${font.stack}`
+  const measured = measureTrackedWidth(ctx, label, fontSize * trackingRatio)
+  fontSize *= Math.min(1, available / Math.max(1, measured), Math.max(1, box.h - 8) / fontSize)
+  const tracking = fontSize * trackingRatio
+  ctx.font = `${item.italic ? "italic " : ""}700 ${fontSize}px ${font.stack}`
+  const textWidth = measureTrackedWidth(ctx, label, tracking)
+  const width = box.w
+  const height = box.h
+  const border = Math.min(style.borderWidth ?? 1, height / 2, width / 2)
+  const radius = Math.min(style.radius ?? 6, height / 2, width / 2)
+  ctx.globalAlpha = clamp01(style.opacity ?? 1)
+  if ((item.shadow ?? 0) > 0) {
+    ctx.shadowColor = `rgba(0,0,0,${clamp01(item.shadow ?? 0) * .6})`
+    ctx.shadowBlur = 20
+    ctx.shadowOffsetY = 5
+  }
+  roundRect(ctx, box.x + border / 2, box.y + border / 2, width - border, height - border, radius)
+  ctx.fillStyle = style.background ?? (appearance === "solid" ? accent : appearance === "soft" ? `${accent}33` : "rgba(8,6,14,0.72)")
+  if (appearance !== "outline") ctx.fill()
+  ctx.shadowColor = "transparent"
+  if (border > 0) {
+    ctx.strokeStyle = style.borderColor ?? (appearance === "outline" ? accent : "rgba(255,255,255,0.18)")
+    ctx.lineWidth = border
+    ctx.stroke()
+  }
+  const contentWidth = markerSpace + textWidth
+  const left = item.align === "center" ? (width - contentWidth) / 2 : item.align === "right" ? width - padding - contentWidth : padding
+  if (markerSize) {
+    const x = box.x + left
+    const y = box.y + (height - markerSize) / 2
+    ctx.fillStyle = accent
+    if (marker === "dot") { ctx.beginPath(); ctx.arc(x + markerSize / 2, y + markerSize / 2, markerSize / 2, 0, Math.PI * 2); ctx.fill() }
+    else ctx.fillRect(x, y, markerSize, markerSize)
+  }
   ctx.textBaseline = "middle"
-  ctx.fillStyle = "#FFFFFF"
-  let cursor = sqX + sq + 8
-  const ty = pillY + pillH / 2 + 0.5
-  for (const ch of label || "BADGE") {
-    ctx.fillText(ch, cursor, ty)
+  ctx.fillStyle = item.color || preset.fg
+  let cursor = box.x + left + markerSpace
+  for (const ch of label) {
+    ctx.fillText(ch, cursor, box.y + height / 2)
     cursor += ctx.measureText(ch).width + tracking
   }
+  ctx.restore()
 }
 
 export type ComposeInput = {
@@ -469,35 +506,6 @@ export async function composeThumbnailToCanvas(
     ctx.fillRect(b.x, b.y, b.w, b.h)
   }
 
-  const head = state.layers.head
-  if (head.visible && state.headUrl) {
-    try {
-      const img = await loadImage(state.headUrl)
-      const shadow = effects.headShadow
-        ? {
-            blur: effects.headShadowBlur,
-            opacity: effects.headShadowOpacity,
-          }
-        : null
-      drawFitted(ctx, img, head.rect, state.headFit, shadow, true)
-    } catch {
-      // ignore
-    }
-  }
-
-  const prop = state.layers.prop
-  if (prop.visible && state.propUrl) {
-    try {
-      const img = await loadImage(state.propUrl)
-      drawFitted(ctx, img, prop.rect, state.propFit, {
-        blur: 16,
-        opacity: 0.35,
-      })
-    } catch {
-      // ignore
-    }
-  }
-
   let episodePanel: HTMLCanvasElement | undefined
   if (template.episodePanel) {
     // Keep the white artwork separate: the episode digits remove only white,
@@ -527,8 +535,28 @@ export async function composeThumbnailToCanvas(
   }
 
   const episodeNumber = template.episodePanel ? state.texts.filter(item => item.kind === "text")[1] : undefined
-  for (const item of state.texts) {
-    if (!item.visible) continue
+  for (const id of foregroundOrder(state)) {
+    if (id === "head" || id === "prop") {
+      const layer = state.layers[id]
+      const url = id === "head" ? state.headUrl : state.propUrl
+      if (layer.visible && url) {
+        try {
+          const image = await loadImage(url)
+          const shadow = id === "head" ? (effects.headShadow ? { blur: effects.headShadowBlur, opacity: effects.headShadowOpacity } : null) : { blur: 16, opacity: .35 }
+          drawFitted(ctx, image, layer.rect, id === "head" ? state.headFit : state.propFit, shadow, id === "head")
+        } catch { /* An unavailable image does not prevent editing other layers. */ }
+      }
+      continue
+    }
+    const image = state.images?.find(layer => layer.id === id)
+    if (image) {
+      if (image.visible) {
+        try { drawFitted(ctx, await loadImage(image.url), image.rect, image.fit) } catch { /* Unavailable image. */ }
+      }
+      continue
+    }
+    const item = state.texts.find(text => text.id === id)
+    if (!item || !item.visible) continue
     if (item.kind === "badge") {
       drawBadge(ctx, item)
       continue
@@ -545,6 +573,12 @@ export async function composeThumbnailToCanvas(
     target.save()
     if (cutout) target.globalCompositeOperation = "destination-out"
     drawPlainText(target, item.text || "TEXTE", item.rect, cutout ? { ...style, color: "#000000", strokeWidth: 0 } : style, item.sizeScale, {
+      verticalAlign: item.verticalAlign,
+      paddingTop: item.paddingTop,
+      paddingBottom: item.paddingBottom,
+      paddingX: item.paddingX,
+      lineHeight: item.lineHeight,
+      letterSpacing: item.letterSpacing,
       fontId: item.fontId || "lecalme",
       italic: item.italic,
       uppercase: item.uppercase,

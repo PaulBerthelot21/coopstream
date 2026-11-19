@@ -188,3 +188,6 @@ body.overlay-body {
   background-size: 18px 18px;
 }
 .thumbnail-studio canvas { box-shadow: 0 16px 50px #00000030; }
+
+.thumbnail-workspace { background-color: #090c13; background-image: radial-gradient(#ffffff13 1px, transparent 1px); background-size: 18px 18px; }
+.thumbnail-studio button:focus-visible, .thumbnail-studio select:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }

@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { OverlayPortraitScene } from "./overlay-portrait-scene"
+import type { OverlayFormat } from "@/lib/overlay/format"
 import { motion } from "framer-motion"
 
 import { OverlayIntroCountdown } from "@/components/overlay/overlay-intro-countdown"
@@ -15,12 +17,14 @@ export function OverlayIntro({
   subtitle = "",
   fx = "medium",
   preset = "default",
+  format = "landscape",
   coopstreamKey,
   channel,
 }: {
   startSeconds?: number
   subtitle?: string
   fx?: IntroFxLevel
+  format?: OverlayFormat
   preset?: OverlayPreset
   coopstreamKey?: string
   channel?: string
@@ -28,6 +32,7 @@ export function OverlayIntro({
   if (preset === "lecalme-rebrand") {
     return (
       <OverlayIntroRebrand
+        format={format}
         startSeconds={startSeconds}
         subtitle={subtitle}
         coopstreamKey={coopstreamKey}
@@ -35,6 +40,8 @@ export function OverlayIntro({
       />
     )
   }
+
+  if (format === "portrait") return <OverlayPortraitScene variant="intro" startSeconds={startSeconds} subtitle={subtitle} fx={fx} />
 
   return (
     <div className="pointer-events-none relative h-full w-full overflow-hidden bg-black">

@@ -1,12 +1,13 @@
 "use client"
 
 import * as React from "react"
+import type { OverlayFormat } from "@/lib/overlay/format"
 import Image from "next/image"
 import { motion } from "framer-motion"
 import { SocialCard, TikTokIcon } from "@/components/overlay/overlay-social-card"
 import { OverlayIntroTitle } from "@/components/overlay/overlay-intro-title"
 import { FollowersCard } from "@/components/overlay/overlay-followers-card"
-import { Instagram, Youtube } from "lucide-react"
+import { Instagram, Twitch, Youtube } from "lucide-react"
 import { getOverlayPresetTheme } from "@/lib/overlay/presets"
 import { OverlayPlanning } from "@/components/overlay/overlay-planning"
 import { OverlayTwitchChat } from "@/components/overlay/overlay-twitch-chat"
@@ -86,7 +87,9 @@ export function OverlayIntroRebrand({
   coopstreamKey,
   channel,
   variant = "intro",
+  format = "landscape",
 }: {
+  format?: OverlayFormat
   startSeconds?: number
   subtitle?: string
   coopstreamKey?: string
@@ -261,6 +264,10 @@ export function OverlayIntroRebrand({
     handle: string
     icon: React.ReactNode
   }>
+  const portraitSocialCards = [
+    ...(channelNormalized ? [{ key: "tw", label: "Twitch", handle: `@${channelNormalized}`, icon: <Twitch className="h-5 w-5" /> }] : []),
+    ...socialCards,
+  ]
 
 
   return (
@@ -298,6 +305,16 @@ export function OverlayIntroRebrand({
         }}
       />
 
+      {format === "portrait" ? <div className="relative z-10 flex h-full flex-col gap-5 px-7 py-8">
+        <div className="flex h-[220px] shrink-0 items-center gap-2 overflow-visible">
+          <div className="w-[150px] shrink-0 overflow-visible"><FlyingChibi src={chibiSrc.goal} size={150} delay={.2} duration={9.5} flip={false} /></div>
+          <div className="min-w-0 flex-1 overflow-visible"><OverlayIntroTitle portrait variant={variant} subtitle={subtitle} /></div>
+        </div>
+        {!hideTimer && <div className="shrink-0 rounded-2xl border border-white/15 bg-black/40 px-6 py-4 text-center"><p className="mb-2 text-[11px] uppercase tracking-[.2em] text-white/60">Début du live dans</p><p className="text-6xl font-black tabular-nums text-white">{formatClock(remaining)}</p><div className="mt-3 h-1 overflow-hidden rounded-full bg-white/15"><div className="h-full transition-[width]" style={{ width: `${progress}%`, backgroundColor: accent }} /></div></div>}
+        <div className="shrink-0"><FollowersCard visual={visual} followersTotal={followersTotal} goalTarget={goalTarget} goalUnit={goalUnit} lastFollower={lastFollower} /></div>
+        {showPlanning ? <div className="flex min-h-0 flex-1 flex-col justify-center"><OverlayPlanning channel={channelNormalized || channel} coopstreamKey={coopstreamKey} preset="lecalme-rebrand" limit={3} /></div> : <div className="min-h-0 flex-1" aria-hidden />}
+        {portraitSocialCards.length > 0 && <div className="grid shrink-0 grid-cols-1 gap-2">{portraitSocialCards.map(card => <div key={card.key} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/20 bg-black/50 px-4 py-3 text-white"><span style={{ color: accent }}>{card.icon}</span><span className="w-20 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-white/60">{card.label}</span><span className="min-w-0 flex-1 truncate text-lg font-bold">{card.handle}</span></div>)}</div>}
+      </div> : <>
       {/* Contenu */}
       <div className="relative z-10 flex h-full w-full flex-col px-7 py-8 sm:px-12 sm:py-10">
         {/* Droite : followers (+ planning en outro, espaces égaux jusqu’aux réseaux) */}
@@ -435,6 +452,7 @@ export function OverlayIntroRebrand({
           )}
         </div>
       </div>
+      </>}
     </div>
   )
 }

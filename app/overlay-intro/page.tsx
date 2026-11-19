@@ -1,3 +1,5 @@
+import { OverlaySceneFrame } from "@/components/overlay/overlay-scene-frame"
+import { parseOverlayFormat } from "@/lib/overlay/format"
 import type { Metadata } from "next"
 
 import { OverlayBodyMode } from "@/components/overlay/overlay-body-mode"
@@ -14,6 +16,7 @@ export default async function OverlayIntroPage({
   searchParams?: Promise<{
     seconds?: string
     subtitle?: string
+    format?: string
     fx?: string
     preset?: string
     coopstreamKey?: string
@@ -40,7 +43,9 @@ export default async function OverlayIntroPage({
   return (
     <div className="h-dvh w-dvw bg-transparent pointer-events-none">
       <OverlayBodyMode />
+      <OverlaySceneFrame format={parseOverlayFormat(sp?.format)}>
       <OverlayIntro
+        format={parseOverlayFormat(sp?.format)}
         startSeconds={startSeconds}
         subtitle={subtitle}
         fx={fx}
@@ -48,6 +53,7 @@ export default async function OverlayIntroPage({
         coopstreamKey={coopstreamKey}
         channel={channel}
       />
+      </OverlaySceneFrame>
     </div>
   )
 }

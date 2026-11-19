@@ -1,3 +1,5 @@
+import { OverlaySceneFrame } from "@/components/overlay/overlay-scene-frame"
+import { parseOverlayFormat } from "@/lib/overlay/format"
 import type { Metadata } from "next"
 
 import { OverlayBodyMode } from "@/components/overlay/overlay-body-mode"
@@ -14,6 +16,7 @@ export default async function OverlayPausePage({
   searchParams?: Promise<{
     title?: string
     subtitle?: string
+    format?: string
     fx?: string
     preset?: string
     coopstreamKey?: string
@@ -38,7 +41,9 @@ export default async function OverlayPausePage({
   return (
     <div className="h-dvh w-dvw bg-transparent pointer-events-none">
       <OverlayBodyMode />
+      <OverlaySceneFrame format={parseOverlayFormat(sp?.format)}>
       <OverlayPause
+        format={parseOverlayFormat(sp?.format)}
         title={title || "Pause"}
         subtitle={subtitle}
         fx={fx}
@@ -46,6 +51,7 @@ export default async function OverlayPausePage({
         coopstreamKey={coopstreamKey}
         channel={channel}
       />
+      </OverlaySceneFrame>
     </div>
   )
 }
