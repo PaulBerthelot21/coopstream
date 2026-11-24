@@ -46,6 +46,7 @@ function TwitchLogo({ className }: { className?: string }) {
 const links = workspaces
 
 const OVERLAY_ONLY_PATHS = [
+  "/overlay-music",
   "/overlay-background",
   "/overlay-social",
   "/overlay-followers-summary",
@@ -54,6 +55,7 @@ const OVERLAY_ONLY_PATHS = [
   "/overlay-timer",
   "/overlay-defi-carrousel",
   "/overlay-chat",
+  "/overlay-comments",
   "/overlay-planning",
   "/overlay-camera",
   "/overlay-follower-goal",

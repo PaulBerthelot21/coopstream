@@ -59,6 +59,13 @@ const OVERLAYS: OverlayDef[] = [
     group: "live",
   },
   {
+    href: "/overlay-comments",
+    title: "Commentaires flottants",
+    description: "Messages Twitch en haut à droite : 3 items commentaire sans fond de panel, qui apparaissent puis disparaissent.",
+    hint: "Optionnel : `?channel=...&max=3&ttl=9000` (ttl en ms). Aperçu : `demo=1`. OBS : ~420 × 380, coin haut droit.",
+    group: "live",
+  },
+  {
     href: "/overlay-planning",
     title: "Planning",
     description: "Affiche les prochains lives du planning Twitch.",
@@ -68,9 +75,10 @@ const OVERLAYS: OverlayDef[] = [
   {
     href: "/overlay-camera",
     title: "Caméra",
-    description: "Habillage pour placer ta source vidéo (webcam / capture).",
-    hint: "Pas de config technique a faire dans l'app.",
+    description: "Cadre caméra carré, mêmes bordures Bryan que les commentaires (trou transparent pour la webcam).",
+    hint: "Par défaut carré (`aspect=1/1`). Aussi : `16/9`, `4/3`, `9/16`. OBS : PNG 1024×1024 ou source navigateur ~520 × 520.",
     group: "live",
+    pngUrl: "/overlays/lecalme-rebrand/camera-frame.png",
   },
   {
     href: "/overlay-follower-goal",
@@ -162,6 +170,7 @@ const OVERLAY_GROUP_STORAGE = "coopstream-overlay-group"
 const CHANNEL_OVERLAY_HREFS = new Set([
   "/overlay-followers-summary",
   "/overlay-chat",
+  "/overlay-comments",
   "/overlay-planning",
   "/overlay-follower-goal",
   "/overlay-last-follower",
@@ -362,6 +371,7 @@ export function OverlaySelector({
 
       if (
         (href === "/overlay-followers-summary" || href === "/overlay-chat" ||
+          href === "/overlay-comments" ||
           href === "/overlay-planning" ||
           href === "/overlay-follower-goal" ||
           href === "/overlay-last-follower" ||
@@ -492,7 +502,7 @@ export function OverlaySelector({
                     </div>
                   )}
                   {o.webmUrl && <Button asChild size="sm" variant="outline" className="self-start"><a href={o.webmUrl} download="le-calme-titre-anime.webm"><Download className="mr-2 h-4 w-4" />Exporter le titre complet animé · WebM transparent</a></Button>}
-                  {o.pngUrl && <Button asChild size="sm" variant="outline" className="self-start"><a href={o.pngUrl} download="fond-scene-chat-rebrand-1920x1080.png"><Download className="mr-2 h-4 w-4" />Exporter PNG · 1920 × 1080</a></Button>}
+                  {o.pngUrl && <Button asChild size="sm" variant="outline" className="self-start"><a href={o.pngUrl} download={o.href === "/overlay-camera" ? "camera-frame-rebrand-1024.png" : "fond-scene-chat-rebrand-1920x1080.png"}><Download className="mr-2 h-4 w-4" />{o.href === "/overlay-camera" ? "Exporter PNG · 1024 × 1024" : "Exporter PNG · 1920 × 1080"}</a></Button>}
                   {o.hint ? (
                     <div className="text-xs text-muted-foreground">{o.hint}</div>
                   ) : null}
@@ -608,6 +618,7 @@ export function OverlaySelector({
                       if (
                         preset !== "default" &&
                         (o.href === "/overlay-social" || o.href === "/overlay-followers-summary" || o.href === "/overlay-timer" || o.href === "/overlay-background" || o.href === "/overlay-chat" ||
+                          o.href === "/overlay-comments" ||
                           o.href === "/overlay-planning" ||
                           o.href === "/overlay-camera" ||
                           o.href === "/overlay-defi-carrousel" ||

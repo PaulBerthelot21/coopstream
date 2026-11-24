@@ -22,12 +22,12 @@ export default async function OverlayCameraPage({
     aspectRaw === "1/1" ||
     aspectRaw === "9/16"
       ? aspectRaw
-      : "4/3"
+      : "1/1"
 
   return (
-    <div className="flex h-dvh w-dvw items-center justify-center bg-transparent pointer-events-none p-10">
+    <div className="pointer-events-none flex h-dvh w-dvw items-center justify-center bg-transparent p-10">
       <OverlayBodyMode />
-      <div className="w-full max-w-[760px]">
+      <div className="aspect-square w-full max-w-[520px]">
         <OverlayCamera preset={presetFromQuery} aspect={aspect} />
       </div>
     </div>

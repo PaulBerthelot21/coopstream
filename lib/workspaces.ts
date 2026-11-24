@@ -9,6 +9,7 @@ export const workspaces = [
   ] },
   { href: "/studio", label: "Studio", links: [
     { href: "/studio", label: "Vue d’ensemble" },
+    { href: "/studio/music", label: "Musique" },
     { href: "/studio/thumbnails", label: "Miniatures YouTube" },
     { href: "/studio/planning", label: "Planning" },
     { href: "/studio/banners", label: "Bannières" },
