@@ -18,14 +18,14 @@ function getStore(): Store {
 const TTL_MS = 30_000
 
 export function setOverlayTestEvent(scopeKey: string, event: OverlayTestEvent) {
-  getStore().byKey.set(scopeKey || "global", event)
+  getStore().byKey.set(scopeKey, event)
 }
 
 export function getOverlayTestEvent(scopeKey: string): OverlayTestEvent | null {
-  const event = getStore().byKey.get(scopeKey || "global")
+  const event = getStore().byKey.get(scopeKey)
   if (!event) return null
   if (Date.now() - event.at > TTL_MS) {
-    getStore().byKey.delete(scopeKey || "global")
+    getStore().byKey.delete(scopeKey)
     return null
   }
   return event

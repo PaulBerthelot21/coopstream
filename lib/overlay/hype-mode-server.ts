@@ -16,9 +16,9 @@ function getStore(): Store {
 }
 
 export function setHypeMode(scopeKey: string, state: HypeModeState) {
-  getStore().byKey.set(scopeKey || "global", state)
+  getStore().byKey.set(scopeKey, state)
 }
 
 export function getHypeMode(scopeKey: string): HypeModeState | null {
-  return getStore().byKey.get(scopeKey || "global") ?? null
+  return getStore().byKey.get(scopeKey) ?? null
 }

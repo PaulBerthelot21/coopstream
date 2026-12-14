@@ -118,11 +118,12 @@ export function OverlayWheelText({
     }
     window.addEventListener("storage", onStorage)
 
-    const scope = coopstreamKey?.trim() || "global"
+    const scope = coopstreamKey?.trim() ?? ""
     const poll = async () => {
+      if (!scope) return
       try {
         const qp = new URLSearchParams({
-          scopeKey: scope,
+          coopstreamKey: scope,
           since: String(lastRemoteSpinAtRef.current),
         })
         const res = await fetch(`/api/overlay/wheel-spin?${qp.toString()}`, {

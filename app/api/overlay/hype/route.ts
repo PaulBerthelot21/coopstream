@@ -1,32 +1,33 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { createHypeModeState } from "@/lib/overlay/hype-mode"
+import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { getHypeMode, setHypeMode } from "@/lib/overlay/hype-mode-server"
 
 export async function POST(req: NextRequest) {
-  let body: { enabled?: boolean; scopeKey?: string }
+  let body: { enabled?: boolean; coopstreamKey?: string }
   try {
     body = (await req.json()) as typeof body
   } catch {
     return NextResponse.json({ error: "json invalide" }, { status: 400 })
   }
 
+  const room = await requireRoomKey(body.coopstreamKey)
+  if (!room.ok) return room.response
+
   if (typeof body.enabled !== "boolean") {
     return NextResponse.json({ error: "enabled requis" }, { status: 400 })
   }
 
-  const scopeKey = (body.scopeKey ?? "").trim() || "global"
   const state = createHypeModeState(body.enabled)
-  setHypeMode(scopeKey, state)
-  if (scopeKey !== "global") setHypeMode("global", state)
+  setHypeMode(room.key, state)
 
   return NextResponse.json({ ok: true, state })
 }
 
 export async function GET(req: NextRequest) {
-  const scopeKey =
-    req.nextUrl.searchParams.get("scopeKey")?.trim() || "global"
-  const state = getHypeMode(scopeKey)
+  const scopeKey = readKeyFromSearchParams(req)
+  const state = scopeKey ? getHypeMode(scopeKey) : null
   return NextResponse.json({
     state: state ?? { enabled: false, at: 0 },
   })

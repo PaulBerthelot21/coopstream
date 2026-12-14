@@ -48,31 +48,23 @@ export function OverlayTestPanel() {
 
       setBusy(kind)
       try {
-        const scopeKey = coopstreamKey.trim() || "global"
+        const roomKey = coopstreamKey.trim()
+        if (!roomKey) {
+          toast.error("coopstreamKey requise")
+          return
+        }
         const res = await fetch("/api/overlay/test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             kind,
             displayName: event.displayName,
-            scopeKey,
+            coopstreamKey: roomKey,
           }),
         })
         if (!res.ok) {
           toast.error("Échec API test")
           return
-        }
-        // Aussi sur global pour les overlays sans coopstreamKey
-        if (scopeKey !== "global") {
-          await fetch("/api/overlay/test", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind,
-              displayName: event.displayName,
-              scopeKey: "global",
-            }),
-          })
         }
         toast.success(`${OVERLAY_TEST_KINDS.find((k) => k.id === kind)?.label} déclenché`)
       } catch {

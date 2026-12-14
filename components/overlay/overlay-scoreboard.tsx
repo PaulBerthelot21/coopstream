@@ -16,9 +16,14 @@ export function OverlayScoreboard({
 
   React.useEffect(() => {
     let alive = true
+    const key = coopstreamKey?.trim()
     const load = async () => {
+      if (!key) return
       try {
-        const res = await fetch("/api/gsi/state", { cache: "no-store" })
+        const res = await fetch(
+          `/api/gsi/state?coopstreamKey=${encodeURIComponent(key)}`,
+          { cache: "no-store" },
+        )
         if (!res.ok) return
         const data = (await res.json()) as { snapshot?: Cs2GsiSnapshot | null }
         if (alive) setSnapshot(data.snapshot ?? null)
@@ -34,7 +39,7 @@ export function OverlayScoreboard({
       alive = false
       window.clearInterval(id)
     }
-  }, [])
+  }, [coopstreamKey])
 
   const ready = Boolean(snapshot && snapshot.at > 0)
 

@@ -14,7 +14,7 @@ const POLL_MS = 1500
 export function useHypeMode(scopeKey?: string) {
   const [enabled, setEnabled] = React.useState(false)
   const lastSeenAtRef = React.useRef(0)
-  const scope = scopeKey?.trim() || "global"
+  const scope = scopeKey?.trim() ?? ""
 
   React.useEffect(() => {
     const apply = (state: HypeModeState) => {
@@ -46,8 +46,9 @@ export function useHypeMode(scopeKey?: string) {
     window.addEventListener("storage", onStorage)
 
     const poll = async () => {
+      if (!scope) return
       try {
-        const qp = new URLSearchParams({ scopeKey: scope })
+        const qp = new URLSearchParams({ coopstreamKey: scope })
         const res = await fetch(`/api/overlay/hype?${qp.toString()}`, {
           cache: "no-store",
         })

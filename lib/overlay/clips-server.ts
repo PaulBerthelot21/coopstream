@@ -17,7 +17,7 @@ const MAX_ITEMS = 12
 const TTL_MS = 10 * 60_000
 
 export function pushClipItem(scopeKey: string, item: ClipItem) {
-  const key = scopeKey || "global"
+  const key = scopeKey
   const current = getStore().byKey.get(key) ?? []
   const next = [item, ...current]
     .filter((c) => Date.now() - c.at < TTL_MS)
@@ -27,7 +27,7 @@ export function pushClipItem(scopeKey: string, item: ClipItem) {
 }
 
 export function listClipItems(scopeKey: string): ClipItem[] {
-  const key = scopeKey || "global"
+  const key = scopeKey
   const current = getStore().byKey.get(key) ?? []
   const next = current.filter((c) => Date.now() - c.at < TTL_MS)
   getStore().byKey.set(key, next)
