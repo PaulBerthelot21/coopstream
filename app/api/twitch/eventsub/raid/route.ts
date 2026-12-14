@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { resolveTwitchAuthContext } from "@/lib/twitch/request-auth"
 import {
-  ensureValidTwitchAccessToken,
   forceRefreshTwitchAccessToken,
 } from "@/lib/twitch-token-refresh"
 
@@ -29,45 +27,12 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const clientId = process.env.TWITCH_CLIENT_ID
-  const envToken = process.env.TWITCH_ACCESS_TOKEN
-
-  let dbUserId: string | undefined
-  try {
-    const session = await auth.api.getSession({ headers: req.headers })
-    if (session?.user?.id) dbUserId = session.user.id
-  } catch {
-    // ignore
+  const authContext = await resolveTwitchAuthContext(req, coopstreamKeyRaw)
+  if (!authContext.ok) {
+    return authContext.response
   }
-
-  if (!dbUserId && coopstreamKeyRaw) {
-    try {
-      const room = await prisma.coopStreamRoom.findUnique({
-        where: { key: coopstreamKeyRaw },
-        select: { userId: true },
-      })
-      if (room?.userId) dbUserId = room.userId
-    } catch {
-      // ignore
-    }
-  }
-
-  let bearer: string | undefined
-  if (dbUserId) {
-    bearer = (await ensureValidTwitchAccessToken(dbUserId)) ?? undefined
-  }
-  if (!bearer && envToken) bearer = envToken
-
-  if (!clientId || !bearer) {
-    return NextResponse.json(
-      {
-        error: "config",
-        message:
-          "Token Twitch introuvable (connecte-toi ou passe `coopstreamKey`).",
-      },
-      { status: 503 },
-    )
-  }
+  const { clientId, userId, envToken, canUseGlobalFallback } = authContext.value
+  let bearer = authContext.value.bearer
 
   const login = channelRaw.replace(/^#/, "").toLowerCase()
 
@@ -84,12 +49,23 @@ export async function POST(req: NextRequest) {
     )
 
   let userRes = await helixUsers(bearer)
-  if (!userRes.ok && userRes.status === 401 && dbUserId) {
-    const refreshed = await forceRefreshTwitchAccessToken(dbUserId)
+  if (!userRes.ok && userRes.status === 401) {
+    const refreshed = await forceRefreshTwitchAccessToken(userId)
     if (refreshed && refreshed !== bearer) {
       bearer = refreshed
       userRes = await helixUsers(bearer)
     }
+  }
+
+  if (
+    !userRes.ok &&
+    userRes.status === 401 &&
+    canUseGlobalFallback &&
+    envToken &&
+    envToken !== bearer
+  ) {
+    bearer = envToken
+    userRes = await helixUsers(bearer)
   }
 
   if (!userRes.ok) {
