@@ -22,7 +22,7 @@ export function useOverlayTestEvent(
 ) {
   const onEventRef = React.useRef(onEvent)
   const lastSeenAtRef = React.useRef(0)
-  const scope = scopeKey?.trim() || "global"
+  const scope = scopeKey?.trim() ?? ""
 
   React.useEffect(() => {
     onEventRef.current = onEvent
@@ -58,9 +58,10 @@ export function useOverlayTestEvent(
     window.addEventListener("storage", onStorage)
 
     const poll = async () => {
+      if (!scope) return
       try {
         const qp = new URLSearchParams({
-          scopeKey: scope,
+          coopstreamKey: scope,
           since: String(lastSeenAtRef.current),
         })
         const res = await fetch(`/api/overlay/test?${qp.toString()}`, {

@@ -4,6 +4,8 @@
  * CS2 POST -> http://127.0.0.1:3001
  * puis forward vers Next /api/gsi/ingest
  *
+ * Clé room : `GSI_COOPSTREAM_KEY` (header x-coopstream-key) ou `auth.token` du cfg CS2.
+ *
  * Config CS2 (cfg/gamestate_integration_coopstream.cfg) :
  *   "CoopStream GSI"
  *   {
@@ -28,6 +30,7 @@ import http from "node:http"
 const PORT = Number(process.env.GSI_PORT || 3001)
 const NEXT_INGEST =
   process.env.GSI_NEXT_INGEST || "http://127.0.0.1:3000/api/gsi/ingest"
+const COOPSTREAM_KEY = (process.env.GSI_COOPSTREAM_KEY || "").trim()
 
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
@@ -49,7 +52,10 @@ const server = http.createServer(async (req, res) => {
   try {
     await fetch(NEXT_INGEST, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(COOPSTREAM_KEY ? { "x-coopstream-key": COOPSTREAM_KEY } : {}),
+      },
       body: raw.length ? raw : Buffer.from("{}"),
     })
   } catch (error) {

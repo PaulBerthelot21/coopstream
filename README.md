@@ -28,7 +28,10 @@ Note : pendant la phase `next build`, l’application applique des fallbacks con
 
 - Télécommande potes : `/remote?coopstreamKey=...`
 - Mode hype : bouton **Hype** dans la nav (tous les overlays qui montent `HypeFx`)
-- CS2 HUD : `/overlay-scoreboard` + `npm run dev:gsi` (port 3001 → `/api/gsi/ingest`)
+- CS2 HUD : `/overlay-scoreboard?coopstreamKey=...` + `GSI_COOPSTREAM_KEY=... npm run dev:gsi` (port 3001 → `/api/gsi/ingest`, clé aussi acceptée via `auth.token` du cfg CS2)
 - Roue channel points : reward Twitch dont le titre contient `roue` / `wheel` / `défi`
 - Wall de clips : `/overlay-clips-wall` (envoi depuis `/remote`)
 - Export OBS : bouton **Export OBS** dans `/overlay`
+### Sécurité des routes live
+
+Les POST `/api/overlay/{hype,clips,wheel-spin,test}` et `/api/gsi/ingest` exigent une `coopstreamKey` valide (room Prisma existante), sinon 401. Les events sont stockés uniquement par key (plus de scope `global`) ; les GET de poll prennent `?coopstreamKey=` et renvoient vide sans key.

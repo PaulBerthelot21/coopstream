@@ -14,10 +14,19 @@ import { useHypeMode } from "@/lib/overlay/use-hype-mode"
 const COOPSTREAM_KEY_STORAGE = "coopstream-last-coopstreamKey"
 
 export function HypeSwitch() {
-  const enabled = useHypeMode()
+  const [storedKey, setStoredKey] = React.useState("")
+  const enabled = useHypeMode(storedKey)
   const [busy, setBusy] = React.useState(false)
   const [optimistic, setOptimistic] = React.useState<boolean | null>(null)
   const shown = optimistic ?? enabled
+
+  React.useEffect(() => {
+    try {
+      setStoredKey(window.localStorage.getItem(COOPSTREAM_KEY_STORAGE)?.trim() ?? "")
+    } catch {
+      // ignore
+    }
+  }, [])
 
   const toggle = React.useCallback(async () => {
     const next = !shown
@@ -26,18 +35,24 @@ export function HypeSwitch() {
     const state = createHypeModeState(next)
     publishHypeMode(state)
 
-    let scopeKey = "global"
+    let coopstreamKey = ""
     try {
-      scopeKey = window.localStorage.getItem(COOPSTREAM_KEY_STORAGE)?.trim() || "global"
+      coopstreamKey = window.localStorage.getItem(COOPSTREAM_KEY_STORAGE)?.trim() ?? ""
     } catch {
       // ignore
+    }
+    if (!coopstreamKey) {
+      toast.error("coopstreamKey requise pour le mode hype")
+      setOptimistic(null)
+      setBusy(false)
+      return
     }
 
     try {
       const res = await fetch("/api/overlay/hype", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: next, scopeKey }),
+        body: JSON.stringify({ enabled: next, coopstreamKey }),
       })
       if (!res.ok) {
         toast.error("Impossible d’activer le mode hype")

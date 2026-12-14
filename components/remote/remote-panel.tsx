@@ -114,30 +114,23 @@ export function RemotePanel({
       publishOverlayTestEvent(event)
       setBusy(kind)
       try {
-        const scopeKey = coopstreamKey.trim() || "global"
+        const roomKey = coopstreamKey.trim()
+        if (!roomKey) {
+          toast.error("coopstreamKey requise")
+          return
+        }
         const res = await fetch("/api/overlay/test", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             kind,
             displayName: event.displayName,
-            scopeKey,
+            coopstreamKey: roomKey,
           }),
         })
         if (!res.ok) {
           toast.error("Échec du déclenchement")
           return
-        }
-        if (scopeKey !== "global") {
-          await fetch("/api/overlay/test", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind,
-              displayName: event.displayName,
-              scopeKey: "global",
-            }),
-          })
         }
         setLastFired(`${ACTIONS.find((a) => a.id === kind)?.label ?? kind} · ${event.displayName}`)
         toast.success("Envoyé sur le live")
@@ -175,12 +168,16 @@ export function RemotePanel({
     })
     publishWheelSpinEvent(event)
     try {
-      const scopeKey = coopstreamKey.trim() || "global"
+      const roomKey = coopstreamKey.trim()
+      if (!roomKey) {
+        toast.error("coopstreamKey requise")
+        return
+      }
       const res = await fetch("/api/overlay/wheel-spin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scopeKey,
+          coopstreamKey: roomKey,
           reason: "remote",
           displayName,
         }),
@@ -212,12 +209,16 @@ export function RemotePanel({
     })
     publishClipItem(item)
     try {
-      const scopeKey = coopstreamKey.trim() || "global"
+      const roomKey = coopstreamKey.trim()
+      if (!roomKey) {
+        toast.error("coopstreamKey requise")
+        return
+      }
       const res = await fetch("/api/overlay/clips", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scopeKey,
+          coopstreamKey: roomKey,
           url: item.url,
           caption: item.caption,
           from: item.from,

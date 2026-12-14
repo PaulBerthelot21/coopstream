@@ -35,7 +35,7 @@ export function OverlayClipsWall({
   }, [active])
 
   React.useEffect(() => {
-    const scope = coopstreamKey?.trim() || "global"
+    const scope = coopstreamKey?.trim() ?? ""
 
     let bc: BroadcastChannel | null = null
     try {
@@ -59,9 +59,10 @@ export function OverlayClipsWall({
     window.addEventListener("storage", onStorage)
 
     const poll = async () => {
+      if (!scope) return
       try {
         const res = await fetch(
-          `/api/overlay/clips?scopeKey=${encodeURIComponent(scope)}`,
+          `/api/overlay/clips?coopstreamKey=${encodeURIComponent(scope)}`,
           { cache: "no-store" },
         )
         if (!res.ok) return

@@ -103,15 +103,18 @@ export function useChannelPointsWheel({
             displayName,
           })
           publishWheelSpinEvent(event)
-          void fetch("/api/overlay/wheel-spin", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              scopeKey: coopstreamKey?.trim() || "global",
-              reason: "channel_points",
-              displayName,
-            }),
-          }).catch(() => {})
+          const roomKey = coopstreamKey?.trim()
+          if (roomKey) {
+            void fetch("/api/overlay/wheel-spin", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                coopstreamKey: roomKey,
+                reason: "channel_points",
+                displayName,
+              }),
+            }).catch(() => {})
+          }
           onRedeemRef.current?.(displayName)
         } catch {
           // ignore
