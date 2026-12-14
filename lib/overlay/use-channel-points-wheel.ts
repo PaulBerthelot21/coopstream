@@ -2,6 +2,8 @@
 
 import * as React from "react"
 
+import type { WheelEventSubStatus } from "@/lib/overlay/heartbeat"
+import { setWheelEventSubStatus } from "@/lib/overlay/wheel-status"
 import {
   createWheelSpinEvent,
   publishWheelSpinEvent,
@@ -30,6 +32,7 @@ export function useChannelPointsWheel({
   coopstreamKey?: string
   onRedeem?: (displayName: string) => void
 }) {
+  const [status, setStatus] = React.useState<WheelEventSubStatus | null>(null)
   const onRedeemRef = React.useRef(onRedeem)
   React.useEffect(() => {
     onRedeemRef.current = onRedeem
@@ -42,9 +45,20 @@ export function useChannelPointsWheel({
     let closed = false
     let ws: WebSocket | null = null
     let reconnectTimer: number | null = null
+    let hasConnectedOnce = false
+
+    const report = (next: WheelEventSubStatus, detail?: string) => {
+      setWheelEventSubStatus(next)
+      setStatus(next)
+      if (next === "reconnecting" || next === "error") {
+        console.warn(`[wheel] EventSub ${next}${detail ? ` (${detail})` : ""}`)
+      }
+    }
 
     const connect = () => {
       if (closed) return
+      if (!hasConnectedOnce) report("connecting")
+      hasConnectedOnce = true
       ws = new WebSocket(EVENTSUB_WS)
       ws.onmessage = (ev) => {
         try {
@@ -72,7 +86,20 @@ export function useChannelPointsWheel({
                 channel: login,
                 coopstreamKey: coopstreamKey?.trim() || undefined,
               }),
-            }).catch(() => {})
+            })
+              .then((res) => {
+                if (closed) return
+                if (res.ok) report("subscribed")
+                else report("error", `souscription HTTP ${res.status}`)
+              })
+              .catch(() => {
+                if (!closed) report("error", "souscription injoignable")
+              })
+            return
+          }
+
+          if (type === "revocation") {
+            report("error", "souscription révoquée")
             return
           }
 
@@ -121,8 +148,13 @@ export function useChannelPointsWheel({
         }
       }
 
+      ws.onerror = () => {
+        if (!closed) console.warn("[wheel] EventSub websocket en erreur")
+      }
+
       ws.onclose = () => {
         if (closed) return
+        report("reconnecting")
         reconnectTimer = window.setTimeout(connect, 3000)
       }
     }
@@ -130,6 +162,7 @@ export function useChannelPointsWheel({
     connect()
     return () => {
       closed = true
+      setWheelEventSubStatus(null)
       if (reconnectTimer != null) window.clearTimeout(reconnectTimer)
       try {
         ws?.close()
@@ -138,4 +171,6 @@ export function useChannelPointsWheel({
       }
     }
   }, [channel, coopstreamKey])
+
+  return status
 }

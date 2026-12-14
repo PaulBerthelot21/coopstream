@@ -35,3 +35,19 @@ Note : pendant la phase `next build`, l’application applique des fallbacks con
 ### Sécurité des routes live
 
 Les POST `/api/overlay/{hype,clips,wheel-spin,test}` et `/api/gsi/ingest` exigent une `coopstreamKey` valide (room Prisma existante), sinon 401. Les events sont stockés uniquement par key (plus de scope `global`) ; les GET de poll prennent `?coopstreamKey=` et renvoient vide sans key.
+
+### Statut overlay et heartbeat
+
+- Les sources OBS `/overlay-*` ouvertes avec `?coopstreamKey=...` envoient un ping toutes les 10 s à `POST /api/overlay/heartbeat` (room Prisma valide requise).
+- `/remote` interroge `GET /api/overlay/heartbeat?coopstreamKey=...` toutes les 5 s et affiche « Overlay connecté · dernier ping … » (hors ligne au-delà de 30 s sans ping).
+- Le ping transporte aussi l’état EventSub de la roue channel points (`connecting`, `subscribed`, `reconnecting`, `error`) : `/remote` affiche un toast d’avertissement en cas de reconnexion ou d’erreur, et l’overlay logge `[wheel] EventSub …` en console.
+
+### Limites de l’état live (en mémoire)
+
+Hype, clips, events de test, spins de roue, GSI CS2 et heartbeats sont stockés en mémoire du process Node (`globalThis`), indexés par `coopstreamKey` :
+
+- perdus à chaque redémarrage/déploiement (le hype repasse à off, le wall de clips est vide, l’état heartbeat repart de « aucun ping ») ;
+- non partagés entre instances : en serverless ou multi-instance (ex. Vercel), un POST et le GET suivant peuvent tomber sur des instances différentes. Prévoir un seul process (`next start`) ou une persistance externe (Prisma/Redis) pour ce mode de déploiement ;
+- clips : 12 items max, TTL 10 min.
+
+Persistance Prisma de l’état live (hype on/off, clips récents) : non faite à ce stade.

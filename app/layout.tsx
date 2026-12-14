@@ -8,6 +8,7 @@ import { OverlaySettingsProvider } from "@/components/overlay/overlay-settings-p
 import localFont from "next/font/local";
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { OverlayPresetProvider } from "@/components/overlay/overlay-preset-provider"
+import { OverlayHeartbeat } from "@/components/overlay/overlay-heartbeat"
 
 const geistSans = localFont({
   src: "../public/fonts/geist/geist-latin.woff2",
@@ -46,6 +47,7 @@ export default function RootLayout({
             <OverlaySettingsProvider>
               <OverlayPresetProvider>
               <SiteNav />
+              <OverlayHeartbeat />
               {children}
               <Toaster />
               </OverlayPresetProvider>
