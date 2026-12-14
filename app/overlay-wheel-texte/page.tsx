@@ -11,12 +11,16 @@ export const metadata: Metadata = {
 export default async function OverlayWheelTextPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ coopstreamKey?: string; preset?: string }>
+  searchParams?: Promise<{ coopstreamKey?: string; preset?: string; channel?: string }>
 }) {
   const sp = searchParams ? await searchParams : undefined
   const coopstreamKey =
     typeof sp?.coopstreamKey === "string" && sp.coopstreamKey.trim()
       ? sp.coopstreamKey.trim()
+      : undefined
+  const channel =
+    typeof sp?.channel === "string" && sp.channel.trim()
+      ? sp.channel.trim()
       : undefined
   const presetFromQuery = parseOverlayPreset(sp?.preset)
   const isRebrand = presetFromQuery === "lecalme-rebrand"
@@ -31,7 +35,11 @@ export default async function OverlayWheelTextPage({
             : "w-[520px] max-w-[55vw] aspect-square max-h-[520px]"
         }
       >
-        <OverlayWheelText coopstreamKey={coopstreamKey} preset={presetFromQuery} />
+        <OverlayWheelText
+          coopstreamKey={coopstreamKey}
+          channel={channel}
+          preset={presetFromQuery}
+        />
       </div>
     </div>
   )

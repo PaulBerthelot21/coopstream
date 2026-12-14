@@ -7,6 +7,7 @@ import { SOCIAL_PLATFORMS, CHIBI_VARIANTS, parseSocialPlatform, parseChibiVarian
 import { Copy, Download, Monitor, Smartphone } from "lucide-react"
 import type { OverlayFormat } from "@/lib/overlay/format"
 import { toast } from "sonner"
+import { buildObsExport, downloadObsExport } from "@/lib/overlay/obs-export"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -119,6 +120,20 @@ const OVERLAYS: OverlayDef[] = [
     group: "followers",
   },
   {
+    href: "/overlay-new-gage",
+    title: "Gage (toast)",
+    description: "Toast déclenché depuis la télécommande potes (`/remote`).",
+    hint: "Ajoute `coopstreamKey`. Déclenche depuis `/remote` ou `/overlay-test`.",
+    group: "followers",
+  },
+  {
+    href: "/overlay-sound-cue",
+    title: "Cue son",
+    description: "Source invisible qui joue un son quand un pote déclenche Son.",
+    hint: "Ne mute pas la source OBS. Même `coopstreamKey` que la télécommande.",
+    group: "elements",
+  },
+  {
     href: "/overlay-defi-carrousel",
     title: "Défis / Carrousel",
     description: "Affiche les challenges avec l’état synchronisé par `coopstreamKey`.",
@@ -129,8 +144,22 @@ const OVERLAYS: OverlayDef[] = [
     href: "/overlay-wheel-texte",
     title: "Roue (défis texte)",
     description: "Affiche une roulette de défis texte (animation casino).",
-    hint: "Requiert une `coopstreamKey` dans l'URL.",
+    hint: "Requiert `coopstreamKey`. Channel points : reward avec “roue/wheel/défi”. Relance aussi via `/remote`.",
     group: "challenges",
+  },
+  {
+    href: "/overlay-scoreboard",
+    title: "CS2 Live HUD",
+    description: "Score CT/T, round, K/D/A via Game State Integration.",
+    hint: "Lance `npm run dev:gsi` + cfg CS2 vers http://127.0.0.1:3001.",
+    group: "live",
+  },
+  {
+    href: "/overlay-clips-wall",
+    title: "Wall de clips",
+    description: "TV zapping : les potes envoient une image depuis la télécommande.",
+    hint: "Même `coopstreamKey` que `/remote`. OBS ~1280×720.",
+    group: "live",
   },
   {
     href: "/overlay-intro",
@@ -358,6 +387,10 @@ export function OverlaySelector({
           href === "/overlay-new-follower" ||
           href === "/overlay-new-sub" ||
           href === "/overlay-new-raid" ||
+          href === "/overlay-new-gage" ||
+          href === "/overlay-sound-cue" ||
+          href === "/overlay-scoreboard" ||
+          href === "/overlay-clips-wall" ||
           href === "/overlay-intro" ||
           href === "/overlay-outro" ||
           href === "/overlay-pause" ||
@@ -378,6 +411,7 @@ export function OverlaySelector({
           href === "/overlay-new-follower" ||
           href === "/overlay-new-sub" ||
           href === "/overlay-new-raid" ||
+          href === "/overlay-wheel-texte" ||
           href === "/overlay-intro" ||
           href === "/overlay-outro" ||
           href === "/overlay-pause" ||
@@ -412,9 +446,40 @@ export function OverlaySelector({
               <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
               <p className="mt-1 text-sm text-muted-foreground">{description}</p>
             </div>
-            <Button asChild size="sm" variant="secondary">
-              <Link href="/overlay-test">Écran de test</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="secondary">
+                <Link href="/overlay-test">Écran de test</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/remote">Télécommande</Link>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => {
+                  if (!origin) {
+                    toast.error("Origin indisponible")
+                    return
+                  }
+                  const payload = buildObsExport({
+                    origin,
+                    overlays: OVERLAYS.filter((o) => !o.rebrandOnly || preset === "lecalme-rebrand").map(
+                      (o) => ({ href: o.href, title: o.title }),
+                    ),
+                    coopstreamKey: coopstreamKey.trim() || undefined,
+                    preset,
+                    channel: channel.trim() || undefined,
+                  })
+                  downloadObsExport(payload)
+                  toast.success("Export OBS téléchargé")
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export OBS
+              </Button>
+            </div>
           </div>
           <div className="mt-6 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

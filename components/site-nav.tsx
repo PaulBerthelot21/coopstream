@@ -13,6 +13,7 @@ import {
 
 import { workspaces, workspaceForPath } from "@/lib/workspaces"
 import { PresetSwitch } from "@/components/overlay/preset-switch"
+import { HypeSwitch } from "@/components/overlay/hype-switch"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -67,7 +68,11 @@ const OVERLAY_ONLY_PATHS = [
   "/overlay-new-follower",
   "/overlay-new-sub",
   "/overlay-new-raid",
+  "/overlay-new-gage",
+  "/overlay-sound-cue",
   "/overlay-wheel-texte",
+  "/overlay-scoreboard",
+  "/overlay-clips-wall",
 ]
 
 const TWITCH_CHANNEL_STORAGE = "coopstream-twitch-channel"
@@ -160,7 +165,10 @@ export function SiteNav() {
                 })}
             </nav>
           </div>
-            <PresetSwitch />
+            <div className="flex items-center gap-2">
+              <HypeSwitch />
+              <PresetSwitch />
+            </div>
             {isAuthed ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

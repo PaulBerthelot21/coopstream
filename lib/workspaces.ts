@@ -18,6 +18,7 @@ export const workspaces = [
   { href: "/overlay", label: "Overlays", links: [
     { href: "/overlay", label: "Bibliothèque OBS" },
     { href: "/overlay-test", label: "Tester les alertes" },
+    { href: "/remote", label: "Télécommande potes" },
     { href: "/stinger", label: "Transitions" },
   ] },
 ] as const

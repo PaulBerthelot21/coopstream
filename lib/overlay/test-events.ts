@@ -1,4 +1,4 @@
-export type OverlayTestKind = "follow" | "sub" | "raid"
+export type OverlayTestKind = "follow" | "sub" | "raid" | "gage" | "sound"
 
 export type OverlayTestEvent = {
   id: string
@@ -30,7 +30,27 @@ export const OVERLAY_TEST_KINDS: {
     label: "Nouveau raid",
     description: "Toast overlay-new-raid",
   },
+  {
+    id: "gage",
+    label: "Gage",
+    description: "Toast overlay-new-gage",
+  },
+  {
+    id: "sound",
+    label: "Son",
+    description: "Cue audio overlay-sound-cue",
+  },
 ]
+
+export function isOverlayTestKind(value: unknown): value is OverlayTestKind {
+  return (
+    value === "follow" ||
+    value === "sub" ||
+    value === "raid" ||
+    value === "gage" ||
+    value === "sound"
+  )
+}
 
 export function createOverlayTestEvent(
   kind: OverlayTestKind,
@@ -48,7 +68,9 @@ export function createOverlayTestEvent(
 function defaultNameFor(kind: OverlayTestKind) {
   if (kind === "follow") return "TestFollower"
   if (kind === "sub") return "TestSub"
-  return "TestRaider"
+  if (kind === "raid") return "TestRaider"
+  if (kind === "gage") return "Gage surprise"
+  return "Cue son"
 }
 
 /** Publie un event côté navigateur (onglets même origine). */

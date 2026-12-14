@@ -2,19 +2,14 @@ import { NextRequest, NextResponse } from "next/server"
 
 import {
   createOverlayTestEvent,
-  type OverlayTestKind,
+  isOverlayTestKind,
 } from "@/lib/overlay/test-events"
 import {
   getOverlayTestEvent,
   setOverlayTestEvent,
 } from "@/lib/overlay/test-events-server"
 
-function parseKind(raw: unknown): OverlayTestKind | null {
-  if (raw === "follow" || raw === "sub" || raw === "raid") return raw
-  return null
-}
-
-/** Déclenche un event de test (panneau `/overlay-test`). */
+/** Déclenche un event de test (panneau `/overlay-test` ou télécommande `/remote`). */
 export async function POST(req: NextRequest) {
   let body: { kind?: string; displayName?: string; scopeKey?: string }
   try {
@@ -23,10 +18,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "json invalide" }, { status: 400 })
   }
 
-  const kind = parseKind(body.kind)
-  if (!kind) {
+  if (!isOverlayTestKind(body.kind)) {
     return NextResponse.json({ error: "kind invalide" }, { status: 400 })
   }
+  const kind = body.kind
 
   const scopeKey = (body.scopeKey ?? "").trim() || "global"
   const event = createOverlayTestEvent(kind, body.displayName)
