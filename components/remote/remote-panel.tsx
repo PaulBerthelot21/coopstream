@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { GageControls } from "@/components/gage/gage-controls"
 import { Input } from "@/components/ui/input"
 import {
   createOverlayTestEvent,
@@ -329,6 +330,8 @@ export function RemotePanel({
           </div>
         </button>
       </section>
+
+      <GageControls coopstreamKey={coopstreamKey} />
 
       <section className="space-y-3 rounded-2xl border border-border/60 bg-card/40 p-4">
         <div className="flex items-center gap-2 text-sm font-semibold">

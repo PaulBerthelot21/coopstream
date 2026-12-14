@@ -12,6 +12,7 @@ type WheelItem = {
   id: string
   text: string
   createdAt: number
+  status?: "IDLE" | "PENDING" | "DONE"
 }
 
 type WheelItemsEvent =
@@ -251,7 +252,18 @@ export function WheelAdminPanel() {
                   ) : (
                     <div className="flex items-center justify-between gap-3 min-w-0 w-full">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">{i.text}</div>
+                        <div className="flex items-center gap-2">
+                          <div className="truncate text-sm font-semibold">{i.text}</div>
+                          {i.status === "PENDING" ? (
+                            <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-500">
+                              À faire
+                            </span>
+                          ) : i.status === "DONE" ? (
+                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                              Fait
+                            </span>
+                          ) : null}
+                        </div>
                         <div className="text-xs text-muted-foreground">
                           {new Date(i.createdAt).toLocaleString("fr-FR")}
                         </div>

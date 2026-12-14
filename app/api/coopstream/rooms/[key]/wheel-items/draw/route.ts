@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { pickGage } from "@/lib/overlay/gage"
 import { prisma } from "@/lib/prisma"
 
 export async function GET(
@@ -24,7 +25,7 @@ export async function GET(
   const items = await prisma.wheelTextChallenge.findMany({
     where: { roomId: room.id },
     orderBy: { createdAt: "desc" },
-    select: { text: true },
+    select: { id: true, text: true, status: true },
   })
 
   if (items.length <= 0) {
@@ -32,10 +33,24 @@ export async function GET(
   }
 
   const candidates = items.map((i) => i.text)
-  const randomIndex = Math.floor(Math.random() * candidates.length)
-  const text = candidates[randomIndex] ?? null
+  let picked = pickGage(items)
 
-  if (!text) {
+  if (picked && !picked.reused) {
+    // Garde anti-doublon : si deux tirages arrivent en même temps, un seul passe en PENDING.
+    const claimed = await prisma.wheelTextChallenge.updateMany({
+      where: { id: picked.gage.id, roomId: room.id, status: { not: "PENDING" } },
+      data: { status: "PENDING", drawnAt: new Date(), doneAt: null },
+    })
+    if (claimed.count === 0) {
+      const pending = await prisma.wheelTextChallenge.findFirst({
+        where: { roomId: room.id, status: "PENDING" },
+        select: { id: true, text: true, status: true },
+      })
+      picked = pending ? { gage: pending, reused: true } : null
+    }
+  }
+
+  if (!picked) {
     return NextResponse.json({ text: null, candidates })
   }
 
@@ -44,6 +59,12 @@ export async function GET(
   const randomAngle = Math.floor(Math.random() * 360) // 0 à 359°
   const spinDegrees = spins * 360 + randomAngle
 
-  return NextResponse.json({ text, candidates, spinDegrees })
+  return NextResponse.json({
+    id: picked.gage.id,
+    text: picked.gage.text,
+    status: "PENDING",
+    reused: picked.reused,
+    candidates,
+    spinDegrees,
+  })
 }
-

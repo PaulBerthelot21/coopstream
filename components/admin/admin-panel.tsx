@@ -29,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { GageControls } from "@/components/gage/gage-controls"
 
 function newId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID()
@@ -461,6 +462,11 @@ export function AdminPanel() {
           </Button>
         </div>
       </div>
+
+      <GageControls
+        coopstreamKey={coopstreamKey}
+        className="space-y-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
+      />
 
       <Card className="border-border/60 shadow-sm">
         <CardHeader className="pb-3">

@@ -30,6 +30,7 @@ Note : pendant la phase `next build`, l’application applique des fallbacks con
 - Mode hype : bouton **Hype** dans la nav (tous les overlays qui montent `HypeFx`)
 - CS2 HUD : `/overlay-scoreboard?coopstreamKey=...` + `GSI_COOPSTREAM_KEY=... npm run dev:gsi` (port 3001 → `/api/gsi/ingest`, clé aussi acceptée via `auth.token` du cfg CS2)
 - Roue channel points : reward Twitch dont le titre contient `roue` / `wheel` / `défi`
+- Boucle gage : un tirage de la roue passe le gage en « à faire » (un seul en attente par room, pas de nouveau tirage tant qu'il n'est pas traité). « Fait » / « Annuler » depuis `/remote` ou `/admin/challenges` ; l'état s'affiche dans `/overlay-defi-carrousel`. API : `/api/coopstream/rooms/<key>/wheel-items/gage` (migration `add_wheel_gage_status` à appliquer).
 - Wall de clips : `/overlay-clips-wall` (envoi depuis `/remote`)
 - Export OBS : bouton **Export OBS** dans `/overlay`
 ### Sécurité des routes live

@@ -78,10 +78,16 @@ model WheelTextChallenge {
 
   text String
 
+  /// Boucle gage : IDLE (jamais tiré / annulé), PENDING (tiré, à faire), DONE (fait).
+  status  String    @default("IDLE")
+  drawnAt DateTime?
+  doneAt  DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([roomId])
+  @@index([roomId, status])
 }
 
 model User {
