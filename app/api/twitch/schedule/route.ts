@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { resolveTwitchAuthContext } from "@/lib/twitch/request-auth"
 import {
-  ensureValidTwitchAccessToken,
   forceRefreshTwitchAccessToken,
 } from "@/lib/twitch-token-refresh"
 
 /**
  * Récupère le planning Twitch (Helix Get Channel Stream Schedule).
- * Token user via session / coopstreamKey, ou TWITCH_ACCESS_TOKEN en secours.
+ * Auth requise via session ou coopstreamKey.
+ * Fallback TWITCH_ACCESS_TOKEN possible seulement si TWITCH_ALLOW_GLOBAL_TOKEN_FALLBACK=1.
  */
 export async function GET(req: NextRequest) {
   const channelRaw = req.nextUrl.searchParams.get("channel")?.trim()
@@ -17,51 +16,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "channel requis" }, { status: 400 })
   }
 
-  const clientId = process.env.TWITCH_CLIENT_ID
-  const envToken = process.env.TWITCH_ACCESS_TOKEN
-
-  let dbUserId: string | undefined
-
-  try {
-    const session = await auth.api.getSession({ headers: req.headers })
-    const uid = session?.user?.id
-    if (uid) dbUserId = uid
-  } catch {
-    // ignore
+  const authContext = await resolveTwitchAuthContext(req, coopstreamKeyRaw)
+  if (!authContext.ok) {
+    return authContext.response
   }
-
-  if (!dbUserId && coopstreamKeyRaw) {
-    try {
-      const room = await prisma.coopStreamRoom.findUnique({
-        where: { key: coopstreamKeyRaw },
-        select: { userId: true },
-      })
-      if (room?.userId) dbUserId = room.userId
-    } catch {
-      // ignore
-    }
-  }
-
-  let bearer: string | undefined
-
-  if (dbUserId) {
-    bearer = (await ensureValidTwitchAccessToken(dbUserId)) ?? undefined
-  }
-
-  if (!bearer && envToken) {
-    bearer = envToken
-  }
-
-  if (!clientId || !bearer) {
-    return NextResponse.json(
-      {
-        error: "config",
-        message:
-          "TWITCH_CLIENT_ID manquant ou token Twitch introuvable (connecte-toi Twitch ou passe une `coopstreamKey`).",
-      },
-      { status: 503 },
-    )
-  }
+  const { clientId, userId, envToken, canUseGlobalFallback } = authContext.value
+  let bearer = authContext.value.bearer
 
   const login = channelRaw.replace(/^#/, "").toLowerCase()
 
@@ -76,15 +36,21 @@ export async function GET(req: NextRequest) {
 
   let userRes = await helixUsers(bearer)
 
-  if (!userRes.ok && userRes.status === 401 && dbUserId) {
-    const refreshed = await forceRefreshTwitchAccessToken(dbUserId)
+  if (!userRes.ok && userRes.status === 401) {
+    const refreshed = await forceRefreshTwitchAccessToken(userId)
     if (refreshed && refreshed !== bearer) {
       bearer = refreshed
       userRes = await helixUsers(bearer)
     }
   }
 
-  if (!userRes.ok && userRes.status === 401 && envToken && envToken !== bearer) {
+  if (
+    !userRes.ok &&
+    userRes.status === 401 &&
+    canUseGlobalFallback &&
+    envToken &&
+    envToken !== bearer
+  ) {
     bearer = envToken
     userRes = await helixUsers(bearer)
   }

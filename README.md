@@ -12,3 +12,14 @@ Local real-time stream challenge overlay tool built with Next.js.
 - Zustand
 - Framer Motion
 - TailwindCSS
+
+## Variables d’environnement critiques
+
+- `BETTER_AUTH_URL` : URL publique de l’app (obligatoire en runtime production).
+- `BETTER_AUTH_SECRET` : secret Better Auth (obligatoire en runtime production, minimum recommandé 32+ caractères aléatoires).
+- `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` : OAuth Twitch.
+- `TWITCH_ALLOW_GLOBAL_TOKEN_FALLBACK` :
+  - `1` => autorise le fallback vers `TWITCH_ACCESS_TOKEN` quand le token utilisateur n’est pas disponible.
+  - toute autre valeur => fallback global désactivé (recommandé).
+
+Note : pendant la phase `next build`, l’application applique des fallbacks contrôlés pour l’auth afin d’éviter un crash de compilation quand les variables auth ne sont pas injectées à ce stade.

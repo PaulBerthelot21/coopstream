@@ -21,9 +21,12 @@ export function useOverlayTestEvent(
   scopeKey?: string,
 ) {
   const onEventRef = React.useRef(onEvent)
-  onEventRef.current = onEvent
   const lastSeenAtRef = React.useRef(0)
   const scope = scopeKey?.trim() || "global"
+
+  React.useEffect(() => {
+    onEventRef.current = onEvent
+  }, [onEvent])
 
   React.useEffect(() => {
     const handle = (event: OverlayTestEvent) => {

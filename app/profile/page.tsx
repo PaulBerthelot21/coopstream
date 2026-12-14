@@ -12,11 +12,8 @@ import { signInWithTwitch } from "@/lib/auth.client"
 
 export default function ProfilePage() {
   const session = useAuthSession()
-  const isAuthed = Boolean((session as any)?.user)
-
-  const user = (session as any)?.user as
-    | { name?: string; email?: string; image?: string }
-    | undefined
+  const user = session?.user
+  const isAuthed = Boolean(user)
 
   const displayName = user?.name ?? user?.email ?? "Twitch"
   const avatarUrl = user?.image ?? null
@@ -40,7 +37,7 @@ export default function ProfilePage() {
         if (!res.ok) {
           if (!alive) return
           setCoopstreamKeyStatus("error")
-          let payload: any = null
+          let payload: { message?: string; error?: string } | null = null
           try {
             payload = await res.json()
           } catch {

@@ -164,7 +164,7 @@ export function WheelAdminPanel() {
           <span>Roue - Défis texte</span>
         </h1>
         <p className="text-sm text-muted-foreground">
-          Ajoute des textes, puis recharge l'overlay pour lancer un tirage.
+          Ajoute des textes, puis recharge l&apos;overlay pour lancer un tirage.
         </p>
         <div className="text-xs text-muted-foreground">
           coopstreamKey (wheel) :
@@ -178,7 +178,7 @@ export function WheelAdminPanel() {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Nouveau texte</CardTitle>
           <CardDescription className="text-xs">
-            Un texte = un défi affiché lors du prochain chargement de l'overlay.
+            Un texte = un défi affiché lors du prochain chargement de l&apos;overlay.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -214,7 +214,7 @@ export function WheelAdminPanel() {
           {loading ? (
             <div className="text-sm text-muted-foreground">Chargement…</div>
           ) : items.length === 0 ? (
-            <div className="text-sm text-muted-foreground">Aucun texte pour l'instant.</div>
+            <div className="text-sm text-muted-foreground">Aucun texte pour l&apos;instant.</div>
           ) : (
             <div className="space-y-2">
               {items.map((i) => (

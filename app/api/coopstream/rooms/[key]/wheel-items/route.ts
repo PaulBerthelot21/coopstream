@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { extractSessionUserEmail, extractSessionUserId } from "@/lib/auth-session"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
@@ -9,28 +10,20 @@ type WheelItem = {
   createdAt: number
 }
 
-type WheelItemsEvent =
-  | { type: "ADD"; payload: { text: string } }
-  | { type: "DELETE"; payload: { id: string } }
-  | { type: "UPDATE"; payload: { id: string; text: string } }
-
 function generateWheelTextNormalized(input: string): string {
   return input.trim()
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object") return null
+  return value as Record<string, unknown>
+}
+
 async function getUserIdFromSession(session: unknown): Promise<string | undefined> {
-  const user = (session as any)?.user as
-    | { id?: string; sub?: string; email?: string }
-    | undefined
-
-  const direct =
-    user?.id?.toString().trim() ||
-    user?.sub?.toString().trim() ||
-    undefined
-
+  const direct = extractSessionUserId(session)
   if (direct) return direct
 
-  const email = user?.email?.toString().trim()
+  const email = extractSessionUserEmail(session)
   if (!email) return undefined
 
   const dbUser = await prisma.user.findUnique({
@@ -96,9 +89,9 @@ export async function POST(
     return jsonError("body invalide", 400)
   }
 
-  const event = body as Partial<WheelItemsEvent>
-  const type = typeof event.type === "string" ? event.type : null
-  const payload = (event as any).payload ?? {}
+  const event = asRecord(body)
+  const type = typeof event?.type === "string" ? event.type : null
+  const payload = asRecord(event?.payload) ?? {}
 
   if (!type || (type !== "ADD" && type !== "DELETE" && type !== "UPDATE")) {
     return jsonError("type d'event invalide", 400)

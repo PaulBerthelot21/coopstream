@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { extractSessionUserEmail, extractSessionUserId } from "@/lib/auth-session"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import type { CoopStreamEvent } from "@/lib/types/events"
 
 function safeNumber(value: unknown): number {
   if (typeof value === "number" && Number.isFinite(value)) return value
@@ -24,19 +24,16 @@ function safeDateFromMs(value: unknown): Date {
   return Number.isFinite(d.getTime()) ? d : new Date()
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object") return null
+  return value as Record<string, unknown>
+}
+
 async function getUserIdFromSession(session: unknown): Promise<string | undefined> {
-  const user = (session as any)?.user as
-    | { id?: string; sub?: string; email?: string }
-    | undefined
-
-  const direct =
-    user?.id?.toString().trim() ||
-    user?.sub?.toString().trim() ||
-    undefined
-
+  const direct = extractSessionUserId(session)
   if (direct) return direct
 
-  const email = user?.email?.toString().trim()
+  const email = extractSessionUserEmail(session)
   if (!email) return undefined
 
   const dbUser = await prisma.user.findUnique({
@@ -64,9 +61,9 @@ export async function POST(
     return NextResponse.json({ error: "body invalide" }, { status: 400 })
   }
 
-  const event = body as Partial<CoopStreamEvent>
-  const type = typeof event.type === "string" ? event.type : null
-  const payload = (event as any).payload ?? {}
+  const event = asRecord(body)
+  const type = typeof event?.type === "string" ? event.type : null
+  const payload = asRecord(event?.payload) ?? {}
 
   if (
     !type ||
@@ -123,7 +120,7 @@ export async function POST(
 
     switch (type) {
       case "UPSERT_CHALLENGE": {
-        const ch = payload?.challenge ?? null
+        const ch = asRecord(payload.challenge)
         const externalId = typeof ch?.id === "string" ? ch.id : ""
         if (!externalId) {
           return NextResponse.json({ error: "challenge.id requis" }, { status: 400 })

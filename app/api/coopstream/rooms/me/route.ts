@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { extractSessionUserEmail, extractSessionUserId } from "@/lib/auth-session"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
@@ -8,18 +9,10 @@ function generateCoopstreamKey(): string {
 }
 
 async function getUserIdFromSession(session: unknown): Promise<string | undefined> {
-  const user = (session as any)?.user as
-    | { id?: string; sub?: string; email?: string }
-    | undefined
-
-  const direct =
-    user?.id?.toString().trim() ||
-    user?.sub?.toString().trim() ||
-    undefined
-
+  const direct = extractSessionUserId(session)
   if (direct) return direct
 
-  const email = user?.email?.toString().trim()
+  const email = extractSessionUserEmail(session)
   if (!email) return undefined
 
   const dbUser = await prisma.user.findUnique({
