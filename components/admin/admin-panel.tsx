@@ -35,6 +35,13 @@ function newId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
 
+function parseOptionalNumberInput(value: string): number | undefined {
+  const normalized = value.trim()
+  if (!normalized) return undefined
+  const parsed = Number(normalized)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
 export function AdminPanel() {
   const challenges = useCoopStreamStore((s) => s.challenges)
   const selectedChallengeId = useCoopStreamStore((s) => s.selectedChallengeId)
@@ -278,7 +285,7 @@ export function AdminPanel() {
       })
 
       toast.success(`Import OK (${parsed.challenges.length} défis)`)
-    } catch (e) {
+    } catch {
       toast.error("Import impossible: JSON invalide ou format non reconnu")
     } finally {
       if (importInputRef.current) importInputRef.current.value = ""
@@ -297,7 +304,7 @@ export function AdminPanel() {
       title: trimmedTitle,
       reward: reward.trim() || undefined,
       current: 0,
-      target: target ? Number(target) || undefined : undefined,
+      target: parseOptionalNumberInput(target),
       unit: unit.trim() || undefined,
       skinImageUrl: skinImageUrl.trim() || undefined,
       updatedAt: Date.now(),
@@ -378,13 +385,15 @@ export function AdminPanel() {
       toast.error("Titre requis")
       return
     }
+    const parsedTarget = parseOptionalNumberInput(editingTarget)
     const updated: Challenge = {
       ...original,
       title: trimmedTitle,
       reward: editingReward.trim() || undefined,
-      target: editingTarget
-        ? Number(editingTarget) || original.target
-        : undefined,
+      target:
+        editingTarget.trim().length === 0
+          ? undefined
+          : parsedTarget ?? original.target,
       unit: editingUnit.trim() || undefined,
       skinImageUrl: editingSkinUrl.trim() || undefined,
       updatedAt: Date.now(),

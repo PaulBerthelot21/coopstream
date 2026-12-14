@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process"
-import path from "node:path"
 
 const fallbackDatabaseUrl =
   "postgresql://johndoe:randompassword@localhost:5432/mydb?schema=public"
