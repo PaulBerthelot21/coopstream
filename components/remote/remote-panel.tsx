@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { GageControls } from "@/components/gage/gage-controls"
 import { Input } from "@/components/ui/input"
+import { OverlayStatusBadge } from "@/components/remote/overlay-status-badge"
 import {
   createOverlayTestEvent,
   publishOverlayTestEvent,
@@ -277,6 +278,7 @@ export function RemotePanel({
             autoComplete="off"
           />
         </label>
+        <OverlayStatusBadge coopstreamKey={coopstreamKey} />
         <Button
           type="button"
           variant="outline"
