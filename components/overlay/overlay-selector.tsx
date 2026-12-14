@@ -8,6 +8,14 @@ import { Copy, Download, Monitor, Smartphone } from "lucide-react"
 import type { OverlayFormat } from "@/lib/overlay/format"
 import { toast } from "sonner"
 import { buildObsExport, downloadObsExport } from "@/lib/overlay/obs-export"
+import {
+  collectSocialCards,
+  downloadPng,
+  socialCardForExport,
+  type SocialCardSpec,
+} from "@/lib/overlay/social-card-png"
+import { SocialCardPngExport } from "@/components/overlay/social-card-png-export"
+import { useLiveCardData } from "@/lib/overlay/use-live-card-data"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -47,7 +55,7 @@ const OVERLAY_GROUPS: {
 
 const OVERLAYS: OverlayDef[] = [
   { href: "/overlay-background", title: "Fond de scène Chat", description: "Le fond marbré de la scène Chat, séparé des cadres et des widgets.", hint: "Place cette source tout en bas dans OBS, en 1920 × 1080. Le PNG est aussi utilisable comme source Image.", group: "elements", rebrandOnly: true, pngUrl: "/overlays/lecalme-rebrand/scene-chat-bg.png" },
-  { href: "/overlay-social", title: "Carte réseau social", description: "La carte de l’intro, indépendante : choisis le réseau et le compte à afficher.", hint: "Compte personnalisé ou compte enregistré dans Live → Infos à l’écran. OBS : 440 × 180.", group: "live" },
+  { href: "/overlay-social", title: "Carte réseau social", description: "La carte de l’intro, indépendante : choisis le réseau et le compte à afficher.", hint: "Compte personnalisé ou compte enregistré dans Live → Infos à l’écran. Source navigateur OBS : 440 × 180. Le PNG reprend exactement cette carte, fond transparent.", group: "live" },
   { href: "/overlay-followers-summary", title: "Followers · compteur & dernier", description: "Le compteur, l’objectif et le dernier follower réunis dans la carte de l’intro.", hint: "Utilise ton canal Twitch et l’objectif configuré dans Live. OBS : 440 × 340.", group: "live" },
   { href: "/overlay-brand-title", title: "Titre Le Calme", webmUrl: "/overlays/lecalme-rebrand/title-animated.webm", description: "Le titre complet de l’intro : LE CALME ARRIVE BIENTÔT, avec ses entrées et mouvements d’origine.", hint: "Titre complet indépendant du rebrand. Source OBS : 1920 × 1080 ; WebM transparent : 700 × 620.", group: "elements", rebrandOnly: true },
   { href: "/overlay-chibi", title: "Chibi", description: "Un chibi du rebrand, seul et repositionnable dans OBS.", hint: "Choisis la variante et active ou coupe le flottement. OBS : 400 × 400.", group: "elements", rebrandOnly: true },
@@ -289,6 +297,9 @@ export function OverlaySelector({
   const [pauseTitle, setPauseTitle] = React.useState<string>("Pause")
   const [pauseSubtitle, setPauseSubtitle] = React.useState<string>("")
   const [pauseFx, setPauseFx] = React.useState<"low" | "medium" | "high" | "off">("medium")
+  const [exportingSocial, setExportingSocial] = React.useState<null | "card" | "strip">(null)
+  const [pngJob, setPngJob] = React.useState<null | { mode: "card" | "strip"; cards: SocialCardSpec[] }>(null)
+  const { room: socialRoom } = useLiveCardData({ coopstreamKey })
   React.useEffect(() => {
     try {
       setOrigin(window.location.origin)
@@ -437,8 +448,63 @@ export function OverlaySelector({
     }
   }, [])
 
+  const socialExportInput = React.useMemo(
+    () => ({
+      typedPlatform: parseSocialPlatform(socialPlatform),
+      typedHandle: socialHandle,
+      youtube: socialRoom.socialYoutube,
+      instagram: socialRoom.socialInstagram,
+      tiktok: socialRoom.socialTiktok,
+      twitchChannel: channel,
+    }),
+    [channel, socialHandle, socialPlatform, socialRoom.socialInstagram, socialRoom.socialTiktok, socialRoom.socialYoutube],
+  )
+  const savedSocialCards = React.useMemo(() => collectSocialCards(socialExportInput), [socialExportInput])
+
+  const pngJobRef = React.useRef(pngJob)
+  pngJobRef.current = pngJob
+  const savedSocialCountRef = React.useRef(savedSocialCards.length)
+  savedSocialCountRef.current = savedSocialCards.length
+
+  const exportSocialPng = React.useCallback(
+    (mode: "card" | "strip") => {
+      const selected = socialCardForExport(socialExportInput)
+      const cards = mode === "strip" && savedSocialCards.length > 0 ? savedSocialCards : [selected]
+      setExportingSocial(mode)
+      setPngJob({ mode, cards })
+    },
+    [savedSocialCards, socialExportInput],
+  )
+
+  const finishSocialPng = React.useCallback((blob: Blob) => {
+    const job = pngJobRef.current
+    if (!job) return
+    const selected = job.cards[0]
+    downloadPng(blob, job.mode === "strip" ? "cartes-reseaux-sous-stream.png" : `carte-${selected?.platform ?? "reseau"}.png`)
+    if (job.mode === "strip" && savedSocialCountRef.current === 0) {
+      toast.success("Aucun compte enregistré : carte d’exemple exportée.")
+    } else if (job.mode === "strip") {
+      toast.success(
+        `Cartes exportées · ${job.cards.length}. Même rendu que l’intro, fond transparent.`,
+      )
+    } else {
+      toast.success(`Carte ${selected?.label ?? ""} exportée`)
+    }
+    setPngJob(null)
+    setExportingSocial(null)
+  }, [])
+
+  const failSocialPng = React.useCallback(() => {
+    toast.error("Export PNG impossible.")
+    setPngJob(null)
+    setExportingSocial(null)
+  }, [])
+
   return (
     <div className="min-h-[360px] w-full bg-transparent flex items-center justify-center px-0">
+      {pngJob ? (
+        <SocialCardPngExport cards={pngJob.cards} preset={preset} onDone={finishSocialPng} onError={failSocialPng} />
+      ) : null}
       <div className="w-full max-w-5xl py-8 px-4">
         <div className="rounded-2xl border border-border/60 bg-background/60 p-6 shadow-sm backdrop-blur-xl">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -572,7 +638,7 @@ export function OverlaySelector({
                     <div className="text-xs text-muted-foreground">{o.hint}</div>
                   ) : null}
 
-                  {o.href === "/overlay-social" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Réseau<select aria-label="Réseau social" value={socialPlatform} onChange={e => setSocialPlatform(parseSocialPlatform(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{SOCIAL_PLATFORMS.map(value => <option key={value} value={value}>{value === "youtube" ? "YouTube" : value === "tiktok" ? "TikTok" : value === "twitch" ? "Twitch" : "Instagram"}</option>)}</select></label><Input aria-label="Compte du réseau social" placeholder="@toncompte · vide = compte enregistré" value={socialHandle} onChange={e => setSocialHandle(e.target.value)} /></div>}
+                  {o.href === "/overlay-social" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Réseau<select aria-label="Réseau social" value={socialPlatform} onChange={e => setSocialPlatform(parseSocialPlatform(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{SOCIAL_PLATFORMS.map(value => <option key={value} value={value}>{value === "youtube" ? "YouTube" : value === "tiktok" ? "TikTok" : value === "twitch" ? "Twitch" : "Instagram"}</option>)}</select></label><Input aria-label="Compte du réseau social" placeholder="@toncompte · vide = compte enregistré" value={socialHandle} onChange={e => setSocialHandle(e.target.value)} /><div className="flex flex-col gap-2"><Button type="button" size="sm" variant="outline" className="self-start" disabled={exportingSocial !== null} onClick={() => void exportSocialPng("card")}><Download className="mr-2 h-4 w-4" />{exportingSocial === "card" ? "Export…" : "Exporter cette carte · PNG"}</Button><Button type="button" size="sm" variant="outline" className="self-start" disabled={exportingSocial !== null} onClick={() => void exportSocialPng("strip")}><Download className="mr-2 h-4 w-4" />{exportingSocial === "strip" ? "Export…" : "Exporter la barre sous le stream · PNG"}</Button><p className="text-[11px] text-muted-foreground">{savedSocialCards.length > 0 ? `Cartes : ${savedSocialCards.map(card => `${card.label} ${card.handle}`).join(" · ")}. PNG identique à l’intro, fond transparent.` : "Le pseudo saisi, ou les comptes de Live → Infos à l’écran. Fond transparent."}</p></div></div>}
                   {o.href === "/overlay-chibi" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Variante<select aria-label="Variante du chibi" value={chibiVariant} onChange={e => setChibiVariant(parseChibiVariant(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{CHIBI_VARIANTS.map(value => <option key={value} value={value}>{({ goal: "Objectif", follow: "Follow", sub: "Sub", raid: "Raid" })[value]}</option>)}</select></label><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={animateChibi} onChange={e => setAnimateChibi(e.target.checked)} />Animation de flottement</label></div>}
                   {o.href === "/overlay-timer" && <label className="space-y-1 text-xs text-muted-foreground">Durée en secondes<Input aria-label="Durée du minuteur en secondes" type="number" min={0} max={86400} value={timerSeconds} onChange={e => setTimerSeconds(e.target.value)} /></label>}
                   {["/overlay-intro", "/overlay-pause", "/overlay-outro"].includes(o.href) && <section className="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3" aria-label={`Format ${o.title}`}><p className="text-xs font-semibold">Format de diffusion</p><div role="group" aria-label={`Orientation ${o.title}`} className="grid grid-cols-2 gap-2">{([{ value: "landscape", label: "Paysage", icon: Monitor }, { value: "portrait", label: "Portrait mobile", icon: Smartphone }] as const).map(option => <Button key={option.value} size="sm" variant={(sceneFormats[o.href] ?? "landscape") === option.value ? "secondary" : "outline"} aria-pressed={(sceneFormats[o.href] ?? "landscape") === option.value} onClick={() => setSceneFormats(prev => ({ ...prev, [o.href]: option.value }))}><option.icon className="mr-1.5 h-4 w-4" />{option.label}</Button>)}</div><p className="text-[11px] text-muted-foreground">{sceneFormats[o.href] === "portrait" ? "OBS : 1080 × 1920 · 9:16 · composition verticale" : "OBS : 1920 × 1080 · 16:9"}</p></section>}

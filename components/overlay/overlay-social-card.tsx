@@ -28,6 +28,7 @@ export function SocialCard({
   marbleBg,
   accent,
   panelClassName,
+  instant,
 }: {
   label: string
   handle: string
@@ -37,12 +38,14 @@ export function SocialCard({
   marbleBg?: string
   accent: string
   panelClassName?: string
+  /** Rendu posé, sans l’entrée animée (export PNG). */
+  instant?: boolean
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, x: 24 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
+      initial={instant ? false : { opacity: 0, x: 24 }}
+      animate={instant ? undefined : { opacity: 1, x: 0 }}
+      transition={instant ? { duration: 0 } : { duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] }}
       className="relative min-w-0 flex-1"
       style={{ minHeight: 108 }}
     >
