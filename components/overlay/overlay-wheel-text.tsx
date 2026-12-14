@@ -8,12 +8,20 @@ import {
   OverlayWheelTextRebrand,
   WHEEL_REBRAND_SPIN_MS,
 } from "@/components/overlay/overlay-wheel-text-rebrand"
+import {
+  WHEEL_SPIN_CHANNEL,
+  WHEEL_SPIN_STORAGE_KEY,
+  type WheelSpinEvent,
+} from "@/lib/overlay/wheel-spin"
+import { useChannelPointsWheel } from "@/lib/overlay/use-channel-points-wheel"
 
 export function OverlayWheelText({
   coopstreamKey,
+  channel,
   preset = "default",
 }: {
   coopstreamKey?: string
+  channel?: string
   preset?: OverlayPreset
 }) {
   const [status, setStatus] = React.useState<
@@ -24,9 +32,10 @@ export function OverlayWheelText({
   const [spinDegrees, setSpinDegrees] = React.useState<number>(0)
   const [spinNonce, setSpinNonce] = React.useState<number>(0)
   const [spinDone, setSpinDone] = React.useState<boolean>(false)
+  const [spinRequestAt, setSpinRequestAt] = React.useState(0)
+  const lastRemoteSpinAtRef = React.useRef(0)
 
-  React.useEffect(() => {
-    let alive = true
+  const load = React.useCallback(async () => {
     if (!coopstreamKey || !coopstreamKey.trim()) {
       setStatus("no_config")
       setSelectedText("")
@@ -36,62 +45,118 @@ export function OverlayWheelText({
 
     const spinMs = preset === "lecalme-rebrand" ? WHEEL_REBRAND_SPIN_MS : 2800
 
-    const load = async () => {
-      try {
-        setStatus("loading")
-        const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/wheel-items/draw`,
-          { cache: "no-store" },
-        )
-        if (!res.ok) {
-          if (!alive) return
-          setStatus("error")
-          setSelectedText("")
-          setCandidates([])
-          return
-        }
-
-        const data = (await res.json()) as {
-          text?: string | null
-          candidates?: string[]
-          spinDegrees?: number
-        }
-
-        if (!alive) return
-
-        const text = data?.text ?? null
-        if (!text) {
-          setStatus("no_config")
-          setSelectedText("")
-          setCandidates([])
-          return
-        }
-
-        setStatus("ok")
-        setSelectedText(text)
-        setCandidates(Array.isArray(data.candidates) ? data.candidates : [text])
-        setSpinDegrees(Number(data?.spinDegrees ?? 0))
-        setSpinNonce((n) => n + 1)
-        setSpinDone(false)
-
-        window.setTimeout(() => {
-          if (!alive) return
-          setSpinDone(true)
-        }, spinMs)
-      } catch {
-        if (!alive) return
+    try {
+      setStatus("loading")
+      const res = await fetch(
+        `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/wheel-items/draw`,
+        { cache: "no-store" },
+      )
+      if (!res.ok) {
         setStatus("error")
         setSelectedText("")
         setCandidates([])
+        return
+      }
+
+      const data = (await res.json()) as {
+        text?: string | null
+        candidates?: string[]
+        spinDegrees?: number
+      }
+
+      const text = data?.text ?? null
+      if (!text) {
+        setStatus("no_config")
+        setSelectedText("")
+        setCandidates([])
+        return
+      }
+
+      setStatus("ok")
+      setSelectedText(text)
+      setCandidates(Array.isArray(data.candidates) ? data.candidates : [text])
+      setSpinDegrees(Number(data?.spinDegrees ?? 0))
+      setSpinNonce((n) => n + 1)
+      setSpinDone(false)
+
+      window.setTimeout(() => {
+        setSpinDone(true)
+      }, spinMs)
+    } catch {
+      setStatus("error")
+      setSelectedText("")
+      setCandidates([])
+    }
+  }, [coopstreamKey, preset])
+
+  React.useEffect(() => {
+    void load()
+  }, [load, spinRequestAt])
+
+  React.useEffect(() => {
+    const handle = (event: WheelSpinEvent) => {
+      if (!event?.at || event.at <= lastRemoteSpinAtRef.current) return
+      lastRemoteSpinAtRef.current = event.at
+      setSpinRequestAt(event.at)
+    }
+
+    let bc: BroadcastChannel | null = null
+    try {
+      bc = new BroadcastChannel(WHEEL_SPIN_CHANNEL)
+      bc.onmessage = (ev) => handle(ev.data as WheelSpinEvent)
+    } catch {
+      // ignore
+    }
+
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== WHEEL_SPIN_STORAGE_KEY || !ev.newValue) return
+      try {
+        handle(JSON.parse(ev.newValue) as WheelSpinEvent)
+      } catch {
+        // ignore
+      }
+    }
+    window.addEventListener("storage", onStorage)
+
+    const scope = coopstreamKey?.trim() || "global"
+    const poll = async () => {
+      try {
+        const qp = new URLSearchParams({
+          scopeKey: scope,
+          since: String(lastRemoteSpinAtRef.current),
+        })
+        const res = await fetch(`/api/overlay/wheel-spin?${qp.toString()}`, {
+          cache: "no-store",
+        })
+        if (!res.ok) return
+        const data = (await res.json()) as { event?: WheelSpinEvent | null }
+        if (data.event) handle(data.event)
+      } catch {
+        // ignore
       }
     }
 
-    void load()
+    void poll()
+    const id = window.setInterval(() => {
+      void poll()
+    }, 1200)
 
     return () => {
-      alive = false
+      window.clearInterval(id)
+      window.removeEventListener("storage", onStorage)
+      try {
+        bc?.close()
+      } catch {
+        // ignore
+      }
     }
-  }, [coopstreamKey, preset])
+  }, [coopstreamKey])
+
+  useChannelPointsWheel({
+    channel,
+    coopstreamKey,
+    onRedeem: () => setSpinRequestAt(Date.now()),
+  })
 
   const visual = getOverlayPresetTheme(preset)
   const wheelBaseClass =

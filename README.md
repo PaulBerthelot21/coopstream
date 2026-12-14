@@ -23,3 +23,12 @@ Local real-time stream challenge overlay tool built with Next.js.
   - toute autre valeur => fallback global désactivé (recommandé).
 
 Note : pendant la phase `next build`, l’application applique des fallbacks contrôlés pour l’auth afin d’éviter un crash de compilation quand les variables auth ne sont pas injectées à ce stade.
+
+## Features live pack
+
+- Télécommande potes : `/remote?coopstreamKey=...`
+- Mode hype : bouton **Hype** dans la nav (tous les overlays qui montent `HypeFx`)
+- CS2 HUD : `/overlay-scoreboard` + `npm run dev:gsi` (port 3001 → `/api/gsi/ingest`)
+- Roue channel points : reward Twitch dont le titre contient `roue` / `wheel` / `défi`
+- Wall de clips : `/overlay-clips-wall` (envoi depuis `/remote`)
+- Export OBS : bouton **Export OBS** dans `/overlay`

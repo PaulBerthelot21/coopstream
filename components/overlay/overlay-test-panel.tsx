@@ -20,6 +20,8 @@ const PREVIEW_HREFS: Record<OverlayTestKind, string> = {
   follow: "/overlay-new-follower",
   sub: "/overlay-new-sub",
   raid: "/overlay-new-raid",
+  gage: "/overlay-new-gage",
+  sound: "/overlay-sound-cue",
 }
 
 export function OverlayTestPanel() {

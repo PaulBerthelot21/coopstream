@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest"
+
+import { buildObsExport } from "@/lib/overlay/obs-export"
+
+describe("buildObsExport", () => {
+  it("injecte coopstreamKey et preset dans les URLs", () => {
+    const payload = buildObsExport({
+      origin: "https://coopstream.example",
+      overlays: [
+        { href: "/overlay-new-gage", title: "Gage" },
+        { href: "/overlay-scoreboard", title: "CS2" },
+      ],
+      coopstreamKey: "room-42",
+      preset: "lecalme-rebrand",
+      channel: "streamer",
+    })
+
+    expect(payload.version).toBe(1)
+    expect(payload.sources).toHaveLength(2)
+    expect(payload.sources[0]?.url).toContain("coopstreamKey=room-42")
+    expect(payload.sources[0]?.url).toContain("preset=lecalme-rebrand")
+    expect(payload.sources[1]?.url).toContain("channel=streamer")
+  })
+})
