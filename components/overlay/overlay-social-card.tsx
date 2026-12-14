@@ -17,6 +17,7 @@ export const SOCIAL_ICON_BG = {
   tt: "linear-gradient(145deg, #25f4ee44, #fe2c5544)",
   ig: "linear-gradient(145deg, #f58529aa, #dd2a7b99, #8134af99)",
   yt: "linear-gradient(145deg, #ff000066, #ff444433)",
+  web: "linear-gradient(145deg, #ffc4a888, #ffffff44)",
 } as const
 
 export function SocialCard({

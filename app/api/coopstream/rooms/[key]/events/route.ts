@@ -263,6 +263,8 @@ export async function POST(
           typeof payload?.tiktok === "string" ? payload.tiktok.trim() : ""
         const instagram =
           typeof payload?.instagram === "string" ? payload.instagram.trim() : ""
+        const website =
+          typeof payload?.website === "string" ? payload.website.trim() : undefined
 
         await prisma.coopStreamRoom.update({
           where: { id: roomId },
@@ -270,6 +272,7 @@ export async function POST(
             socialYoutube: youtube || null,
             socialTiktok: tiktok || null,
             socialInstagram: instagram || null,
+            ...(website !== undefined ? { socialWebsite: website || null } : {}),
           },
         })
 

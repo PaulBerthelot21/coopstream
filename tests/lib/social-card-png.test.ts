@@ -31,6 +31,17 @@ describe("collectSocialCards", () => {
   })
 })
 
+describe("format du site", () => {
+  it("garde le nom de domaine sur la carte", () => {
+    const cards = collectSocialCards({
+      typedPlatform: "youtube",
+      typedHandle: "",
+      website: "https://www.lecalme.fr/live",
+    })
+    expect(cards.map((card) => [card.platform, card.handle])).toEqual([["website", "lecalme.fr"]])
+  })
+})
+
 describe("socialCardForExport", () => {
   it("affiche un compte d’exemple quand rien n’est renseigné", () => {
     expect(
@@ -39,5 +50,14 @@ describe("socialCardForExport", () => {
         typedHandle: "",
       }).handle,
     ).toBe("@toncompte")
+  })
+
+  it("affiche un site d’exemple quand l’adresse est vide", () => {
+    expect(
+      socialCardForExport({
+        typedPlatform: "website",
+        typedHandle: "",
+      }).handle,
+    ).toBe("tonsite.fr")
   })
 })

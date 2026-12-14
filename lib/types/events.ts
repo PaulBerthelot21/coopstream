@@ -21,6 +21,7 @@ export type CoopStreamEvent =
         youtube?: string
         tiktok?: string
         instagram?: string
+        website?: string
       }
     }
 

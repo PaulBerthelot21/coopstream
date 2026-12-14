@@ -2,7 +2,7 @@
 
 import * as React from "react"
 
-type Room = { socialYoutube?: string | null; socialTiktok?: string | null; socialInstagram?: string | null; followerGoalTarget?: number | null; followerGoalUnit?: string | null }
+type Room = { socialYoutube?: string | null; socialTiktok?: string | null; socialInstagram?: string | null; socialWebsite?: string | null; followerGoalTarget?: number | null; followerGoalUnit?: string | null }
 type Follow = { total?: number; follower?: { displayName?: string; login?: string } | null }
 
 export function useLiveCardData({ channel, coopstreamKey, followers = false }: { channel?: string; coopstreamKey?: string; followers?: boolean }) {

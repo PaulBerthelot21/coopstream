@@ -34,6 +34,7 @@ model CoopStreamRoom {
   socialYoutube String?
   socialTiktok String?
   socialInstagram String?
+  socialWebsite String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

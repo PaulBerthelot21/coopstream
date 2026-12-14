@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { toast } from "sonner"
-import { Instagram, Save, Share2, Youtube } from "lucide-react"
+import { Globe, Instagram, Save, Share2, Youtube } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +19,7 @@ type RoomResponse = {
   socialYoutube?: string | null
   socialTiktok?: string | null
   socialInstagram?: string | null
+  socialWebsite?: string | null
 }
 
 function TikTokIcon({ className }: { className?: string }) {
@@ -39,6 +40,7 @@ export function SocialLinksAdminPanel() {
   const [youtube, setYoutube] = React.useState("")
   const [tiktok, setTiktok] = React.useState("")
   const [instagram, setInstagram] = React.useState("")
+  const [website, setWebsite] = React.useState("")
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
 
@@ -79,6 +81,7 @@ export function SocialLinksAdminPanel() {
         setYoutube(data.socialYoutube ?? "")
         setTiktok(data.socialTiktok ?? "")
         setInstagram(data.socialInstagram ?? "")
+        setWebsite(data.socialWebsite ?? "")
       } catch {
         toast.error("Impossible de charger les réseaux.")
       }
@@ -104,6 +107,7 @@ export function SocialLinksAdminPanel() {
               youtube: youtube.trim(),
               tiktok: tiktok.trim(),
               instagram: instagram.trim(),
+              website: website.trim(),
             },
           }),
         },
@@ -118,7 +122,7 @@ export function SocialLinksAdminPanel() {
     } finally {
       setSaving(false)
     }
-  }, [coopstreamKey, youtube, tiktok, instagram])
+  }, [coopstreamKey, youtube, tiktok, instagram, website])
 
   return (
     <Card className="bg-background/60">
@@ -128,8 +132,7 @@ export function SocialLinksAdminPanel() {
           Réseaux sociaux
         </CardTitle>
         <CardDescription>
-          Pseudos affichés sur l’intro (YouTube, TikTok, Instagram). Sans @ de
-          préférence.
+          Pseudos affichés sur l’intro (YouTube, TikTok, Instagram) et l’adresse du site. Sans @ de préférence.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -169,6 +172,16 @@ export function SocialLinksAdminPanel() {
                 value={instagram}
                 onChange={(e) => setInstagram(e.target.value)}
                 placeholder="lecalme"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Globe className="h-3.5 w-3.5" /> Site web
+              </span>
+              <Input
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="lecalme.fr"
               />
             </label>
           </>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Instagram, Twitch, Youtube } from "lucide-react"
+import { Globe, Instagram, Twitch, Youtube } from "lucide-react"
 
 import type { OverlayPreset } from "@/lib/overlay/presets"
 import { getOverlayPresetTheme } from "@/lib/overlay/presets"
@@ -13,11 +13,13 @@ const ICONS = {
   instagram: <Instagram />,
   tiktok: <TikTokIcon />,
   twitch: <Twitch />,
+  website: <Globe />,
 }
 
-const PIXEL_RATIO = 2
+const PIXEL_RATIO = 4
 const CARD_PAD = 18
 const CARD_GAP = 12
+const KEY_COLOR = "#ff00ff"
 
 async function waitForCardPaint(root: HTMLElement) {
   const started = Date.now()
@@ -31,32 +33,57 @@ async function waitForCardPaint(root: HTMLElement) {
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 }
 
+function punchKeyColor(image: ImageData) {
+  const data = image.data
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i] ?? 0
+    const g = data[i + 1] ?? 0
+    const b = data[i + 2] ?? 0
+    const magenta = Math.min(r, b) - g
+    if (magenta > 28 && r > 140 && b > 140) {
+      const strength = Math.min(1, (magenta - 28) / 80)
+      data[i + 3] = Math.round((data[i + 3] ?? 0) * (1 - strength))
+      if ((data[i + 3] ?? 0) === 0) {
+        data[i] = 0
+        data[i + 1] = 0
+        data[i + 2] = 0
+      }
+    }
+  }
+}
+
 async function captureCard(node: HTMLElement) {
   const { toBlob } = await import("html-to-image")
   const blob = await toBlob(node, {
     pixelRatio: PIXEL_RATIO,
     skipFonts: true,
     cacheBust: true,
-    style: { position: "relative", left: "0", top: "0", transform: "none", margin: "0" },
+    backgroundColor: KEY_COLOR,
+    style: {
+      position: "relative",
+      left: "0",
+      top: "0",
+      transform: "none",
+      margin: "0",
+      background: KEY_COLOR,
+      backgroundColor: KEY_COLOR,
+    },
   })
   if (!blob) throw new Error("Export PNG impossible")
   const bitmap = await createImageBitmap(blob)
-  const probe = document.createElement("canvas")
-  probe.width = bitmap.width
-  probe.height = bitmap.height
-  const ctx = probe.getContext("2d")
+  const canvas = document.createElement("canvas")
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const ctx = canvas.getContext("2d", { alpha: true })
   if (!ctx) throw new Error("Export PNG impossible")
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(bitmap, 0, 0)
-  const sample = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data
-  let painted = false
-  for (let i = 3; i < sample.length; i += 16) {
-    if (sample[i] > 10) {
-      painted = true
-      break
-    }
-  }
-  if (!painted) throw new Error("Export PNG vide")
-  return bitmap
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  punchKeyColor(image)
+  ctx.putImageData(image, 0, 0)
+  const center = ctx.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data
+  if ((center[3] ?? 0) < 10) throw new Error("Export PNG vide")
+  return createImageBitmap(canvas)
 }
 
 function stitchCards(bitmaps: ImageBitmap[]) {
@@ -67,8 +94,9 @@ function stitchCards(bitmaps: ImageBitmap[]) {
   const canvas = document.createElement("canvas")
   canvas.width = width
   canvas.height = height
-  const ctx = canvas.getContext("2d")
+  const ctx = canvas.getContext("2d", { alpha: true })
   if (!ctx) throw new Error("Export PNG impossible")
+  ctx.clearRect(0, 0, width, height)
   let x = 0
   for (const bitmap of bitmaps) {
     ctx.drawImage(bitmap, x, Math.round((height - bitmap.height) / 2))
@@ -109,11 +137,12 @@ export function SocialCardPngExport({
         const canvas = document.createElement("canvas")
         canvas.width = first.width
         canvas.height = first.height
-        const ctx = canvas.getContext("2d")
+        const ctx = canvas.getContext("2d", { alpha: true })
         if (!ctx) {
           reject(new Error("Export PNG impossible"))
           return
         }
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
         ctx.drawImage(first, 0, 0)
         canvas.toBlob((result) => (result ? resolve(result) : reject(new Error("Export PNG impossible"))), "image/png")
       }) : await stitchCards(bitmaps)
@@ -144,7 +173,7 @@ export function SocialCardPngExport({
       }}
     >
       {cards.map((card) => (
-        <div key={card.platform} data-social-card style={{ width: 380, padding: CARD_PAD, boxSizing: "content-box" }}>
+        <div key={card.platform} data-social-card style={{ width: 380, padding: CARD_PAD, boxSizing: "content-box", background: KEY_COLOR }}>
           <SocialCard
             instant
             label={card.label}

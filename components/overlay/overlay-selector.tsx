@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useOverlayPreset } from "./overlay-preset-provider"
-import { SOCIAL_PLATFORMS, CHIBI_VARIANTS, parseSocialPlatform, parseChibiVariant } from "@/lib/overlay/live-elements"
+import { SOCIAL_PLATFORMS, SOCIAL_PLATFORM_LABELS, CHIBI_VARIANTS, parseSocialPlatform, parseChibiVariant } from "@/lib/overlay/live-elements"
 import { Copy, Download, Monitor, Smartphone } from "lucide-react"
 import type { OverlayFormat } from "@/lib/overlay/format"
 import { toast } from "sonner"
@@ -283,6 +283,8 @@ export function OverlaySelector({
   const [overlayGroup, setOverlayGroup] = React.useState<OverlayGroupId | "all">("live")
   const [socialPlatform, setSocialPlatform] = React.useState("youtube")
   const [socialHandle, setSocialHandle] = React.useState("")
+  const [overlayPlatform, setOverlayPlatform] = React.useState("youtube")
+  const [overlayHandle, setOverlayHandle] = React.useState("")
   const [chibiVariant, setChibiVariant] = React.useState("goal")
   const [animateTitle, setAnimateTitle] = React.useState(true)
   const [animateChibi, setAnimateChibi] = React.useState(true)
@@ -455,9 +457,10 @@ export function OverlaySelector({
       youtube: socialRoom.socialYoutube,
       instagram: socialRoom.socialInstagram,
       tiktok: socialRoom.socialTiktok,
+      website: socialRoom.socialWebsite,
       twitchChannel: channel,
     }),
-    [channel, socialHandle, socialPlatform, socialRoom.socialInstagram, socialRoom.socialTiktok, socialRoom.socialYoutube],
+    [channel, socialHandle, socialPlatform, socialRoom.socialInstagram, socialRoom.socialTiktok, socialRoom.socialWebsite, socialRoom.socialYoutube],
   )
   const savedSocialCards = React.useMemo(() => collectSocialCards(socialExportInput), [socialExportInput])
 
@@ -638,7 +641,7 @@ export function OverlaySelector({
                     <div className="text-xs text-muted-foreground">{o.hint}</div>
                   ) : null}
 
-                  {o.href === "/overlay-social" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Réseau<select aria-label="Réseau social" value={socialPlatform} onChange={e => setSocialPlatform(parseSocialPlatform(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{SOCIAL_PLATFORMS.map(value => <option key={value} value={value}>{value === "youtube" ? "YouTube" : value === "tiktok" ? "TikTok" : value === "twitch" ? "Twitch" : "Instagram"}</option>)}</select></label><Input aria-label="Compte du réseau social" placeholder="@toncompte · vide = compte enregistré" value={socialHandle} onChange={e => setSocialHandle(e.target.value)} /><div className="flex flex-col gap-2"><Button type="button" size="sm" variant="outline" className="self-start" disabled={exportingSocial !== null} onClick={() => void exportSocialPng("card")}><Download className="mr-2 h-4 w-4" />{exportingSocial === "card" ? "Export…" : "Exporter cette carte · PNG"}</Button><Button type="button" size="sm" variant="outline" className="self-start" disabled={exportingSocial !== null} onClick={() => void exportSocialPng("strip")}><Download className="mr-2 h-4 w-4" />{exportingSocial === "strip" ? "Export…" : "Exporter la barre sous le stream · PNG"}</Button><p className="text-[11px] text-muted-foreground">{savedSocialCards.length > 0 ? `Cartes : ${savedSocialCards.map(card => `${card.label} ${card.handle}`).join(" · ")}. PNG identique à l’intro, fond transparent.` : "Le pseudo saisi, ou les comptes de Live → Infos à l’écran. Fond transparent."}</p></div></div>}
+                  {o.href === "/overlay-social" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Réseau<select aria-label="Réseau social" value={socialPlatform} onChange={e => { const next = parseSocialPlatform(e.target.value); setSocialPlatform(next); if (next !== "website") setOverlayPlatform(next) }} className="h-9 w-full rounded-md border border-input bg-background px-2">{SOCIAL_PLATFORMS.map(value => <option key={value} value={value}>{SOCIAL_PLATFORM_LABELS[value]}</option>)}</select></label><Input aria-label="Compte du réseau social" placeholder={socialPlatform === "website" ? "tonsite.fr · vide = adresse enregistrée" : "@toncompte · vide = compte enregistré"} value={socialHandle} onChange={e => { const next = e.target.value; setSocialHandle(next); if (socialPlatform !== "website") setOverlayHandle(next) }} /><div className="flex flex-col gap-2"><Button type="button" size="sm" variant="outline" className="self-start" disabled={exportingSocial !== null} onClick={() => void exportSocialPng("card")}><Download className="mr-2 h-4 w-4" />{exportingSocial === "card" ? "Export…" : "Exporter cette carte · PNG"}</Button><Button type="button" size="sm" variant="outline" className="self-start" disabled={exportingSocial !== null} onClick={() => void exportSocialPng("strip")}><Download className="mr-2 h-4 w-4" />{exportingSocial === "strip" ? "Export…" : "Exporter la barre sous le stream · PNG"}</Button><p className="text-[11px] text-muted-foreground">{savedSocialCards.length > 0 ? `Cartes : ${savedSocialCards.map(card => `${card.label} ${card.handle}`).join(" · ")}. PNG identique à l’intro, fond transparent.` : "Le pseudo saisi, ou les comptes de Live → Infos à l’écran. Fond transparent."}</p></div></div>}
                   {o.href === "/overlay-chibi" && <div className="space-y-3"><label className="block space-y-1 text-xs text-muted-foreground">Variante<select aria-label="Variante du chibi" value={chibiVariant} onChange={e => setChibiVariant(parseChibiVariant(e.target.value))} className="h-9 w-full rounded-md border border-input bg-background px-2">{CHIBI_VARIANTS.map(value => <option key={value} value={value}>{({ goal: "Objectif", follow: "Follow", sub: "Sub", raid: "Raid" })[value]}</option>)}</select></label><label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={animateChibi} onChange={e => setAnimateChibi(e.target.checked)} />Animation de flottement</label></div>}
                   {o.href === "/overlay-timer" && <label className="space-y-1 text-xs text-muted-foreground">Durée en secondes<Input aria-label="Durée du minuteur en secondes" type="number" min={0} max={86400} value={timerSeconds} onChange={e => setTimerSeconds(e.target.value)} /></label>}
                   {["/overlay-intro", "/overlay-pause", "/overlay-outro"].includes(o.href) && <section className="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-3" aria-label={`Format ${o.title}`}><p className="text-xs font-semibold">Format de diffusion</p><div role="group" aria-label={`Orientation ${o.title}`} className="grid grid-cols-2 gap-2">{([{ value: "landscape", label: "Paysage", icon: Monitor }, { value: "portrait", label: "Portrait mobile", icon: Smartphone }] as const).map(option => <Button key={option.value} size="sm" variant={(sceneFormats[o.href] ?? "landscape") === option.value ? "secondary" : "outline"} aria-pressed={(sceneFormats[o.href] ?? "landscape") === option.value} onClick={() => setSceneFormats(prev => ({ ...prev, [o.href]: option.value }))}><option.icon className="mr-1.5 h-4 w-4" />{option.label}</Button>)}</div><p className="text-[11px] text-muted-foreground">{sceneFormats[o.href] === "portrait" ? "OBS : 1080 × 1920 · 9:16 · composition verticale" : "OBS : 1920 × 1080 · 16:9"}</p></section>}
@@ -770,8 +773,8 @@ export function OverlaySelector({
                       if (["/overlay-intro", "/overlay-pause", "/overlay-outro"].includes(o.href) && sceneFormats[o.href] === "portrait") url.searchParams.set("format", "portrait")
                       if (o.href === "/overlay-brand-title") url.searchParams.set("animate", animateTitle ? "1" : "0")
                       if (o.href === "/overlay-social") {
-                        url.searchParams.set("platform", socialPlatform)
-                        if (socialHandle.trim()) url.searchParams.set("handle", socialHandle.trim())
+                        url.searchParams.set("platform", overlayPlatform)
+                        if (overlayHandle.trim()) url.searchParams.set("handle", overlayHandle.trim())
                       }
                       if (o.href === "/overlay-followers-summary" && channel.trim()) url.searchParams.set("channel", normalizeChannel(channel))
                       if (o.href === "/overlay-chibi") { url.searchParams.set("variant", chibiVariant); url.searchParams.set("animate", animateChibi ? "1" : "0") }

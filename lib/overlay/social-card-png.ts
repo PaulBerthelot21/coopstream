@@ -1,6 +1,6 @@
 import type { SocialPlatform } from "@/lib/overlay/live-elements"
 
-export type SocialTone = "yt" | "ig" | "tt" | "tw"
+export type SocialTone = "yt" | "ig" | "tt" | "tw" | "web"
 
 export type SocialCardSpec = {
   platform: SocialPlatform
@@ -14,6 +14,7 @@ const LABELS: Record<SocialPlatform, string> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   twitch: "Twitch",
+  website: "Site web",
 }
 
 const TONES: Record<SocialPlatform, SocialTone> = {
@@ -21,9 +22,15 @@ const TONES: Record<SocialPlatform, SocialTone> = {
   instagram: "ig",
   tiktok: "tt",
   twitch: "tw",
+  website: "web",
 }
 
-const ORDER: SocialPlatform[] = ["youtube", "instagram", "tiktok", "twitch"]
+const ORDER: SocialPlatform[] = ["youtube", "instagram", "tiktok", "twitch", "website"]
+
+export function formatWebsiteLabel(raw: string) {
+  const value = raw.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0]?.trim() ?? ""
+  return value
+}
 
 function twitchHandle(channel?: string | null) {
   const login = channel?.trim().replace(/^@/, "") ?? ""
@@ -37,6 +44,7 @@ export function collectSocialCards(input: {
   youtube?: string | null
   instagram?: string | null
   tiktok?: string | null
+  website?: string | null
   twitchChannel?: string | null
 }): SocialCardSpec[] {
   const saved: Record<SocialPlatform, string> = {
@@ -44,10 +52,12 @@ export function collectSocialCards(input: {
     instagram: input.instagram?.trim() ?? "",
     tiktok: input.tiktok?.trim() ?? "",
     twitch: twitchHandle(input.twitchChannel),
+    website: formatWebsiteLabel(input.website ?? ""),
   }
   const typed = input.typedHandle.trim()
   return ORDER.flatMap((platform) => {
-    const handle = platform === input.typedPlatform && typed ? typed : saved[platform]
+    const raw = platform === input.typedPlatform && typed ? typed : saved[platform]
+    const handle = platform === "website" ? formatWebsiteLabel(raw) : raw
     if (!handle) return []
     return [{ platform, label: LABELS[platform], handle, tone: TONES[platform] }]
   })
@@ -59,6 +69,7 @@ export function socialCardForExport(input: {
   youtube?: string | null
   instagram?: string | null
   tiktok?: string | null
+  website?: string | null
   twitchChannel?: string | null
 }): SocialCardSpec {
   const match = collectSocialCards(input).find((card) => card.platform === input.typedPlatform)
@@ -66,7 +77,7 @@ export function socialCardForExport(input: {
   return {
     platform: input.typedPlatform,
     label: LABELS[input.typedPlatform],
-    handle: "@toncompte",
+    handle: input.typedPlatform === "website" ? "tonsite.fr" : "@toncompte",
     tone: TONES[input.typedPlatform],
   }
 }
