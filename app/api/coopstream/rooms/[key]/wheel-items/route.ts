@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { extractSessionUserEmail, extractSessionUserId } from "@/lib/auth-session"
 import { auth } from "@/lib/auth"
+import { normalizeGageStatus } from "@/lib/overlay/gage"
 import { prisma } from "@/lib/prisma"
 
 type WheelItem = {
   id: string
   text: string
   createdAt: number
+  status: "IDLE" | "PENDING" | "DONE"
 }
 
 function generateWheelTextNormalized(input: string): string {
@@ -60,7 +62,7 @@ export async function GET(
   const items = await prisma.wheelTextChallenge.findMany({
     where: { roomId: room.id },
     orderBy: { createdAt: "desc" },
-    select: { id: true, text: true, createdAt: true },
+    select: { id: true, text: true, createdAt: true, status: true },
   })
 
   return NextResponse.json({
@@ -68,6 +70,7 @@ export async function GET(
       id: i.id,
       text: i.text,
       createdAt: i.createdAt.getTime(),
+      status: normalizeGageStatus(i.status),
     })),
   })
 }

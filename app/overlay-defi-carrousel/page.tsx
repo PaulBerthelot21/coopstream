@@ -4,6 +4,8 @@ import * as React from "react"
 
 import { OverlayCarousel } from "@/components/overlay/overlay-carousel"
 import { OverlayBodyMode } from "@/components/overlay/overlay-body-mode"
+import { OverlayGageCard } from "@/components/overlay/overlay-gage-card"
+import { useGageSnapshot } from "@/lib/overlay/use-gage"
 import { parseOverlayPreset, type OverlayPreset } from "@/lib/overlay/presets"
 
 import type { Challenge } from "@/lib/types/challenge"
@@ -14,6 +16,7 @@ export default function OverlayDefiCarrouselPage() {
 
   const [challenges, setChallenges] = React.useState<Challenge[]>([])
   const POLL_MS = 4000
+  const { snapshot: gageSnapshot } = useGageSnapshot(coopstreamKey, POLL_MS)
 
   React.useEffect(() => {
     try {
@@ -71,6 +74,7 @@ export default function OverlayDefiCarrouselPage() {
     <div className="flex h-dvh w-dvw items-start justify-end bg-transparent pt-6 pr-2">
       <OverlayBodyMode />
       <div className="w-full max-w-xl">
+        <OverlayGageCard snapshot={gageSnapshot} />
         <OverlayCarousel challenges={ordered} preset={preset} />
       </div>
     </div>
