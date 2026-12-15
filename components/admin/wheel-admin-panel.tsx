@@ -7,6 +7,7 @@ import { Check, Pencil, Plus, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type WheelItem = {
   id: string
@@ -27,6 +28,7 @@ export function WheelAdminPanel() {
   const [loading, setLoading] = React.useState<boolean>(true)
   const [editingId, setEditingId] = React.useState<string | null>(null)
   const [editingText, setEditingText] = React.useState<string>("")
+  const hasLoadedRef = React.useRef(false)
 
   React.useEffect(() => {
     let alive = true
@@ -34,13 +36,17 @@ export function WheelAdminPanel() {
     const loadKey = async () => {
       try {
         const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
-        if (!res.ok) return
+        if (!res.ok) {
+          if (alive) setLoading(false)
+          return
+        }
         const data = (await res.json()) as { coopstreamKey?: string }
         const key = data?.coopstreamKey?.trim() ?? ""
         if (!alive) return
         setCoopstreamKey(key)
+        if (!key) setLoading(false)
       } catch {
-        // ignore
+        if (alive) setLoading(false)
       }
     }
 
@@ -53,8 +59,9 @@ export function WheelAdminPanel() {
 
   const refresh = React.useCallback(async () => {
     if (!coopstreamKey) return
+    const initial = !hasLoadedRef.current
+    if (initial) setLoading(true)
     try {
-      setLoading(true)
       const res = await fetch(
         `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/wheel-items`,
         { cache: "no-store" },
@@ -68,7 +75,8 @@ export function WheelAdminPanel() {
     } catch {
       toast.error("Impossible de charger la roue.")
     } finally {
-      setLoading(false)
+      hasLoadedRef.current = true
+      if (initial) setLoading(false)
     }
   }, [coopstreamKey])
 
@@ -169,9 +177,13 @@ export function WheelAdminPanel() {
         </p>
         <div className="text-xs text-muted-foreground">
           coopstreamKey (wheel) :
-          <span className="ml-2 font-mono text-[12px] text-foreground/80 break-all">
-            {coopstreamKey || "—"}
-          </span>
+          {loading && !coopstreamKey ? (
+            <Skeleton className="ml-2 inline-block h-3 w-40 align-middle" />
+          ) : (
+            <span className="ml-2 font-mono text-[12px] text-foreground/80 break-all">
+              {coopstreamKey || "—"}
+            </span>
+          )}
         </div>
       </div>
 
@@ -208,12 +220,16 @@ export function WheelAdminPanel() {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Liste des textes</CardTitle>
           <CardDescription className="text-xs">
-            {items.length} texte{items.length > 1 ? "s" : ""} enregistrés.
+            {loading ? (
+              <Skeleton className="h-3 w-36" />
+            ) : (
+              `${items.length} texte${items.length > 1 ? "s" : ""} enregistrés.`
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <div className="text-sm text-muted-foreground">Chargement…</div>
+            <WheelListSkeleton />
           ) : items.length === 0 ? (
             <div className="text-sm text-muted-foreground">Aucun texte pour l&apos;instant.</div>
           ) : (
@@ -299,6 +315,26 @@ export function WheelAdminPanel() {
           )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function WheelListSkeleton() {
+  return (
+    <div className="space-y-2" role="status" aria-label="Chargement de la roue">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="flex items-center justify-between gap-3 rounded-xl border border-border/60 px-3 py-3"
+        >
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-8 w-24 shrink-0" />
+          <Skeleton className="h-8 w-28 shrink-0" />
+        </div>
+      ))}
     </div>
   )
 }

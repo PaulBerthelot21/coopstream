@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { Check, Flame, Undo2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { postGageAction, useGageSnapshot } from "@/lib/overlay/use-gage"
 
 /** Gage en cours + boutons « Fait » / « Annuler » (utilisé sur /remote et /admin/challenges). */
@@ -16,7 +17,7 @@ export function GageControls({
   className?: string
 }) {
   const key = coopstreamKey.trim()
-  const { snapshot, setSnapshot, refresh } = useGageSnapshot(key)
+  const { snapshot, setSnapshot, refresh, loaded } = useGageSnapshot(key)
   const [busy, setBusy] = React.useState(false)
 
   const act = React.useCallback(
@@ -38,6 +39,21 @@ export function GageControls({
   )
 
   if (!key) return null
+
+  if (!loaded) {
+    return (
+      <section
+        className={
+          className ?? "space-y-3 rounded-2xl border border-border/60 bg-card/40 p-4"
+        }
+        role="status"
+        aria-label="Chargement du gage"
+      >
+        <Skeleton className="h-4 w-36" />
+        <Skeleton className="h-12 w-full rounded-xl" />
+      </section>
+    )
+  }
 
   const pending = snapshot?.pending ?? null
   const done = snapshot?.recentlyDone ?? null

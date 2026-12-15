@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type RoomResponse = {
   socialYoutube?: string | null
@@ -52,10 +53,24 @@ export function SocialLinksAdminPanel() {
         const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
         if (!res.ok) return
         const data = (await res.json()) as { coopstreamKey?: string }
+        const key = data.coopstreamKey?.trim() ?? ""
         if (!alive) return
-        setCoopstreamKey(data.coopstreamKey?.trim() ?? "")
+        setCoopstreamKey(key)
+        if (!key) return
+
+        const roomRes = await fetch(
+          `/api/coopstream/rooms/${encodeURIComponent(key)}`,
+          { cache: "no-store" },
+        )
+        if (!roomRes.ok) return
+        const room = (await roomRes.json()) as RoomResponse
+        if (!alive) return
+        setYoutube(room.socialYoutube ?? "")
+        setTiktok(room.socialTiktok ?? "")
+        setInstagram(room.socialInstagram ?? "")
+        setWebsite(room.socialWebsite ?? "")
       } catch {
-        // ignore
+        if (alive) toast.error("Impossible de charger les réseaux.")
       } finally {
         if (alive) setLoading(false)
       }
@@ -65,32 +80,6 @@ export function SocialLinksAdminPanel() {
       alive = false
     }
   }, [])
-
-  React.useEffect(() => {
-    if (!coopstreamKey) return
-    let alive = true
-    const load = async () => {
-      try {
-        const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}`,
-          { cache: "no-store" },
-        )
-        if (!res.ok) return
-        const data = (await res.json()) as RoomResponse
-        if (!alive) return
-        setYoutube(data.socialYoutube ?? "")
-        setTiktok(data.socialTiktok ?? "")
-        setInstagram(data.socialInstagram ?? "")
-        setWebsite(data.socialWebsite ?? "")
-      } catch {
-        toast.error("Impossible de charger les réseaux.")
-      }
-    }
-    void load()
-    return () => {
-      alive = false
-    }
-  }, [coopstreamKey])
 
   const save = React.useCallback(async () => {
     if (!coopstreamKey) return
@@ -137,7 +126,7 @@ export function SocialLinksAdminPanel() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {loading ? (
-          <div className="text-sm text-muted-foreground">Chargement…</div>
+          <SocialFieldsSkeleton />
         ) : !coopstreamKey ? (
           <div className="text-sm text-muted-foreground">
             Connecte-toi pour obtenir une coopstreamKey.
@@ -199,5 +188,18 @@ export function SocialLinksAdminPanel() {
         </Button>
       </CardFooter>
     </Card>
+  )
+}
+
+function SocialFieldsSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" role="status" aria-label="Chargement des réseaux">
+      {Array.from({ length: 4 }, (_, index) => (
+        <div key={index} className="flex flex-col gap-1.5">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      ))}
+    </div>
   )
 }

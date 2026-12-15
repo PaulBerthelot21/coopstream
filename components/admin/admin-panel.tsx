@@ -29,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { GageControls } from "@/components/gage/gage-controls"
 
 function newId() {
@@ -52,21 +53,25 @@ export function AdminPanel() {
   const updateProgress = useCoopStreamStore((s) => s.updateProgress)
 
   const [coopstreamKey, setCoopstreamKey] = React.useState<string>("")
+  const [hydrating, setHydrating] = React.useState(true)
   const isKeyReady = coopstreamKey.trim().length > 0
 
   React.useEffect(() => {
     let alive = true
 
     const loadKey = async () => {
+      let key = ""
       try {
         const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
         if (!res.ok) return
         const data = (await res.json()) as { coopstreamKey?: string }
-        const key = data?.coopstreamKey?.trim() ?? ""
+        key = data?.coopstreamKey?.trim() ?? ""
         if (!alive) return
         if (key) setCoopstreamKey(key)
       } catch {
         // ignore
+      } finally {
+        if (alive && !key) setHydrating(false)
       }
     }
 
@@ -126,6 +131,8 @@ export function AdminPanel() {
         }))
       } catch {
         // ignore
+      } finally {
+        if (alive) setHydrating(false)
       }
     }
 
@@ -463,10 +470,21 @@ export function AdminPanel() {
         </div>
       </div>
 
-      <GageControls
-        coopstreamKey={coopstreamKey}
-        className="space-y-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
-      />
+      {hydrating && !isKeyReady ? (
+        <div
+          className="space-y-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
+          role="status"
+          aria-label="Chargement du gage"
+        >
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-12 w-full rounded-xl" />
+        </div>
+      ) : (
+        <GageControls
+          coopstreamKey={coopstreamKey}
+          className="space-y-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
+        />
+      )}
 
       <Card className="border-border/60 shadow-sm">
         <CardHeader className="pb-3">
@@ -539,7 +557,9 @@ export function AdminPanel() {
       </Card>
 
       <div className="grid gap-3 md:grid-cols-2">
-        {list.length === 0 ? (
+        {hydrating && list.length === 0 ? (
+          <ChallengeListSkeleton />
+        ) : list.length === 0 ? (
           <Card>
             <CardHeader>
               <CardTitle>Aucun challenge</CardTitle>
@@ -741,6 +761,31 @@ export function AdminPanel() {
         )}
       </div>
     </div>
+  )
+}
+
+function ChallengeListSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 4 }, (_, index) => (
+        <Card
+          key={index}
+          {...(index === 0
+            ? { role: "status" as const, "aria-label": "Chargement des défis" }
+            : {})}
+        >
+          <CardHeader className="gap-3">
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-3 w-1/2" />
+            <Skeleton className="h-3 w-1/3" />
+          </CardHeader>
+          <CardFooter className="flex items-center justify-between">
+            <Skeleton className="h-8 w-28" />
+            <Skeleton className="h-8 w-24" />
+          </CardFooter>
+        </Card>
+      ))}
+    </>
   )
 }
 

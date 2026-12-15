@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import {
   PROMO_DEFAULT_DURATION_MS,
   PROMO_DEFAULT_INTERVAL_MS,
@@ -58,10 +59,26 @@ export function PromoAdminPanel() {
         const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
         if (!res.ok) return
         const data = (await res.json()) as { coopstreamKey?: string }
+        const key = data.coopstreamKey?.trim() ?? ""
         if (!alive) return
-        setCoopstreamKey(data.coopstreamKey?.trim() ?? "")
+        setCoopstreamKey(key)
+        if (!key) return
+
+        const roomRes = await fetch(
+          `/api/coopstream/rooms/${encodeURIComponent(key)}`,
+          { cache: "no-store" },
+        )
+        if (!roomRes.ok) return
+        const room = (await roomRes.json()) as RoomResponse
+        if (!alive) return
+        setEnabled(Boolean(room.promoEnabled))
+        setMessages(room.promoMessage ?? "")
+        setLink(room.promoLink ?? "")
+        setCta(room.promoCta ?? "")
+        setIntervalSec(msToSecondsInput(room.promoIntervalMs, PROMO_DEFAULT_INTERVAL_MS))
+        setDurationSec(msToSecondsInput(room.promoDurationMs, PROMO_DEFAULT_DURATION_MS))
       } catch {
-        // ignore
+        if (alive) toast.error("Impossible de charger la promo.")
       } finally {
         if (alive) setLoading(false)
       }
@@ -71,34 +88,6 @@ export function PromoAdminPanel() {
       alive = false
     }
   }, [])
-
-  React.useEffect(() => {
-    if (!coopstreamKey) return
-    let alive = true
-    const load = async () => {
-      try {
-        const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}`,
-          { cache: "no-store" },
-        )
-        if (!res.ok) return
-        const data = (await res.json()) as RoomResponse
-        if (!alive) return
-        setEnabled(Boolean(data.promoEnabled))
-        setMessages(data.promoMessage ?? "")
-        setLink(data.promoLink ?? "")
-        setCta(data.promoCta ?? "")
-        setIntervalSec(msToSecondsInput(data.promoIntervalMs, PROMO_DEFAULT_INTERVAL_MS))
-        setDurationSec(msToSecondsInput(data.promoDurationMs, PROMO_DEFAULT_DURATION_MS))
-      } catch {
-        toast.error("Impossible de charger la promo.")
-      }
-    }
-    void load()
-    return () => {
-      alive = false
-    }
-  }, [coopstreamKey])
 
   async function onSave() {
     if (!coopstreamKey) return
@@ -175,6 +164,10 @@ export function PromoAdminPanel() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
+          {loading ? (
+            <PromoFormSkeleton />
+          ) : (
+          <>
           <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-2">
             <div className="min-w-0">
               <p className="text-sm font-medium">Activer la promo</p>
@@ -250,6 +243,8 @@ export function PromoAdminPanel() {
               />
             </div>
           </div>
+          </>
+          )}
         </CardContent>
         <CardFooter className="justify-end border-t border-border/60 bg-muted/40">
           <Button
@@ -263,6 +258,38 @@ export function PromoAdminPanel() {
           </Button>
         </CardFooter>
       </Card>
+    </div>
+  )
+}
+
+function PromoFormSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" role="status" aria-label="Chargement de la promo">
+      <Skeleton className="h-14 w-full rounded-md" />
+      <div className="grid gap-2">
+        <Skeleton className="h-3 w-56" />
+        <Skeleton className="h-[110px] w-full" />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="grid gap-2">
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Skeleton className="h-3 w-48" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="grid gap-2">
+          <Skeleton className="h-3 w-36" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      </div>
     </div>
   )
 }

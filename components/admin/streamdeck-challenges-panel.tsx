@@ -10,6 +10,7 @@ import type { CoopStreamEvent } from "@/lib/types/events"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type RoomResponse = {
   challenges?: Challenge[]
@@ -32,11 +33,16 @@ export function StreamdeckChallengesPanel() {
   const loadKey = React.useCallback(async () => {
     try {
       const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
-      if (!res.ok) return
+      if (!res.ok) {
+        setLoading(false)
+        return
+      }
       const data = (await res.json()) as { coopstreamKey?: string }
-      setCoopstreamKey((data.coopstreamKey ?? "").trim())
+      const key = (data.coopstreamKey ?? "").trim()
+      setCoopstreamKey(key)
+      if (!key) setLoading(false)
     } catch {
-      // ignore
+      setLoading(false)
     }
   }, [])
 
@@ -138,12 +144,12 @@ export function StreamdeckChallengesPanel() {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Défis</CardTitle>
           <CardDescription className="text-xs">
-            {loading ? "Chargement..." : `${challenges.length} défi(s).`}
+            {loading ? <Skeleton className="h-3 w-24" /> : `${challenges.length} défi(s).`}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-4 text-sm text-muted-foreground">Chargement...</div>
+            <StreamdeckSkeleton />
           ) : challenges.length === 0 ? (
             <div className="p-4 text-sm text-muted-foreground">Aucun défi.</div>
           ) : (
@@ -200,6 +206,32 @@ export function StreamdeckChallengesPanel() {
           )}
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function StreamdeckSkeleton() {
+  return (
+    <div
+      className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+      role="status"
+      aria-label="Chargement des défis"
+    >
+      {Array.from({ length: 8 }, (_, index) => (
+        <div
+          key={index}
+          className="flex flex-col gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2"
+        >
+          <div className="flex items-start gap-2">
+            <Skeleton className="h-8 w-8 shrink-0 rounded-md" />
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Skeleton className="h-3 w-full" />
+              <Skeleton className="h-2.5 w-2/3" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ))}
     </div>
   )
 }

@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 
 type RoomResponse = {
   followerGoalTitle?: string | null
@@ -43,8 +44,26 @@ export function FollowerGoalAdminPanel() {
         const key = data.coopstreamKey?.trim() ?? ""
         if (!alive) return
         setCoopstreamKey(key)
+        if (!key) return
+
+        const roomRes = await fetch(
+          `/api/coopstream/rooms/${encodeURIComponent(key)}`,
+          { cache: "no-store" },
+        )
+        if (!roomRes.ok) return
+        const room = (await roomRes.json()) as RoomResponse
+        if (!alive) return
+
+        setTitle(room.followerGoalTitle ?? "")
+        const targetValue = room.followerGoalTarget
+        setTarget(
+          typeof targetValue === "number" && Number.isFinite(targetValue)
+            ? String(targetValue)
+            : "",
+        )
+        setUnit(room.followerGoalUnit ?? "followers")
       } catch {
-        // ignore (UI will remain blank)
+        if (alive) toast.error("Impossible de charger l’objectif followers.")
       } finally {
         if (alive) setLoading(false)
       }
@@ -54,37 +73,6 @@ export function FollowerGoalAdminPanel() {
       alive = false
     }
   }, [])
-
-  React.useEffect(() => {
-    if (!coopstreamKey) return
-    let alive = true
-
-    const loadGoal = async () => {
-      try {
-        const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}`,
-          { cache: "no-store" },
-        )
-        if (!res.ok) return
-        const data = (await res.json()) as RoomResponse
-        if (!alive) return
-
-        setTitle(data.followerGoalTitle ?? "")
-
-        const t = data.followerGoalTarget
-        setTarget(typeof t === "number" && Number.isFinite(t) ? String(t) : "")
-
-        setUnit(data.followerGoalUnit ?? "followers")
-      } catch {
-        toast.error("Impossible de charger l’objectif followers.")
-      }
-    }
-
-    void loadGoal()
-    return () => {
-      alive = false
-    }
-  }, [coopstreamKey])
 
   const postEvent = React.useCallback(
     async (payload: { title: string; target: number; unit?: string }) => {
@@ -153,37 +141,43 @@ export function FollowerGoalAdminPanel() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <div className="grid gap-2">
-            <label className="text-xs text-muted-foreground">Texte à afficher (challenge)</label>
-            <Input
-              placeholder="Ex: Objectif 1 000 abonnés"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
+          {loading ? (
+            <GoalFormSkeleton />
+          ) : (
+            <>
+              <div className="grid gap-2">
+                <label className="text-xs text-muted-foreground">Texte à afficher (challenge)</label>
+                <Input
+                  placeholder="Ex: Objectif 1 000 abonnés"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
 
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,0.4fr)]">
-            <div className="grid gap-2">
-              <label className="text-xs text-muted-foreground flex items-center gap-1">
-                <Target className="h-3.5 w-3.5" />
-                Nombre à atteindre
-              </label>
-              <Input
-                placeholder="Ex: 1000"
-                inputMode="numeric"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-2">
-              <label className="text-xs text-muted-foreground">Unité</label>
-              <Input
-                placeholder="followers"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              />
-            </div>
-          </div>
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,0.4fr)]">
+                <div className="grid gap-2">
+                  <label className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Target className="h-3.5 w-3.5" />
+                    Nombre à atteindre
+                  </label>
+                  <Input
+                    placeholder="Ex: 1000"
+                    inputMode="numeric"
+                    value={target}
+                    onChange={(e) => setTarget(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <label className="text-xs text-muted-foreground">Unité</label>
+                  <Input
+                    placeholder="followers"
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </CardContent>
         <CardFooter className="justify-end border-t border-border/60 bg-muted/40">
           <Button
@@ -197,6 +191,27 @@ export function FollowerGoalAdminPanel() {
           </Button>
         </CardFooter>
       </Card>
+    </div>
+  )
+}
+
+function GoalFormSkeleton() {
+  return (
+    <div className="flex flex-col gap-3" role="status" aria-label="Chargement de l’objectif">
+      <div className="grid gap-2">
+        <Skeleton className="h-3 w-44" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,0.4fr)]">
+        <div className="grid gap-2">
+          <Skeleton className="h-3 w-36" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+        <div className="grid gap-2">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      </div>
     </div>
   )
 }

@@ -28,6 +28,7 @@ export async function postGageAction(
 /** Poll l'état du gage en cours pour une room. */
 export function useGageSnapshot(coopstreamKey: string, pollMs = 4000) {
   const [snapshot, setSnapshot] = React.useState<GageSnapshot | null>(null)
+  const [loaded, setLoaded] = React.useState(false)
   const key = coopstreamKey.trim()
 
   const refresh = React.useCallback(async () => {
@@ -41,12 +42,15 @@ export function useGageSnapshot(coopstreamKey: string, pollMs = 4000) {
       setSnapshot((await res.json()) as GageSnapshot)
     } catch {
       // overlay OBS : on ignore les erreurs réseau
+    } finally {
+      setLoaded(true)
     }
   }, [key])
 
   React.useEffect(() => {
     if (!key) {
       setSnapshot(null)
+      setLoaded(false)
       return
     }
     void refresh()
@@ -54,5 +58,5 @@ export function useGageSnapshot(coopstreamKey: string, pollMs = 4000) {
     return () => window.clearInterval(id)
   }, [key, pollMs, refresh])
 
-  return { snapshot, setSnapshot, refresh }
+  return { snapshot, setSnapshot, refresh, loaded }
 }
