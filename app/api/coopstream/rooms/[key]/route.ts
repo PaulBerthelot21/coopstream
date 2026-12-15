@@ -52,6 +52,12 @@ export async function GET(
         socialTiktok: true,
         socialInstagram: true,
         socialWebsite: true,
+        promoEnabled: true,
+        promoMessage: true,
+        promoLink: true,
+        promoCta: true,
+        promoIntervalMs: true,
+        promoDurationMs: true,
       },
     })
 
@@ -68,6 +74,12 @@ export async function GET(
         socialTiktok: null as string | null,
         socialInstagram: null as string | null,
         socialWebsite: null as string | null,
+        promoEnabled: false,
+        promoMessage: null as string | null,
+        promoLink: null as string | null,
+        promoCta: null as string | null,
+        promoIntervalMs: null as number | null,
+        promoDurationMs: null as number | null,
       })
     }
 
@@ -99,6 +111,12 @@ export async function GET(
       socialTiktok: room.socialTiktok,
       socialInstagram: room.socialInstagram,
       socialWebsite: room.socialWebsite,
+      promoEnabled: room.promoEnabled,
+      promoMessage: room.promoMessage,
+      promoLink: room.promoLink,
+      promoCta: room.promoCta,
+      promoIntervalMs: room.promoIntervalMs,
+      promoDurationMs: room.promoDurationMs,
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

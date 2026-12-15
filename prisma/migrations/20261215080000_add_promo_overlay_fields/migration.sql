@@ -1,0 +1,7 @@
+-- AlterTable
+ALTER TABLE "CoopStreamRoom" ADD COLUMN IF NOT EXISTS "promoEnabled" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "CoopStreamRoom" ADD COLUMN IF NOT EXISTS "promoMessage" TEXT;
+ALTER TABLE "CoopStreamRoom" ADD COLUMN IF NOT EXISTS "promoLink" TEXT;
+ALTER TABLE "CoopStreamRoom" ADD COLUMN IF NOT EXISTS "promoCta" TEXT;
+ALTER TABLE "CoopStreamRoom" ADD COLUMN IF NOT EXISTS "promoIntervalMs" INTEGER;
+ALTER TABLE "CoopStreamRoom" ADD COLUMN IF NOT EXISTS "promoDurationMs" INTEGER;

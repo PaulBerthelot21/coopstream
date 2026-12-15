@@ -21,4 +21,18 @@ describe("buildObsExport", () => {
     expect(payload.sources[0]?.url).toContain("preset=lecalme-rebrand")
     expect(payload.sources[1]?.url).toContain("channel=streamer")
   })
+
+  it("exporte /overlay-promo avec la taille dédiée", () => {
+    const payload = buildObsExport({
+      origin: "https://coopstream.example",
+      overlays: [{ href: "/overlay-promo", title: "Promo CTA" }],
+      coopstreamKey: "room-promo",
+    })
+
+    expect(payload.sources).toHaveLength(1)
+    expect(payload.sources[0]?.width).toBe(1920)
+    expect(payload.sources[0]?.height).toBe(320)
+    expect(payload.sources[0]?.url).toContain("coopstreamKey=room-promo")
+    expect(payload.sources[0]?.url).toContain("/overlay-promo")
+  })
 })

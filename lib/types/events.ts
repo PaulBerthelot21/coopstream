@@ -24,4 +24,16 @@ export type CoopStreamEvent =
         website?: string
       }
     }
+  | {
+      type: "UPSERT_PROMO"
+      payload: {
+        enabled: boolean
+        message?: string
+        messages?: string[]
+        link?: string
+        cta?: string
+        intervalMs?: number
+        durationMs?: number
+      }
+    }
 

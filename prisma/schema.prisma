@@ -36,6 +36,17 @@ model CoopStreamRoom {
   socialInstagram String?
   socialWebsite String?
 
+  /// Promo CTA intermittent (overlay /overlay-promo).
+  promoEnabled    Boolean @default(false)
+  /// Un message par ligne (plusieurs messages = rotation).
+  promoMessage    String?
+  promoLink       String?
+  promoCta        String?
+  /// Délai entre deux apparitions (ms).
+  promoIntervalMs Int?
+  /// Durée d’affichage d’une apparition (ms).
+  promoDurationMs Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

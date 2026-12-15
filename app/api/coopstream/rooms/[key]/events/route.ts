@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { extractSessionUserEmail, extractSessionUserId } from "@/lib/auth-session"
 import { auth } from "@/lib/auth"
+import {
+  clampPromoTiming,
+  parsePromoMessages,
+  serializePromoMessages,
+} from "@/lib/overlay/promo"
 import { prisma } from "@/lib/prisma"
 
 function safeNumber(value: unknown): number {
@@ -75,6 +80,7 @@ export async function POST(
       "TRIGGER_REWARD",
       "UPSERT_FOLLOWER_GOAL",
       "UPSERT_SOCIAL_LINKS",
+      "UPSERT_PROMO",
     ].includes(type)
   ) {
     return NextResponse.json({ error: "type d'event invalide" }, { status: 400 })
@@ -273,6 +279,43 @@ export async function POST(
             socialTiktok: tiktok || null,
             socialInstagram: instagram || null,
             ...(website !== undefined ? { socialWebsite: website || null } : {}),
+          },
+        })
+
+        return NextResponse.json({ ok: true })
+      }
+
+      case "UPSERT_PROMO": {
+        if (typeof payload?.enabled !== "boolean") {
+          return NextResponse.json(
+            { error: "enabled (boolean) requis" },
+            { status: 400 },
+          )
+        }
+
+        const messages = parsePromoMessages(
+          payload.messages !== undefined ? payload.messages : payload.message,
+        )
+        const link =
+          typeof payload?.link === "string" ? payload.link.trim() : ""
+        const cta =
+          typeof payload?.cta === "string" ? payload.cta.trim() : ""
+        const { intervalMs, durationMs } = clampPromoTiming({
+          intervalMs:
+            typeof payload?.intervalMs === "number" ? payload.intervalMs : null,
+          durationMs:
+            typeof payload?.durationMs === "number" ? payload.durationMs : null,
+        })
+
+        await prisma.coopStreamRoom.update({
+          where: { id: roomId },
+          data: {
+            promoEnabled: payload.enabled,
+            promoMessage: serializePromoMessages(messages),
+            promoLink: link || null,
+            promoCta: cta || null,
+            promoIntervalMs: intervalMs,
+            promoDurationMs: durationMs,
           },
         })
 
