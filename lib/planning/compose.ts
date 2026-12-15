@@ -3,7 +3,7 @@ import { drawLiveBadges } from "./badges"
 import { drawTimeline } from "./timeline"
 import { drawPosters } from "./posters"
 import { ensureThumbnailFont, getThumbnailFont } from "@/lib/thumbnails/fonts"
-import { DAY_NAMES, PLANNING_FORMATS, planningRows, sortedEvents, channelLabel, shiftDate, weekLabel, type PlanningState } from "./model"
+import { DAY_NAMES, PLANNING_FORMATS, channelLabel, planningDaysForView, planningRows, resolveAccentLine, resolveKicker, shiftDate, sortedEvents, type PlanningState } from "./model"
 
 const marble = "/overlays/lecalme-rebrand/scene-chat-bg.png"
 let marblePromise: Promise<HTMLImageElement> | undefined
@@ -52,7 +52,8 @@ function titleLines(ctx: CanvasRenderingContext2D, value: string, width: number,
 export async function composePlanning(canvas: HTMLCanvasElement, state: PlanningState, userAccent: string) {
   const { width: w, height: h } = PLANNING_FORMATS[state.format]
   const wide = state.format === "landscape"
-  const side = wide && state.layout === "poster" && state.eventView !== "posters"
+  const isDayScope = state.scope === "day"
+  const side = !isDayScope && wide && state.layout === "poster" && state.eventView !== "posters"
   const story = state.format === "story"
   const rebrand = state.template === "rebrand"
   const light = state.template === "paper"
@@ -81,7 +82,7 @@ export async function composePlanning(canvas: HTMLCanvasElement, state: Planning
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, w, h)
   const pad = wide ? 88 : 64
-  text(ctx, "LES RENDEZ-VOUS DE LA SEMAINE", pad, wide ? 90 : 60, wide ? 550 : w - pad * 2, 18, accent, 800)
+  text(ctx, resolveKicker(state).toLocaleUpperCase("fr-FR"), pad, wide ? 90 : 60, wide ? 550 : w - pad * 2, 18, accent, 800)
   const titleW = side ? 555 : w - pad * 2
   let titleSize = wide ? 105 : 94
   let lines = titleLines(ctx, state.title, titleW, titleSize, font, rebrand)
@@ -101,7 +102,7 @@ export async function composePlanning(canvas: HTMLCanvasElement, state: Planning
     ctx.restore()
   })
   const detailsY = side ? Math.max(455, titleY + lines.length * titleSize * 1.03 + 30) : titleY + lines.length * titleSize * 1.03 + 22
-  text(ctx, state.showDates ? weekLabel(state.weekStart) : "CHAQUE SEMAINE", pad, detailsY, titleW, wide ? 24 : 23, accent, 750)
+  text(ctx, resolveAccentLine(state).toLocaleUpperCase("fr-FR"), pad, detailsY, titleW, wide ? 24 : 23, accent, 750)
   text(ctx, state.subtitle, pad, detailsY + 48, titleW, 23, muted, 500)
 
   const rows = planningRows(state)
@@ -113,12 +114,12 @@ export async function composePlanning(canvas: HTMLCanvasElement, state: Planning
   const rowSlotH = Math.min(maxHeight, (h - startY - (wide ? 90 : 150) - gap * Math.max(0, rows.length - 1)) / Math.max(1, rows.length))
   if (state.eventView === "posters") {
     await drawPosters(ctx, state, { x, y: startY, width: rowW, height: h - startY - 140, accent, light })
-  } else if (state.eventView === "timeline" || state.layout === "timeline") {
+  } else if (isDayScope || state.eventView === "timeline" || state.layout === "timeline") {
     drawTimeline(ctx, state, { x, y: startY, width: rowW, height: h - startY - 145, accent, light, rebrand })
   } else if (state.layout === "columns") {
     const cols = wide ? 7 : 2
     const columnGap = wide ? 14 : 18
-    const groups = state.days.map((day, index) => ({ ...day, index })).filter(day => !state.hideOff || day.status !== "off")
+    const groups = planningDaysForView(state)
     const countRows = Math.ceil(groups.length / cols)
     const cardWidth = (rowW - columnGap * (cols - 1)) / cols
     const groupHeight = (h - startY - 150 - columnGap * Math.max(0, countRows - 1)) / Math.max(1, countRows)
@@ -163,15 +164,18 @@ export async function composePlanning(canvas: HTMLCanvasElement, state: Planning
         if (live) {
           // A single quiet footer keeps the title first and the metadata together.
           box(ctx, cardX + 12, footerY, cardW - 24, footerH, 10, light ? "#eef1f5" : "#101723")
+          const showChannel = state.showChannel !== false
           const timeW = wide ? 65 : Math.min(105, innerW * .32)
-          const channelW = innerW - timeW - 14
-          const timeX = cardX + cardW - 22 - timeW
+          const channelW = showChannel ? innerW - timeW - 14 : 0
+          const timeX = showChannel ? cardX + cardW - 22 - timeW : innerX
           const captionsY = footerY + (compactCard ? 7 : 11)
           const valuesY = footerY + (compactCard ? 22 : 29)
-          text(ctx, "DIFFUSION", innerX, captionsY, channelW, compactCard ? 9 : 10, muted, 650)
-          text(ctx, "HORAIRE", timeX, captionsY, timeW, compactCard ? 9 : 10, muted, 650)
-          fittedText(ctx, host, innerX, valuesY, channelW, compactCard ? 22 : 30, compactCard ? 18 : 19, fg, 750)
-          fittedText(ctx, day.time, timeX, valuesY, timeW, compactCard ? 22 : 30, compactCard ? 23 : 27, fg, 850)
+          if (showChannel) {
+            text(ctx, "DIFFUSION", innerX, captionsY, channelW, compactCard ? 9 : 10, muted, 650)
+            fittedText(ctx, host, innerX, valuesY, channelW, compactCard ? 22 : 30, compactCard ? 18 : 19, fg, 750)
+          }
+          text(ctx, "HORAIRE", timeX, captionsY, showChannel ? timeW : innerW, compactCard ? 9 : 10, muted, 650)
+          fittedText(ctx, day.time, timeX, valuesY, showChannel ? timeW : innerW, compactCard ? 22 : 30, compactCard ? 23 : 27, fg, 850)
         }
 
         ctx.restore()
@@ -201,10 +205,10 @@ export async function composePlanning(canvas: HTMLCanvasElement, state: Planning
     const noteSpace = hasNote ? compact ? 18 : 24 : 0
     fittedText(ctx, label, contentX, y + 12, contentW, rowH - 24 - noteSpace, compact ? 24 : story ? 33 : 29, live ? fg : muted, live ? 800 : 500)
     if (hasNote) text(ctx, day.note, contentX, y + rowH - (compact ? 21 : 29), contentW, compact ? 13 : 16, muted, 500)
-    if (live) drawLiveBadges(ctx, host, day.time, x + rowW - badgeW - 24, y + (rowH - (compact ? 46 : 66)) / 2, badgeW, compact ? 46 : 66, { accent, light })
+    if (live) drawLiveBadges(ctx, host, day.time, x + rowW - badgeW - 24, y + (rowH - (compact ? 46 : 66)) / 2, badgeW, compact ? 46 : 66, { accent, light }, { showChannel: state.showChannel !== false })
     ctx.restore()
   })
-  if (!rows.length) text(ctx, "Une pause cette semaine.", x, startY + 70, rowW, 36, muted, 600)
+  if (!rows.length) text(ctx, isDayScope ? "Ajoute des créneaux à ta journée." : "Une pause cette semaine.", x, startY + 70, rowW, 36, muted, 600)
   ctx.fillStyle = light ? "#d9dfe9" : "#ffffff22"
   ctx.fillRect(pad, h - 102, w - pad * 2, 1)
   text(ctx, state.creator.trim() || "À très vite en live", pad, h - 72, w - pad * 2 - 200, 24, fg, 750)
@@ -218,7 +222,10 @@ export async function exportPlanning(state: PlanningState, accent: string, forma
   const url = URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url
-  link.download = `planning-${state.showDates ? state.weekStart : "semaine-type"}-${state.format}.${format === "jpeg" ? "jpg" : "png"}`
+  const stamp = state.scope === "day"
+    ? (state.dayDate ?? "journee")
+    : state.showDates ? state.weekStart : "semaine-type"
+  link.download = `planning-${stamp}-${state.format}.${format === "jpeg" ? "jpg" : "png"}`
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

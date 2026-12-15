@@ -1,4 +1,4 @@
-import { DAY_NAMES, channelLabel, shiftDate, planningRows, sortedEvents, type PlanningEvent, type PlanningState } from "./model"
+import { DAY_NAMES, channelLabel, dayLabel, planningDaysForView, planningRows, shiftDate, sortedEvents, type PlanningEvent, type PlanningState } from "./model"
 
 export function clockMinutes(value: string) {
   const [hours, minutes] = value.split(":").map(Number)
@@ -28,12 +28,13 @@ function slotBounds(day: PlanningEvent, axisStart: number, axisEnd: number) {
 
 export function hiddenTimelineDays(state: PlanningState) {
   const axis = timelineBounds(state)
-  return state.days.flatMap((day, index) => {
+  return planningDaysForView(state).flatMap(day => {
     if (day.status !== "live") return []
+    const label = state.scope === "day" ? "Journée" : DAY_NAMES[day.index]
     return day.events.some(event => {
       const slot = slotBounds(event, axis.start, axis.end)
       return slot.start < axis.start || slot.end > axis.end
-    }) ? [DAY_NAMES[index]] : []
+    }) ? [label] : []
   })
 }
 
@@ -69,14 +70,19 @@ function label(ctx: CanvasRenderingContext2D, value: string, x: number, y: numbe
 export function drawTimeline(ctx: CanvasRenderingContext2D, state: PlanningState, bounds: Bounds) {
   const { x, y, width, height, accent, light, rebrand } = bounds
   const axis = timelineBounds(state)
-  const horizontal = state.timelineAxis === "horizontal"
-  const days = state.days.map((day, index) => ({ ...day, index })).filter(day => !state.hideOff || day.status !== "off")
-  if (!days.length) { label(ctx, "Une pause cette semaine.", x, y + 50, width, 32, light ? "#626b7b" : "#b1b5c3"); return }
+  const horizontal = state.scope === "day"
+    ? state.format === "landscape"
+    : state.timelineAxis === "horizontal"
+  const days = planningDaysForView(state)
+  if (!days.length) {
+    label(ctx, state.scope === "day" ? "Ajoute des créneaux à ta journée." : "Une pause cette semaine.", x, y + 50, width, 32, light ? "#626b7b" : "#b1b5c3")
+    return
+  }
   const fg = light ? "#161b27" : "#ffffff"
   const muted = light ? "#626b7b" : "#b1b5c3"
   const border = light ? "#d6dce7" : "#ffffff20"
   const header = horizontal ? 42 : 72
-  const gutter = horizontal ? 140 : 85
+  const gutter = horizontal ? (state.scope === "day" ? 110 : 140) : 85
   const plotX = x + gutter
   const plotY = y + header
   const plotW = width - gutter
@@ -113,10 +119,17 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, state: PlanningState
   }
 
   days.forEach((day, laneIndex) => {
-    const date = state.showDates ? shiftDate(state.weekStart, day.index).slice(5).split("-").reverse().join("/") : ""
+    const date = state.scope === "day"
+      ? ""
+      : state.showDates
+        ? shiftDate(state.weekStart, day.index).slice(5).split("-").reverse().join("/")
+        : ""
+    const laneTitle = state.scope === "day"
+      ? (state.dayDate ? dayLabel(state.dayDate).split(" ").slice(0, 1)[0] ?? "LIVE" : "LIVE")
+      : DAY_NAMES[day.index].toUpperCase()
     const dayX = horizontal ? x : plotX + laneIndex * lane + 9
     const dayY = horizontal ? plotY + laneIndex * lane + (lane - (date ? 47 : 27)) / 2 : y + 5
-    label(ctx, DAY_NAMES[day.index].toUpperCase(), dayX, dayY, horizontal ? gutter - 12 : lane - 18, horizontal ? 19 : lane < 150 ? 15 : 21, fg, 800)
+    label(ctx, laneTitle, dayX, dayY, horizontal ? gutter - 12 : lane - 18, horizontal ? 19 : lane < 150 ? 15 : 21, fg, 800)
     if (date) label(ctx, date, dayX, dayY + 29, horizontal ? gutter - 12 : lane - 18, 15, muted, 500)
     ctx.strokeStyle = border
     ctx.beginPath()
@@ -160,14 +173,19 @@ export function drawTimeline(ctx: CanvasRenderingContext2D, state: PlanningState
       label(ctx, `${live.time} – ${live.endTime}`, cardX + padding, cardY + 9, insideW, cardW < 160 ? 12 : 14, muted, 650)
       if (cardH >= 50) label(ctx, live.game.trim() || "Live à préciser", cardX + padding, cardY + 32, insideW, cardW < 150 ? 16 : 22, fg, 850)
       if (cardH >= 76) {
+        const showChannel = state.showChannel !== false
         const host = live.onOtherChannel ? `Chez ${channelLabel(live.channel) || "chaîne à préciser"}` : channelLabel(state.creator) || "Ma chaîne"
-        ctx.font = "600 14px system-ui, sans-serif"
-        const pillW = Math.min(insideW, ctx.measureText(host).width + 14)
         const pillY = cardY + (cardH >= 115 ? 66 : cardH - 26)
-        ctx.beginPath(); ctx.roundRect(cardX + padding, pillY, pillW, 21, 5)
-        ctx.fillStyle = `${accent}28`; ctx.fill()
-        label(ctx, host, cardX + padding + 6, pillY + 3, pillW - 12, 13, fg, 750)
-        if (cardH >= 140 && live.note.trim()) label(ctx, live.note, cardX + padding, pillY + 33, insideW, 13, muted, 500)
+        if (showChannel) {
+          ctx.font = "600 14px system-ui, sans-serif"
+          const pillW = Math.min(insideW, ctx.measureText(host).width + 14)
+          ctx.beginPath(); ctx.roundRect(cardX + padding, pillY, pillW, 21, 5)
+          ctx.fillStyle = `${accent}28`; ctx.fill()
+          label(ctx, host, cardX + padding + 6, pillY + 3, pillW - 12, 13, fg, 750)
+        }
+        if (cardH >= 140 && live.note.trim()) {
+          label(ctx, live.note, cardX + padding, showChannel ? pillY + 33 : pillY, insideW, 13, muted, 500)
+        }
       }
       ctx.restore()
     })

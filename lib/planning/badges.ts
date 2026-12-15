@@ -39,9 +39,25 @@ function badge(ctx: CanvasRenderingContext2D, x: number, y: number, width: numbe
   ctx.restore()
 }
 
-/** A matched pair: broadcaster on the left, start time on the right. */
-export function drawLiveBadges(ctx: CanvasRenderingContext2D, host: string, time: string, x: number, y: number, width: number, height: number, theme: BadgeTheme) {
+/** Broadcaster (optionnel) à gauche, horaire à droite. */
+export function drawLiveBadges(
+  ctx: CanvasRenderingContext2D,
+  host: string,
+  time: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  theme: BadgeTheme,
+  options?: { showChannel?: boolean },
+) {
+  const showChannel = options?.showChannel !== false && Boolean(host.trim())
   const gap = width < 300 ? 6 : 10
+  if (!showChannel) {
+    const timeWidth = Math.min(width, width < 300 ? Math.max(90, width * .4) : 160)
+    badge(ctx, x + width - timeWidth, y, timeWidth, height, "HORAIRE", time, "time", theme)
+    return
+  }
   const timeWidth = width < 300 ? Math.max(63, width * .33) : 144
   const channelWidth = width - gap - timeWidth
   badge(ctx, x, y, channelWidth, height, "DIFFUSION", host, "channel", theme)
