@@ -324,8 +324,13 @@ export async function POST(
     }
 
     return NextResponse.json({ ok: true })
-  } catch {
-    return NextResponse.json({ error: "DB indisponible (migrations manquantes ?)" }, { status: 503 })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error("POST /api/coopstream/rooms/[key]/events failed:", message)
+    return NextResponse.json(
+      { error: "DB indisponible (migrations manquantes ?)" },
+      { status: 503 },
+    )
   }
 }
 
