@@ -6,6 +6,7 @@
     "dev": "next dev",
     "dev:gsi": "node scripts/cs2-gsi-server.mjs",
     "prisma:generate": "node scripts/prisma-generate.mjs",
+    "prisma:migrate:deploy": "npx prisma migrate deploy --schema prisma/schema.prisma",
     "build": "npm run prisma:generate && next build",
     "start": "next start",
     "lint": "eslint",

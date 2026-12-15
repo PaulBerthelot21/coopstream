@@ -156,4 +156,27 @@ describe("POST /api/coopstream/rooms/[key]/events", () => {
       },
     })
   })
+
+  it("retourne 503 si UPSERT_PROMO échoue côté DB (ex. colonnes promo absentes)", async () => {
+    getSession.mockResolvedValue({
+      user: { id: "user-1", email: "a@b.c" },
+    } as never)
+    findUnique.mockResolvedValue({ id: "rid", userId: "user-1" } as never)
+    updateRoom.mockRejectedValue(
+      new Error('column "promoEnabled" does not exist'),
+    )
+
+    const response = await POST(
+      makeRequest({
+        type: "UPSERT_PROMO",
+        payload: { enabled: false, messages: [] },
+      }),
+      { params: Promise.resolve({ key: "promo-room" }) },
+    )
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toEqual({
+      error: "DB indisponible (migrations manquantes ?)",
+    })
+  })
 })

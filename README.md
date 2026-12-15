@@ -24,6 +24,34 @@ Local real-time stream challenge overlay tool built with Next.js.
 
 Note : pendant la phase `next build`, l’application applique des fallbacks contrôlés pour l’auth afin d’éviter un crash de compilation quand les variables auth ne sont pas injectées à ce stade.
 
+## Migrations Prisma (production)
+
+`npm run build` ne fait que `prisma generate` — **pas** `prisma migrate deploy`. Après un merge qui ajoute des colonnes (ex. overlay promo), il faut appliquer les migrations sur la base **production** avant d’utiliser la feature.
+
+### Symptôme typique
+
+- `/admin/promo` → Sauvegarder échoue (toast d’erreur).
+- L’API `POST /api/coopstream/rooms/<key>/events` avec `UPSERT_PROMO` renvoie **503** `{ "error": "DB indisponible (migrations manquantes ?)" }` si les colonnes `promo*` n’existent pas encore.
+
+### Étapes (sans coller de secrets)
+
+1. Récupérer `DATABASE_URL` depuis le dashboard d’hébergement (Vercel → Project → Settings → Environment Variables, ou le provider Postgres / Neon). Ne pas coller l’URL dans un chat / ticket.
+2. En local, depuis la racine du repo à jour (`main`) :
+
+```bash
+export DATABASE_URL="…"   # URL prod, dans ton shell seulement
+npm run prisma:migrate:deploy
+```
+
+Équivalent : `npx prisma migrate deploy --schema prisma/schema.prisma`
+
+3. Vérifier que Prisma applique (ou confirme déjà appliquée) la migration `20261215080000_add_promo_overlay_fields` (colonnes `promoEnabled`, `promoMessage`, `promoLink`, `promoCta`, `promoIntervalMs`, `promoDurationMs` sur `CoopStreamRoom`).
+4. Recharger `/admin/promo` et sauvegarder à nouveau — pas besoin de redéployer l’app si le code promo est déjà en prod.
+
+### Pourquoi ce n’est pas dans `build`
+
+Au build Vercel, `DATABASE_URL` n’est pas toujours injectée (un fallback local est utilisé uniquement pour `prisma generate`). Brancher `migrate deploy` sur `build` risque donc d’échouer ou de viser la mauvaise base. La migration reste une étape **explicite** post-merge / pré-usage feature.
+
 ## Features live pack
 
 - Télécommande potes : `/remote?coopstreamKey=...`

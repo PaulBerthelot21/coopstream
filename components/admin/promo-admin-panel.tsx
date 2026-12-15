@@ -141,7 +141,16 @@ export function PromoAdminPanel() {
         },
       )
       if (!res.ok) {
-        toast.error("Impossible de sauvegarder la promo.")
+        let detail = "Impossible de sauvegarder la promo."
+        try {
+          const errBody = (await res.json()) as { error?: string }
+          if (typeof errBody.error === "string" && errBody.error.trim()) {
+            detail = errBody.error.trim()
+          }
+        } catch {
+          // ignore parse errors
+        }
+        toast.error(detail)
         return
       }
       toast.success("Promo sauvegardée.")
