@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/auth", () => ({
   auth: {
@@ -26,7 +26,13 @@ vi.mock("@/lib/prisma", () => ({
   },
 }))
 
+import { auth } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
 import { POST } from "@/app/api/coopstream/rooms/[key]/events/route"
+
+const getSession = vi.mocked(auth.api.getSession)
+const findUnique = vi.mocked(prisma.coopStreamRoom.findUnique)
+const updateRoom = vi.mocked(prisma.coopStreamRoom.update)
 
 function makeRequest(body: unknown) {
   return new NextRequest("http://localhost/api/coopstream/rooms/room-1/events", {
@@ -37,6 +43,10 @@ function makeRequest(body: unknown) {
 }
 
 describe("POST /api/coopstream/rooms/[key]/events", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
   it("retourne 400 si la key est vide", async () => {
     const response = await POST(makeRequest({ type: "DELETE_CHALLENGE" }), {
       params: Promise.resolve({ key: "   " }),
@@ -73,5 +83,77 @@ describe("POST /api/coopstream/rooms/[key]/events", () => {
 
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toEqual({ error: "body invalide" })
+  })
+
+  it("refuse UPSERT_PROMO sans session", async () => {
+    getSession.mockResolvedValue(null as never)
+
+    const response = await POST(
+      makeRequest({
+        type: "UPSERT_PROMO",
+        payload: { enabled: true, messages: ["abonne-toi"] },
+      }),
+      { params: Promise.resolve({ key: "room-1" }) },
+    )
+
+    expect(response.status).toBe(401)
+    await expect(response.json()).resolves.toEqual({ error: "auth requis" })
+  })
+
+  it("refuse UPSERT_PROMO sans enabled boolean", async () => {
+    getSession.mockResolvedValue({
+      user: { id: "user-1", email: "a@b.c" },
+    } as never)
+    findUnique.mockResolvedValue({ id: "rid", userId: "user-1" } as never)
+
+    const response = await POST(
+      makeRequest({
+        type: "UPSERT_PROMO",
+        payload: { messages: ["hello"] },
+      }),
+      { params: Promise.resolve({ key: "room-1" }) },
+    )
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toEqual({
+      error: "enabled (boolean) requis",
+    })
+  })
+
+  it("persiste UPSERT_PROMO pour la room authentifiée", async () => {
+    getSession.mockResolvedValue({
+      user: { id: "user-1", email: "a@b.c" },
+    } as never)
+    findUnique.mockResolvedValue({ id: "rid", userId: "user-1" } as never)
+    updateRoom.mockResolvedValue({} as never)
+
+    const response = await POST(
+      makeRequest({
+        type: "UPSERT_PROMO",
+        payload: {
+          enabled: true,
+          messages: ["abonne-toi", "rediffs sur YouTube"],
+          link: "https://youtube.com/@x",
+          cta: "Voir",
+          intervalMs: 120_000,
+          durationMs: 10_000,
+        },
+      }),
+      { params: Promise.resolve({ key: "promo-room" }) },
+    )
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual({ ok: true })
+    expect(updateRoom).toHaveBeenCalledWith({
+      where: { id: "rid" },
+      data: {
+        promoEnabled: true,
+        promoMessage: "abonne-toi\nrediffs sur YouTube",
+        promoLink: "https://youtube.com/@x",
+        promoCta: "Voir",
+        promoIntervalMs: 120_000,
+        promoDurationMs: 10_000,
+      },
+    })
   })
 })

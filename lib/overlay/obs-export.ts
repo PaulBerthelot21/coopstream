@@ -27,6 +27,7 @@ const DEFAULT_SIZE: Record<string, { width: number; height: number }> = {
   "/overlay-scoreboard": { width: 560, height: 240 },
   "/overlay-clips-wall": { width: 1280, height: 720 },
   "/overlay-follower-goal": { width: 420, height: 180 },
+  "/overlay-promo": { width: 1920, height: 320 },
   "/overlay-intro": { width: 1920, height: 1080 },
   "/overlay-outro": { width: 1920, height: 1080 },
   "/overlay-pause": { width: 1920, height: 1080 },

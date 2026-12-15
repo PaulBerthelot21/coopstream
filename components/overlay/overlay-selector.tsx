@@ -170,6 +170,14 @@ const OVERLAYS: OverlayDef[] = [
     group: "live",
   },
   {
+    href: "/overlay-promo",
+    title: "Promo CTA",
+    description:
+      "CTA intermittent (ex. abonne-toi, rediffs YouTube) : apparaît puis disparaît selon le rythme admin.",
+    hint: "Configure dans `/admin/promo`. Requiert `coopstreamKey`. OBS ~1920 × 320, fond transparent. Aperçu : `demo=1`.",
+    group: "live",
+  },
+  {
     href: "/overlay-intro",
     title: "Intro",
     description: "Affiche un fond animé élégant avec un compte à rebours.",
@@ -395,6 +403,7 @@ export function OverlaySelector({
           href === "/overlay-followers-summary" ||
           href === "/overlay-defi-carrousel" ||
           href === "/overlay-follower-goal" ||
+          href === "/overlay-promo" ||
           href === "/overlay-wheel-texte" ||
           href === "/overlay-last-follower" ||
           href === "/overlay-new-follower" ||
