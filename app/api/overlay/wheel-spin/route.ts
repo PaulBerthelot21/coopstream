@@ -1,14 +1,55 @@
 import { NextRequest, NextResponse } from "next/server"
 
-import { createWheelSpinEvent } from "@/lib/overlay/wheel-spin"
+import {
+  createWheelSpinEvent,
+  type WheelSpinEvent,
+} from "@/lib/overlay/wheel-spin"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import {
   getWheelSpinEvent,
   setWheelSpinEvent,
 } from "@/lib/overlay/wheel-spin-server"
 
+/** Réutilise l'event client (BroadcastChannel) pour éviter un 2e tirage via le poll. */
+function resolveSpinEvent(body: {
+  reason?: string
+  displayName?: string
+  event?: Partial<WheelSpinEvent> | null
+  id?: string
+  at?: number
+}): WheelSpinEvent {
+  const raw = body.event ?? body
+  const id = typeof raw.id === "string" ? raw.id.trim() : ""
+  const at = typeof raw.at === "number" ? raw.at : Number(raw.at)
+  if (id && Number.isFinite(at) && at > 0) {
+    return {
+      id,
+      at,
+      reason:
+        (typeof raw.reason === "string" ? raw.reason.trim() : "") ||
+        body.reason?.trim() ||
+        undefined,
+      displayName:
+        (typeof raw.displayName === "string" ? raw.displayName.trim() : "") ||
+        body.displayName?.trim() ||
+        undefined,
+    }
+  }
+  return createWheelSpinEvent({
+    reason: body.reason,
+    displayName: body.displayName,
+  })
+}
+
 export async function POST(req: NextRequest) {
-  let body: { coopstreamKey?: string; reason?: string; displayName?: string }
+  let body: {
+    coopstreamKey?: string
+    reason?: string
+    displayName?: string
+    event?: Partial<WheelSpinEvent> | null
+    id?: string
+    at?: number
+  }
   try {
     body = (await req.json()) as typeof body
   } catch {
@@ -18,10 +59,7 @@ export async function POST(req: NextRequest) {
   const room = await requireRoomKey(body.coopstreamKey)
   if (!room.ok) return room.response
 
-  const event = createWheelSpinEvent({
-    reason: body.reason,
-    displayName: body.displayName,
-  })
+  const event = resolveSpinEvent(body)
   setWheelSpinEvent(room.key, event)
 
   return NextResponse.json({ ok: true, event })

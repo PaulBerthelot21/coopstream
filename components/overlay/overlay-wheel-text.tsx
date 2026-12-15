@@ -34,6 +34,9 @@ export function OverlayWheelText({
   const [spinDone, setSpinDone] = React.useState<boolean>(false)
   const [spinRequestAt, setSpinRequestAt] = React.useState(0)
   const lastRemoteSpinAtRef = React.useRef(0)
+  const lastRemoteSpinIdRef = React.useRef("")
+  const loadInFlightRef = React.useRef(false)
+  const lastLoadedRequestAtRef = React.useRef<number | null>(null)
 
   const load = React.useCallback(async () => {
     if (!coopstreamKey || !coopstreamKey.trim()) {
@@ -42,6 +45,9 @@ export function OverlayWheelText({
       setCandidates([])
       return
     }
+
+    if (loadInFlightRef.current) return
+    loadInFlightRef.current = true
 
     const spinMs = preset === "lecalme-rebrand" ? WHEEL_REBRAND_SPIN_MS : 2800
 
@@ -86,17 +92,25 @@ export function OverlayWheelText({
       setStatus("error")
       setSelectedText("")
       setCandidates([])
+    } finally {
+      loadInFlightRef.current = false
     }
   }, [coopstreamKey, preset])
 
   React.useEffect(() => {
+    // Évite un 2e tirage (Strict Mode / event BC + poll avec le même at).
+    if (lastLoadedRequestAtRef.current === spinRequestAt) return
+    lastLoadedRequestAtRef.current = spinRequestAt
     void load()
   }, [load, spinRequestAt])
 
   React.useEffect(() => {
     const handle = (event: WheelSpinEvent) => {
-      if (!event?.at || event.at <= lastRemoteSpinAtRef.current) return
+      if (!event?.at) return
+      if (event.id && event.id === lastRemoteSpinIdRef.current) return
+      if (event.at <= lastRemoteSpinAtRef.current) return
       lastRemoteSpinAtRef.current = event.at
+      if (event.id) lastRemoteSpinIdRef.current = event.id
       setSpinRequestAt(event.at)
     }
 
@@ -153,10 +167,10 @@ export function OverlayWheelText({
     }
   }, [coopstreamKey])
 
+  // Le spin est déjà déclenché via BroadcastChannel (+ poll API avec le même event).
   useChannelPointsWheel({
     channel,
     coopstreamKey,
-    onRedeem: () => setSpinRequestAt(Date.now()),
   })
 
   const visual = getOverlayPresetTheme(preset)

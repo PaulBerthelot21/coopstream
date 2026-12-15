@@ -182,6 +182,7 @@ export function RemotePanel({
           coopstreamKey: roomKey,
           reason: "remote",
           displayName,
+          event,
         }),
       })
       if (!res.ok) {

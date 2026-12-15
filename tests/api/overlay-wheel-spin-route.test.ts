@@ -61,4 +61,25 @@ describe("/api/overlay/wheel-spin", () => {
     expect(await getEvent("scopeKey=global")).toBeNull()
     expect(await getEvent("")).toBeNull()
   })
+
+  it("réutilise l'event client pour ne pas doubler le tirage (BC + poll)", async () => {
+    findUnique.mockResolvedValue({ userId: "u" } as never)
+    const event = {
+      id: "spin-client-1",
+      at: Date.now(),
+      reason: "remote",
+      displayName: "Coop",
+    }
+    const response = await POST(
+      makeRequest({
+        coopstreamKey: "wheel-room",
+        reason: "remote",
+        displayName: "Coop",
+        event,
+      }),
+    )
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({ ok: true, event })
+    expect(await getEvent("coopstreamKey=wheel-room")).toEqual(event)
+  })
 })

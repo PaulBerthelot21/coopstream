@@ -139,6 +139,7 @@ export function useChannelPointsWheel({
                 coopstreamKey: roomKey,
                 reason: "channel_points",
                 displayName,
+                event,
               }),
             }).catch(() => {})
           }
