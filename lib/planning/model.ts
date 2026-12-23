@@ -145,7 +145,7 @@ function hourTag(value: string) {
 }
 
 export function defaultAccentLineForRange(timelineStart: string, timelineEnd: string) {
-  let start = clockMinutes(timelineStart)
+  const start = clockMinutes(timelineStart)
   let end = clockMinutes(timelineEnd)
   if (end <= start) end += 1440
   const hours = Math.max(1, Math.round((end - start) / 60))
@@ -175,7 +175,7 @@ export function emptyDays(): PlanningDay[] {
 }
 
 function emptyDayScopeDays(): PlanningDay[] {
-  const days = emptyDays().map(day => ({ ...day, status: "off" as const }))
+  const days: PlanningDay[] = emptyDays().map(day => ({ ...day, status: "off" }))
   days[0] = {
     status: "live",
     events: [{ ...newPlanningEvent({ time: "08:00", endTime: "10:00" }), id: "day-0-first" }],

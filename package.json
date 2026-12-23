@@ -11,6 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run",
+    "test:live-pg-recipe": "node scripts/live-postgres-recipe.mjs",
     "export:scene-chat-bg": "node scripts/export-scene-chat-bg.mjs",
     "export:scene-chat-bg-brand": "node scripts/export-scene-chat-bg-brand.mjs",
     "export:camera-frame": "node scripts/export-camera-frame.mjs"

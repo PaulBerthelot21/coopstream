@@ -8,6 +8,7 @@ import {
   readKeyFromSearchParams,
   requireRoomKey,
 } from "@/lib/overlay/room-auth"
+import { liveWriteErrorResponse } from "@/lib/live/http"
 
 export const runtime = "nodejs"
 
@@ -43,6 +44,10 @@ export async function POST(req: NextRequest) {
   if (!room.ok) return room.response
 
   const snapshot = parseCs2GsiPayload(body)
-  setCs2Snapshot(room.key, snapshot)
+  try {
+    await setCs2Snapshot(room.key, snapshot)
+  } catch (error) {
+    return liveWriteErrorResponse(error)
+  }
   return NextResponse.json({ ok: true, snapshot })
 }

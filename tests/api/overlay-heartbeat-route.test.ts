@@ -34,10 +34,10 @@ async function status(qs: string) {
 }
 
 describe("/api/overlay/heartbeat", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     findUnique.mockReset()
     findUnique.mockResolvedValue({ userId: "u" } as never)
-    clearHeartbeats()
+    await clearHeartbeats()
     vi.useFakeTimers()
     vi.setSystemTime(new Date("2026-01-01T12:00:00Z"))
   })

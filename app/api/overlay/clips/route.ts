@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 
-import { createClipItem } from "@/lib/overlay/clips"
+import { createClipItem, type ClipItem } from "@/lib/overlay/clips"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { listClipItems, pushClipItem } from "@/lib/overlay/clips-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 function isHttpUrl(value: string) {
   try {
@@ -13,15 +14,45 @@ function isHttpUrl(value: string) {
   }
 }
 
+function resolveClipItem(body: {
+  url: string
+  caption?: string
+  from?: string
+  id?: string
+  at?: number
+}): ClipItem {
+  const created = createClipItem({
+    url: body.url,
+    caption: body.caption,
+    from: body.from,
+  })
+  const id = typeof body.id === "string" ? body.id.trim() : ""
+  const at = typeof body.at === "number" ? body.at : Number(body.at)
+  if (id) created.id = id
+  if (Number.isFinite(at) && at > 0) created.at = at
+  return created
+}
+
 export async function GET(req: NextRequest) {
   const scopeKey = readKeyFromSearchParams(req)
-  return NextResponse.json({
-    items: scopeKey ? listClipItems(scopeKey) : [],
-  })
+  try {
+    return NextResponse.json({
+      items: scopeKey ? await listClipItems(scopeKey) : [],
+    })
+  } catch (error) {
+    return liveReadErrorResponse({ items: [] }, error)
+  }
 }
 
 export async function POST(req: NextRequest) {
-  let body: { coopstreamKey?: string; url?: string; caption?: string; from?: string }
+  let body: {
+    coopstreamKey?: string
+    url?: string
+    caption?: string
+    from?: string
+    id?: string
+    at?: number
+  }
   try {
     body = (await req.json()) as typeof body
   } catch {
@@ -36,12 +67,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "url http(s) requise" }, { status: 400 })
   }
 
-  const item = createClipItem({
+  const item = resolveClipItem({
     url,
     caption: body.caption,
     from: body.from,
+    id: body.id,
+    at: body.at,
   })
-  const items = pushClipItem(room.key, item)
 
-  return NextResponse.json({ ok: true, item, items })
+  try {
+    const items = await pushClipItem(room.key, item)
+    return NextResponse.json({ ok: true, item, items })
+  } catch (error) {
+    return liveWriteErrorResponse(error)
+  }
 }

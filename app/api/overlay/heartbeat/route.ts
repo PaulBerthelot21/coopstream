@@ -3,6 +3,14 @@ import { NextRequest, NextResponse } from "next/server"
 import { parseWheelStatus, sanitizeOverlayId } from "@/lib/overlay/heartbeat"
 import { getHeartbeatStatus, recordHeartbeat } from "@/lib/overlay/heartbeat-server"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
+
+const EMPTY_STATUS = {
+  connected: false,
+  lastPingAt: null,
+  overlays: [] as { overlay: string; lastPingAt: number }[],
+  wheel: null,
+}
 
 export async function POST(req: NextRequest) {
   let body: { coopstreamKey?: string; overlay?: string; wheel?: string }
@@ -15,17 +23,29 @@ export async function POST(req: NextRequest) {
   const room = await requireRoomKey(body.coopstreamKey)
   if (!room.ok) return room.response
 
-  recordHeartbeat(
-    room.key,
-    sanitizeOverlayId(body.overlay),
-    parseWheelStatus(body.wheel),
-  )
+  try {
+    await recordHeartbeat(
+      room.key,
+      sanitizeOverlayId(body.overlay),
+      parseWheelStatus(body.wheel),
+    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
+  }
   return NextResponse.json({ ok: true })
 }
 
 export async function GET(req: NextRequest) {
   const scopeKey = readKeyFromSearchParams(req)
-  return NextResponse.json(getHeartbeatStatus(scopeKey), {
-    headers: { "Cache-Control": "no-store" },
-  })
+  try {
+    return NextResponse.json(await getHeartbeatStatus(scopeKey), {
+      headers: { "Cache-Control": "no-store" },
+    })
+  } catch (error) {
+    return liveReadErrorResponse(
+      { ...EMPTY_STATUS, serverTime: Date.now() },
+      error,
+      { headers: { "Cache-Control": "no-store" } },
+    )
+  }
 }

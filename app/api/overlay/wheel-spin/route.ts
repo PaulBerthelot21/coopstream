@@ -9,6 +9,7 @@ import {
   getWheelSpinEvent,
   setWheelSpinEvent,
 } from "@/lib/overlay/wheel-spin-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 /** Réutilise l'event client (BroadcastChannel) pour éviter un 2e tirage via le poll. */
 function resolveSpinEvent(body: {
@@ -60,7 +61,11 @@ export async function POST(req: NextRequest) {
   if (!room.ok) return room.response
 
   const event = resolveSpinEvent(body)
-  setWheelSpinEvent(room.key, event)
+  try {
+    await setWheelSpinEvent(room.key, event)
+  } catch (error) {
+    return liveWriteErrorResponse(error)
+  }
 
   return NextResponse.json({ ok: true, event })
 }
@@ -70,10 +75,14 @@ export async function GET(req: NextRequest) {
   if (!scopeKey) return NextResponse.json({ event: null })
   const sinceRaw = req.nextUrl.searchParams.get("since")
   const since = sinceRaw ? Number(sinceRaw) : 0
-  const event = getWheelSpinEvent(scopeKey)
-  if (!event) return NextResponse.json({ event: null })
-  if (Number.isFinite(since) && event.at <= since) {
-    return NextResponse.json({ event: null })
+  try {
+    const event = await getWheelSpinEvent(scopeKey)
+    if (!event) return NextResponse.json({ event: null })
+    if (Number.isFinite(since) && event.at <= since) {
+      return NextResponse.json({ event: null })
+    }
+    return NextResponse.json({ event })
+  } catch (error) {
+    return liveReadErrorResponse({ event: null }, error)
   }
-  return NextResponse.json({ event })
 }

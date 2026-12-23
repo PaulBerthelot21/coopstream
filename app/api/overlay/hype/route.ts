@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHypeModeState } from "@/lib/overlay/hype-mode"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { getHypeMode, setHypeMode } from "@/lib/overlay/hype-mode-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 export async function POST(req: NextRequest) {
-  let body: { enabled?: boolean; coopstreamKey?: string }
+  let body: { enabled?: boolean; coopstreamKey?: string; at?: number }
   try {
     body = (await req.json()) as typeof body
   } catch {
@@ -20,15 +21,27 @@ export async function POST(req: NextRequest) {
   }
 
   const state = createHypeModeState(body.enabled)
-  setHypeMode(room.key, state)
+  if (typeof body.at === "number" && Number.isFinite(body.at) && body.at > 0) {
+    state.at = body.at
+  }
+
+  try {
+    await setHypeMode(room.key, state)
+  } catch (error) {
+    return liveWriteErrorResponse(error)
+  }
 
   return NextResponse.json({ ok: true, state })
 }
 
 export async function GET(req: NextRequest) {
   const scopeKey = readKeyFromSearchParams(req)
-  const state = scopeKey ? getHypeMode(scopeKey) : null
-  return NextResponse.json({
-    state: state ?? { enabled: false, at: 0 },
-  })
+  try {
+    const state = scopeKey ? await getHypeMode(scopeKey) : null
+    return NextResponse.json({
+      state: state ?? { enabled: false, at: 0 },
+    })
+  } catch (error) {
+    return liveReadErrorResponse({ state: { enabled: false, at: 0 } }, error)
+  }
 }

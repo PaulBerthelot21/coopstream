@@ -53,6 +53,14 @@ model CoopStreamRoom {
   challenges CoopStreamChallenge[]
 
   wheelTextChallenges WheelTextChallenge[]
+
+  liveHype              LiveHypeState?
+  liveClips             LiveClip[]
+  liveWheelSpin         LiveWheelSpin?
+  liveGsiSnapshot       LiveGsiSnapshot?
+  liveOverlayHeartbeats LiveOverlayHeartbeat[]
+  liveWheelHeartbeat    LiveWheelHeartbeat?
+  liveTestEvent         LiveTestEvent?
 }
 
 model CoopStreamChallenge {
@@ -100,6 +108,73 @@ model WheelTextChallenge {
 
   @@index([roomId])
   @@index([roomId, status])
+}
+
+/// État live partagé (hype, clips, roue, GSI, heartbeat, tests).
+/// Indexé par `coopstreamKey` pour survivre au serverless / redémarrage.
+
+model LiveHypeState {
+  roomKey String         @id
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  enabled Boolean
+  at      DateTime
+}
+
+model LiveClip {
+  id      String         @id @default(cuid())
+  roomKey String
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  clipId  String
+  url     String
+  caption String
+  from    String
+  at      DateTime
+
+  @@unique([roomKey, clipId])
+  @@index([roomKey, at])
+}
+
+model LiveWheelSpin {
+  roomKey     String         @id
+  room        CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventId     String
+  at          DateTime
+  reason      String?
+  displayName String?
+}
+
+model LiveGsiSnapshot {
+  roomKey String         @id
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  payload Json
+  at      DateTime
+}
+
+model LiveOverlayHeartbeat {
+  id         String         @id @default(cuid())
+  roomKey    String
+  room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  overlay    String
+  lastPingAt DateTime
+
+  @@unique([roomKey, overlay])
+  @@index([roomKey])
+}
+
+model LiveWheelHeartbeat {
+  roomKey String         @id
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  status  String
+  at      DateTime
+}
+
+model LiveTestEvent {
+  roomKey     String         @id
+  room        CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventId     String
+  kind        String
+  displayName String
+  at          DateTime
 }
 
 model User {
