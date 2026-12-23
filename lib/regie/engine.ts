@@ -2,6 +2,8 @@ import { getHeartbeatStatus } from "@/lib/overlay/heartbeat-server"
 import {
   fetchHelixEventSubSubscriptions,
   fetchHelixLiveForRoom,
+  type HelixReconcileResult,
+  type HelixSubscriptionCheck,
 } from "@/lib/regie/helix"
 import {
   newMarkerId,
@@ -16,6 +18,7 @@ import {
   claimPlaying,
   claimQueue,
   closeExtraLiveSessions,
+  consumeRegieFailAfterDedupe,
   createEventIfAbsent,
   createSession,
   deleteTemplate,
@@ -24,15 +27,19 @@ import {
   getLatestSession,
   getLiveSession,
   getPlayingEvent,
+  getPlayingEventForRoom,
   getRuntime,
+  isRegieTxActive,
   listSessionEvents,
   listTemplates,
+  markDisplayed,
   markStatus,
   patchRuntime,
   rememberTwitchMessage,
   updateScheduledEvent,
   updateSession,
   upsertTemplate,
+  withRegieRoomLock,
 } from "@/lib/regie/store"
 import {
   clampDurationMs,
@@ -57,12 +64,28 @@ function toastWindowMs(durationMs: number) {
 }
 
 function remainingMs(event: RegieEvent, now: number) {
-  if (event.playingAt == null) return event.durationMs
-  return Math.max(0, event.playingAt + event.durationMs - now)
+  if (event.displayedAt == null) return event.durationMs
+  return Math.max(0, event.displayedAt + event.durationMs - now)
 }
 
 function currentSource(session: RegieSession | null): RegieSessionSource {
   return session?.source === "simulation" ? "simulation" : "twitch"
+}
+
+function toastPayload(event: RegieEvent, now: number): RegieToastPayload {
+  return {
+    id: event.id,
+    sessionId: event.sessionId,
+    templateId: event.templateId,
+    toastType: event.toastType,
+    title: event.title,
+    message: event.message,
+    durationMs: event.durationMs,
+    firedAt: event.firedAt ?? event.playingAt ?? now,
+    playingAt: event.playingAt ?? now,
+    displayedAt: event.displayedAt,
+    remainingMs: remainingMs(event, now),
+  }
 }
 
 async function journalSession(
@@ -105,6 +128,7 @@ async function bindTemplatesToSession(
       firedAt: null,
       queuedAt: null,
       playingAt: null,
+      displayedAt: null,
       ackedAt: null,
     }
     const stored = await createEventIfAbsent(roomKey, event)
@@ -138,32 +162,37 @@ async function enqueueDue(session: RegieSession, now: number) {
   }
 }
 
-async function advanceQueue(session: RegieSession, now: number) {
+async function completeDisplayedIfDue(session: RegieSession, now: number) {
   const playing = await getPlayingEvent(session.id)
-  if (playing?.playingAt != null) {
-    if (now >= playing.playingAt + playing.durationMs) {
-      const acked = await markStatus(playing.id, "playing", "acked", {
-        ackedAt: now,
-      })
-      if (acked) {
-        await journalSession(
-          session.roomKey,
-          session,
-          "event",
-          `event-ack-${playing.id}`,
-          now,
-          {
-            templateId: playing.templateId,
-            title: playing.title,
-            toastType: playing.toastType,
-            phase: "acked",
-          },
-        )
-      }
-    } else {
-      return
-    }
+  if (!playing || playing.displayedAt == null) return playing
+  if (now < playing.displayedAt + playing.durationMs) return playing
+  const acked = await markStatus(playing.id, "playing", "acked", {
+    ackedAt: now,
+  })
+  if (acked) {
+    await journalSession(
+      session.roomKey,
+      session,
+      "event",
+      `event-ack-${playing.id}`,
+      now,
+      {
+        templateId: playing.templateId,
+        title: playing.title,
+        toastType: playing.toastType,
+        phase: "acked",
+      },
+    )
   }
+  return null
+}
+
+async function advanceQueue(session: RegieSession, now: number) {
+  const stillPlaying = await completeDisplayedIfDue(session, now)
+  if (stillPlaying) return
+
+  const roomPlaying = await getPlayingEventForRoom(session.roomKey)
+  if (roomPlaying) return
 
   const events = await listSessionEvents(session.id)
   const next = events
@@ -231,11 +260,14 @@ async function rememberAndOrder(
     const messageId = twitchMessageKey(roomKey, meta.messageId, `${type}:${eventAt}`)
     const fresh = await rememberTwitchMessage(roomKey, messageId, type, eventAt)
     if (!fresh) return { duplicate: true, stale: false, eventAt }
+    if (consumeRegieFailAfterDedupe()) {
+      throw new Error("échec injecté après déduplication")
+    }
   }
 
   const runtime = await getRuntime(roomKey)
   const last = runtime.lastTwitchEventAt
-  if (last != null && eventAt + 250 < last) {
+  if (last != null && eventAt < last) {
     return { duplicate: false, stale: true, eventAt }
   }
   await patchRuntime(roomKey, { lastTwitchEventAt: eventAt })
@@ -246,10 +278,10 @@ async function ensureSingleLive(roomKey: string, keep: RegieSession, now: number
   await closeExtraLiveSessions(roomKey, keep.id, now)
 }
 
-export async function applyStreamOnline(
+async function applyStreamOnlineLocked(
   roomKey: string,
   input: StreamOnlineInput,
-  now = Date.now(),
+  now: number,
 ): Promise<RegieSession> {
   const fromHelix = Boolean(input.messageId?.startsWith("helix:"))
   const order = fromHelix
@@ -271,27 +303,25 @@ export async function applyStreamOnline(
     if (latest) return latest
   }
 
+  const twitchStreamId = input.twitchStreamId?.trim() || null
   if (current?.source === "simulation") {
+    if (twitchStreamId) {
+      const ended = await findSessionByTwitchStreamId(roomKey, twitchStreamId)
+      if (ended?.status === "offline") {
+        return current
+      }
+    }
     await endLiveSession(current, now)
   }
 
-  const twitchStreamId = input.twitchStreamId?.trim() || null
   if (twitchStreamId) {
     const existing = await findSessionByTwitchStreamId(roomKey, twitchStreamId)
     if (existing) {
       if (existing.status === "offline") {
-        const liveNow = await getLiveSession(roomKey)
-        if (liveNow && liveNow.id !== existing.id) {
-          await endLiveSession(liveNow, now)
+        if (!fromHelix) {
+          return (await getLiveSession(roomKey)) ?? existing
         }
-        await updateSession(existing.id, {
-          status: "live",
-          endedAt: null,
-          startedAt: input.startedAt,
-          category: input.category ?? existing.category,
-          title: input.title ?? existing.title,
-          lastTwitchEventAt: order.eventAt,
-        })
+        // Helix constate encore le live : nouvelle session, jamais de réouverture.
       } else {
         const nextCategory = input.category ?? existing.category
         await updateSession(existing.id, {
@@ -314,11 +344,11 @@ export async function applyStreamOnline(
             { from: existing.category, to: input.category },
           )
         }
+        const live = (await getLiveSession(roomKey)) ?? existing
+        await ensureSingleLive(roomKey, live, now)
+        await expireAndAdvance({ ...live, status: "live" }, now)
+        return (await getLiveSession(roomKey)) ?? live
       }
-      const live = (await getLiveSession(roomKey)) ?? existing
-      await ensureSingleLive(roomKey, live, now)
-      await expireAndAdvance({ ...live, status: "live" }, now)
-      return (await getLiveSession(roomKey)) ?? live
     }
   }
 
@@ -394,9 +424,19 @@ export async function applyStreamOnline(
   return (await getLiveSession(roomKey)) ?? created
 }
 
-export async function applyStreamOffline(
+export async function applyStreamOnline(
   roomKey: string,
+  input: StreamOnlineInput,
   now = Date.now(),
+): Promise<RegieSession> {
+  return withRegieRoomLock(roomKey, () =>
+    applyStreamOnlineLocked(roomKey, input, now),
+  )
+}
+
+async function applyStreamOfflineLocked(
+  roomKey: string,
+  now: number,
   meta?: StreamEventMeta,
 ): Promise<void> {
   const fromHelix = Boolean(meta?.messageId?.startsWith("helix-offline:"))
@@ -409,6 +449,17 @@ export async function applyStreamOffline(
   if (current.source === "simulation") return
   if (order.eventAt + 250 < current.startedAt) return
   await endLiveSession(current, now)
+  await patchRuntime(roomKey, { lastTwitchEventAt: order.eventAt })
+}
+
+export async function applyStreamOffline(
+  roomKey: string,
+  now = Date.now(),
+  meta?: StreamEventMeta,
+): Promise<void> {
+  return withRegieRoomLock(roomKey, () =>
+    applyStreamOfflineLocked(roomKey, now, meta),
+  )
 }
 
 export async function startSimulation(
@@ -416,54 +467,58 @@ export async function startSimulation(
   input: { category?: string | null; title?: string | null; startedAt?: number },
   now = Date.now(),
 ): Promise<RegieSession> {
-  const current = await getLiveSession(roomKey)
-  if (current?.source === "twitch") {
-    throw new Error("Un live Twitch est déjà en cours.")
-  }
-  if (current?.source === "simulation") {
-    await updateSession(current.id, {
-      category: input.category ?? current.category,
-      title: input.title ?? current.title,
-    })
-    const live = (await getLiveSession(roomKey)) ?? current
-    await expireAndAdvance(live, now)
-    return live
-  }
+  return withRegieRoomLock(roomKey, async () => {
+    const current = await getLiveSession(roomKey)
+    if (current?.source === "twitch") {
+      throw new Error("Un live Twitch est déjà en cours.")
+    }
+    if (current?.source === "simulation") {
+      await updateSession(current.id, {
+        category: input.category ?? current.category,
+        title: input.title ?? current.title,
+      })
+      const live = (await getLiveSession(roomKey)) ?? current
+      await expireAndAdvance(live, now)
+      return live
+    }
 
-  const session: RegieSession = {
-    id: newSessionId("simulation"),
-    roomKey,
-    source: "simulation",
-    twitchStreamId: null,
-    startedAt: input.startedAt ?? now,
-    endedAt: null,
-    status: "live",
-    category: input.category?.trim() || "Simulation",
-    title: input.title?.trim() || "Session simulée",
-    eventsubStatus: null,
-    lastTwitchEventAt: null,
-  }
-  const created = await createSession(session)
-  await ensureSingleLive(roomKey, created, now)
-  await journalSession(
-    roomKey,
-    created,
-    "start",
-    `start-${created.id}`,
-    created.startedAt,
-    { source: "simulation", category: created.category, title: created.title },
-  )
-  await expireAndAdvance(created, now)
-  return created
+    const session: RegieSession = {
+      id: newSessionId("simulation"),
+      roomKey,
+      source: "simulation",
+      twitchStreamId: null,
+      startedAt: input.startedAt ?? now,
+      endedAt: null,
+      status: "live",
+      category: input.category?.trim() || "Simulation",
+      title: input.title?.trim() || "Session simulée",
+      eventsubStatus: null,
+      lastTwitchEventAt: null,
+    }
+    const created = await createSession(session)
+    await ensureSingleLive(roomKey, created, now)
+    await journalSession(
+      roomKey,
+      created,
+      "start",
+      `start-${created.id}`,
+      created.startedAt,
+      { source: "simulation", category: created.category, title: created.title },
+    )
+    await expireAndAdvance(created, now)
+    return created
+  })
 }
 
 export async function stopSimulation(
   roomKey: string,
   now = Date.now(),
 ): Promise<void> {
-  const current = await getLiveSession(roomKey)
-  if (!current || current.source !== "simulation") return
-  await endLiveSession(current, now)
+  return withRegieRoomLock(roomKey, async () => {
+    const current = await getLiveSession(roomKey)
+    if (!current || current.source !== "simulation") return
+    await endLiveSession(current, now)
+  })
 }
 
 export async function scheduleEvent(
@@ -479,54 +534,58 @@ export async function scheduleEvent(
   },
   now = Date.now(),
 ): Promise<RegieTemplate> {
-  const session = await getLiveSession(roomKey)
-  const source =
-    input.source === "simulation" || input.source === "twitch"
-      ? input.source
-      : currentSource(session)
-  const templateId =
-    sanitizeTemplateId(input.templateId) ?? newTemplateId()
-  const template: RegieTemplate = {
-    templateId,
-    source,
-    offsetMs: input.offsetMs,
-    toastType: sanitizeToastType(input.toastType),
-    title: sanitizeText(input.title, 80) || "Toast",
-    message: sanitizeText(input.message ?? "", 240),
-    durationMs: clampDurationMs(input.durationMs),
-  }
-  await upsertTemplate(roomKey, template)
+  return withRegieRoomLock(roomKey, async () => {
+    const session = await getLiveSession(roomKey)
+    const source =
+      input.source === "simulation" || input.source === "twitch"
+        ? input.source
+        : currentSource(session)
+    const templateId =
+      sanitizeTemplateId(input.templateId) ?? newTemplateId()
+    const template: RegieTemplate = {
+      templateId,
+      source,
+      offsetMs: input.offsetMs,
+      toastType: sanitizeToastType(input.toastType),
+      title: sanitizeText(input.title, 80) || "Toast",
+      message: sanitizeText(input.message ?? "", 240),
+      durationMs: clampDurationMs(input.durationMs),
+    }
+    await upsertTemplate(roomKey, template)
 
-  if (session && session.source === source) {
-    await expireAndAdvance(session, now)
-  }
-  return template
+    if (session && session.source === source) {
+      await expireAndAdvance(session, now)
+    }
+    return template
+  })
 }
 
 export async function cancelEvent(
   roomKey: string,
   templateId: string,
 ): Promise<void> {
-  const session = await getLiveSession(roomKey)
-  const source = currentSource(session)
-  if (session) {
-    const id = regieEventId(session.id, templateId)
-    const event = await getEvent(id)
-    if (
-      event &&
-      (event.status === "scheduled" ||
-        event.status === "queued" ||
-        event.status === "playing" ||
-        event.status === "fired")
-    ) {
-      await markStatus(
-        id,
-        ["scheduled", "queued", "playing", "fired"],
-        "cancelled",
-      )
+  return withRegieRoomLock(roomKey, async () => {
+    const session = await getLiveSession(roomKey)
+    const source = currentSource(session)
+    if (session) {
+      const id = regieEventId(session.id, templateId)
+      const event = await getEvent(id)
+      if (
+        event &&
+        (event.status === "scheduled" ||
+          event.status === "queued" ||
+          event.status === "playing" ||
+          event.status === "fired")
+      ) {
+        await markStatus(
+          id,
+          ["scheduled", "queued", "playing", "fired"],
+          "cancelled",
+        )
+      }
     }
-  }
-  await deleteTemplate(roomKey, templateId, source)
+    await deleteTemplate(roomKey, templateId, source)
+  })
 }
 
 export async function triggerEventNow(
@@ -534,34 +593,36 @@ export async function triggerEventNow(
   templateId: string,
   now = Date.now(),
 ): Promise<RegieEvent> {
-  const session = await getLiveSession(roomKey)
-  if (!session) {
-    throw new Error("Aucun live en cours.")
-  }
-  const templates = await listTemplates(roomKey, session.source)
-  const template = templates.find((item) => item.templateId === templateId)
-  if (!template) throw new Error("Événement introuvable.")
+  return withRegieRoomLock(roomKey, async () => {
+    const session = await getLiveSession(roomKey)
+    if (!session) {
+      throw new Error("Aucun live en cours.")
+    }
+    const templates = await listTemplates(roomKey, session.source)
+    const template = templates.find((item) => item.templateId === templateId)
+    if (!template) throw new Error("Événement introuvable.")
 
-  await bindTemplatesToSession(roomKey, session)
-  const id = regieEventId(session.id, templateId)
-  const event = await getEvent(id)
-  if (!event) throw new Error("Événement introuvable.")
-  if (
-    event.status === "queued" ||
-    event.status === "playing" ||
-    event.status === "acked"
-  ) {
+    await bindTemplatesToSession(roomKey, session)
+    const id = regieEventId(session.id, templateId)
+    const event = await getEvent(id)
+    if (!event) throw new Error("Événement introuvable.")
+    if (
+      event.status === "queued" ||
+      event.status === "playing" ||
+      event.status === "acked"
+    ) {
+      await expireAndAdvance(session, now)
+      return (await getEvent(id)) ?? event
+    }
+    if (event.status === "cancelled" || event.status === "stale") {
+      throw new Error("Événement déjà clos.")
+    }
+    await claimQueue(id, now)
     await expireAndAdvance(session, now)
-    return (await getEvent(id)) ?? event
-  }
-  if (event.status === "cancelled" || event.status === "stale") {
-    throw new Error("Événement déjà clos.")
-  }
-  await claimQueue(id, now)
-  await expireAndAdvance(session, now)
-  const fired = await getEvent(id)
-  if (!fired) throw new Error("Événement introuvable.")
-  return fired
+    const fired = await getEvent(id)
+    if (!fired) throw new Error("Événement introuvable.")
+    return fired
+  })
 }
 
 export async function addManualMarker(
@@ -569,38 +630,100 @@ export async function addManualMarker(
   input: { text?: string; id?: string },
   now = Date.now(),
 ): Promise<JournalEvent> {
-  const session = await getLiveSession(roomKey)
-  if (!session) throw new Error("Aucun live en cours.")
-  const id = sanitizeTemplateId(input.id) ?? newMarkerId()
-  const text = sanitizeText(input.text ?? "Marqueur", 160) || "Marqueur"
-  await recordJournalEvent(roomKey, {
-    id,
-    type: "marker",
-    at: now,
-    payload: { text },
-    sessionId: session.id,
-    source: session.source,
-    test: session.source === "simulation",
-  })
-  const events = await listJournalForAdmin(roomKey)
-  const found = events.find((event) => event.id === id)
-  if (!found) {
-    return {
+  return withRegieRoomLock(roomKey, async () => {
+    const session = await getLiveSession(roomKey)
+    if (!session) throw new Error("Aucun live en cours.")
+    const id = sanitizeTemplateId(input.id) ?? newMarkerId()
+    const text = sanitizeText(input.text ?? "Marqueur", 160) || "Marqueur"
+    await recordJournalEvent(roomKey, {
       id,
-      at: now,
-      offsetMs: Math.max(0, now - session.startedAt),
       type: "marker",
+      at: now,
       payload: { text },
+      sessionId: session.id,
+      source: session.source,
+      test: session.source === "simulation",
+    })
+    const events = await listJournalForAdmin(roomKey)
+    const found = events.find((event) => event.id === id)
+    if (!found) {
+      return {
+        id,
+        at: now,
+        offsetMs: Math.max(0, now - session.startedAt),
+        type: "marker",
+        payload: { text },
+      }
     }
-  }
-  return found
+    return found
+  })
 }
 
-export async function checkEventSubHealth(
+type TwitchPrefetch = {
+  checkSubs: boolean
+  subscriptions: HelixSubscriptionCheck | null
+  subscriptionError: boolean
+  checkHelix: boolean
+  helix: HelixReconcileResult | null
+}
+
+function assertNoTwitchNetworkInTx() {
+  if (isRegieTxActive()) {
+    throw new Error("appel réseau Twitch interdit dans la transaction régie")
+  }
+}
+
+async function prefetchTwitchForRoom(
   roomKey: string,
-  now = Date.now(),
-  opts?: { force?: boolean },
-): Promise<void> {
+  now: number,
+  opts?: { force?: boolean; reconcile?: boolean },
+): Promise<TwitchPrefetch | null> {
+  if (opts?.reconcile === false) return null
+  assertNoTwitchNetworkInTx()
+  const runtime = await getRuntime(roomKey)
+  const session = await getLiveSession(roomKey)
+  const force = Boolean(opts?.force)
+  const checkSubs =
+    force ||
+    runtime.lastSubscriptionCheckAt == null ||
+    now - runtime.lastSubscriptionCheckAt >= REGIE_SUBSCRIPTION_CHECK_MS
+  let subscriptions: HelixSubscriptionCheck | null = null
+  let subscriptionError = false
+  if (checkSubs) {
+    try {
+      subscriptions = await fetchHelixEventSubSubscriptions(
+        roomKey,
+        runtime.eventsubSessionId,
+      )
+    } catch {
+      subscriptionError = true
+    }
+  }
+
+  const checkHelix =
+    session?.source !== "simulation" &&
+    (force ||
+      runtime.lastHelixAt == null ||
+      now - runtime.lastHelixAt >= REGIE_HELIX_THROTTLE_MS)
+  let helix: HelixReconcileResult | null = null
+  if (checkHelix) {
+    try {
+      helix = await fetchHelixLiveForRoom(roomKey)
+    } catch {
+      helix = { ok: false, reason: "helix-error" }
+    }
+  }
+
+  return {
+    checkSubs,
+    subscriptions,
+    subscriptionError,
+    checkHelix,
+    helix,
+  }
+}
+
+async function applyKeepaliveHealthLocked(roomKey: string, now: number) {
   const runtime = await getRuntime(roomKey)
   const lastSignal = runtime.lastKeepaliveAt ?? runtime.lastEventsubAt
   if (
@@ -617,55 +740,54 @@ export async function checkEventSubHealth(
       await updateSession(session.id, { eventsubStatus: "reconnecting" })
     }
   }
+}
 
-  if (
-    !opts?.force &&
-    runtime.lastSubscriptionCheckAt != null &&
-    now - runtime.lastSubscriptionCheckAt < REGIE_SUBSCRIPTION_CHECK_MS
-  ) {
-    return
-  }
-
-  try {
-    const check = await fetchHelixEventSubSubscriptions(
-      roomKey,
-      runtime.eventsubSessionId,
-    )
-    await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
-    if (!check.ok) return
-    const ok = check.streamOnline && check.streamOffline
-    await patchRuntime(roomKey, { subscriptionsOk: ok })
-    if (!ok) {
-      await patchRuntime(roomKey, { eventsubStatus: "reconnecting" })
-    }
-  } catch {
-    await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
+async function applyPrefetchedSubscriptionsLocked(
+  roomKey: string,
+  now: number,
+  prefetch: TwitchPrefetch | null,
+) {
+  if (!prefetch?.checkSubs) return
+  await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
+  if (prefetch.subscriptionError || !prefetch.subscriptions?.ok) return
+  const ok =
+    prefetch.subscriptions.streamOnline && prefetch.subscriptions.streamOffline
+  await patchRuntime(roomKey, { subscriptionsOk: ok })
+  if (!ok) {
+    await patchRuntime(roomKey, { eventsubStatus: "reconnecting" })
   }
 }
 
-export async function reconcileWithHelix(
+export async function checkEventSubHealth(
   roomKey: string,
   now = Date.now(),
   opts?: { force?: boolean },
 ): Promise<void> {
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    force: opts?.force,
+    reconcile: true,
+  })
+  return withRegieRoomLock(roomKey, async () => {
+    await applyKeepaliveHealthLocked(roomKey, now)
+    await applyPrefetchedSubscriptionsLocked(roomKey, now, prefetch)
+  })
+}
+
+async function applyPrefetchedHelixLocked(
+  roomKey: string,
+  now: number,
+  prefetch: TwitchPrefetch | null,
+): Promise<void> {
+  if (!prefetch?.checkHelix) return
   const current = await getLiveSession(roomKey)
   if (current?.source === "simulation") return
 
-  const runtime = await getRuntime(roomKey)
-  if (
-    !opts?.force &&
-    runtime.lastHelixAt != null &&
-    now - runtime.lastHelixAt < REGIE_HELIX_THROTTLE_MS
-  ) {
-    return
-  }
-
-  const helix = await fetchHelixLiveForRoom(roomKey)
   await patchRuntime(roomKey, { lastHelixAt: now })
-  if (!helix.ok) return
+  const helix = prefetch.helix
+  if (!helix?.ok) return
 
   if (helix.live) {
-    await applyStreamOnline(
+    await applyStreamOnlineLocked(
       roomKey,
       {
         twitchStreamId: helix.live.twitchStreamId,
@@ -685,26 +807,42 @@ export async function reconcileWithHelix(
   }
 
   if (current?.source === "twitch") {
-    await applyStreamOffline(roomKey, now, {
+    await applyStreamOfflineLocked(roomKey, now, {
       eventAt: now,
       messageId: `helix-offline:${current.id}:${now}`,
     })
   }
 }
 
-export async function tickRoom(
+export async function reconcileWithHelix(
   roomKey: string,
   now = Date.now(),
-  opts?: { reconcile?: boolean; forceHelix?: boolean },
+  opts?: { force?: boolean },
 ): Promise<void> {
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    force: opts?.force,
+    reconcile: true,
+  })
+  return withRegieRoomLock(roomKey, () =>
+    applyPrefetchedHelixLocked(roomKey, now, prefetch),
+  )
+}
+
+async function tickRoomLocked(
+  roomKey: string,
+  now: number,
+  opts?: { reconcile?: boolean; forceHelix?: boolean },
+  prefetch: TwitchPrefetch | null = null,
+) {
   if (opts?.reconcile !== false) {
+    await applyKeepaliveHealthLocked(roomKey, now)
     try {
-      await checkEventSubHealth(roomKey, now, { force: opts?.forceHelix })
+      await applyPrefetchedSubscriptionsLocked(roomKey, now, prefetch)
     } catch {
       // Le contrôle EventSub ne bloque pas le tick.
     }
     try {
-      await reconcileWithHelix(roomKey, now, { force: opts?.forceHelix })
+      await applyPrefetchedHelixLocked(roomKey, now, prefetch)
     } catch {
       // Helix indisponible : on continue avec l’état persisté.
     }
@@ -714,45 +852,35 @@ export async function tickRoom(
   await expireAndAdvance(session, now)
 }
 
+export async function tickRoom(
+  roomKey: string,
+  now = Date.now(),
+  opts?: { reconcile?: boolean; forceHelix?: boolean },
+): Promise<void> {
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    force: opts?.forceHelix,
+    reconcile: opts?.reconcile,
+  })
+  return withRegieRoomLock(roomKey, () =>
+    tickRoomLocked(roomKey, now, opts, prefetch),
+  )
+}
+
 export async function getPendingToast(
   roomKey: string,
   now = Date.now(),
 ): Promise<RegieToastPayload | null> {
-  await tickRoom(roomKey, now, { reconcile: true })
-  const session = await getLiveSession(roomKey)
-  if (!session) return null
-  const playing = await getPlayingEvent(session.id)
-  if (!playing || playing.playingAt == null) return null
-  const left = remainingMs(playing, now)
-  if (left <= 0) {
-    await advanceQueue(session, now)
-    const again = await getPlayingEvent(session.id)
-    if (!again || again.playingAt == null) return null
-    return {
-      id: again.id,
-      sessionId: again.sessionId,
-      templateId: again.templateId,
-      toastType: again.toastType,
-      title: again.title,
-      message: again.message,
-      durationMs: again.durationMs,
-      firedAt: again.firedAt ?? again.playingAt,
-      playingAt: again.playingAt,
-      remainingMs: remainingMs(again, now),
-    }
-  }
-  return {
-    id: playing.id,
-    sessionId: playing.sessionId,
-    templateId: playing.templateId,
-    toastType: playing.toastType,
-    title: playing.title,
-    message: playing.message,
-    durationMs: playing.durationMs,
-    firedAt: playing.firedAt ?? playing.playingAt,
-    playingAt: playing.playingAt,
-    remainingMs: left,
-  }
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    reconcile: true,
+  })
+  return withRegieRoomLock(roomKey, async () => {
+    await tickRoomLocked(roomKey, now, { reconcile: true }, prefetch)
+    const session = await getLiveSession(roomKey)
+    if (!session) return null
+    const playing = await getPlayingEvent(session.id)
+    if (!playing || playing.playingAt == null) return null
+    return toastPayload(playing, now)
+  })
 }
 
 export async function ackToast(
@@ -760,48 +888,52 @@ export async function ackToast(
   eventId: string,
   now = Date.now(),
 ): Promise<{ ok: boolean; already?: boolean }> {
-  const event = await getEvent(eventId)
-  if (!event) return { ok: false }
-  const session = await getLiveSession(roomKey)
-  if (!session || event.sessionId !== session.id) {
-    if (event.status === "acked") return { ok: true, already: true }
-    return { ok: false }
-  }
-  if (event.status === "acked") return { ok: true, already: true }
-  if (event.status === "stale" || event.status === "cancelled") {
-    return { ok: false }
-  }
-  if (event.status !== "playing" && event.status !== "queued") {
-    return { ok: false }
-  }
-  if (event.status === "playing" && event.playingAt != null) {
-    if (now + 250 < event.playingAt + event.durationMs) {
+  return withRegieRoomLock(roomKey, async () => {
+    const event = await getEvent(eventId)
+    if (!event) return { ok: false }
+    const session = await getLiveSession(roomKey)
+    if (!session || event.sessionId !== session.id) {
+      if (event.status === "acked" || event.displayedAt != null) {
+        return { ok: true, already: true }
+      }
       return { ok: false }
     }
-  }
-  const acked = await markStatus(event.id, ["playing", "queued"], "acked", {
-    ackedAt: now,
+    if (event.status === "queued" || event.status === "scheduled") {
+      return { ok: false }
+    }
+    if (event.status === "stale" || event.status === "cancelled") {
+      return { ok: false }
+    }
+    if (event.status === "acked") return { ok: true, already: true }
+    if (event.status !== "playing") return { ok: false }
+    if (event.displayedAt != null) {
+      await advanceQueue(session, now)
+      return { ok: true, already: true }
+    }
+    const displayed = await markDisplayed(event.id, now)
+    if (!displayed) {
+      const again = await getEvent(eventId)
+      if (again?.displayedAt != null || again?.status === "acked") {
+        return { ok: true, already: true }
+      }
+      return { ok: false }
+    }
+    await journalSession(
+      roomKey,
+      session,
+      "event",
+      `event-display-${event.id}`,
+      now,
+      {
+        templateId: event.templateId,
+        title: event.title,
+        toastType: event.toastType,
+        phase: "displayed",
+      },
+    )
+    await advanceQueue(session, now)
+    return { ok: true }
   })
-  if (!acked) {
-    const again = await getEvent(eventId)
-    if (again?.status === "acked") return { ok: true, already: true }
-    return { ok: false }
-  }
-  await journalSession(
-    roomKey,
-    session,
-    "event",
-    `event-ack-${event.id}`,
-    now,
-    {
-      templateId: event.templateId,
-      title: event.title,
-      toastType: event.toastType,
-      phase: "acked",
-    },
-  )
-  await advanceQueue(session, now)
-  return { ok: true }
 }
 
 export async function setEventSubStatus(
@@ -814,21 +946,23 @@ export async function setEventSubStatus(
     keepalive?: boolean
   },
 ) {
-  await patchRuntime(roomKey, {
-    eventsubStatus: status,
-    lastEventsubAt: now,
-    ...(extra?.keepalive ? { lastKeepaliveAt: now } : {}),
-    ...(extra?.sessionId !== undefined
-      ? { eventsubSessionId: extra.sessionId }
-      : {}),
-    ...(extra?.keepaliveTimeoutSec !== undefined
-      ? { keepaliveTimeoutSec: extra.keepaliveTimeoutSec }
-      : {}),
+  return withRegieRoomLock(roomKey, async () => {
+    await patchRuntime(roomKey, {
+      eventsubStatus: status,
+      lastEventsubAt: now,
+      ...(extra?.keepalive ? { lastKeepaliveAt: now } : {}),
+      ...(extra?.sessionId !== undefined
+        ? { eventsubSessionId: extra.sessionId }
+        : {}),
+      ...(extra?.keepaliveTimeoutSec !== undefined
+        ? { keepaliveTimeoutSec: extra.keepaliveTimeoutSec }
+        : {}),
+    })
+    const session = await getLiveSession(roomKey)
+    if (session) {
+      await updateSession(session.id, { eventsubStatus: status })
+    }
   })
-  const session = await getLiveSession(roomKey)
-  if (session) {
-    await updateSession(session.id, { eventsubStatus: status })
-  }
 }
 
 export async function getRegieSnapshot(roomKey: string, now = Date.now()) {

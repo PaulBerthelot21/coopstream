@@ -246,6 +246,7 @@ model LiveRegieEvent {
   firedAt    DateTime?
   queuedAt   DateTime?
   playingAt  DateTime?
+  displayedAt DateTime?
   ackedAt    DateTime?
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt

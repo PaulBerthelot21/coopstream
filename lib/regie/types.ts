@@ -82,6 +82,7 @@ export type RegieEvent = {
   firedAt: number | null
   queuedAt: number | null
   playingAt: number | null
+  displayedAt: number | null
   ackedAt: number | null
 }
 
@@ -109,6 +110,7 @@ export type RegieToastPayload = {
   durationMs: number
   firedAt: number
   playingAt: number
+  displayedAt: number | null
   remainingMs: number
 }
 

@@ -4,43 +4,21 @@ import * as React from "react"
 import { AnimatePresence, motion } from "framer-motion"
 
 import { getOverlayPresetTheme, type OverlayPreset } from "@/lib/overlay/presets"
+import {
+  hasSeenRegieToast,
+  isRegieToastEntranceComplete,
+  markRegieToastAckConfirmed,
+  markRegieToastAckPending,
+  readRegieToastAckState,
+  writeRegieToastAckState,
+  type RegieToastAckState,
+} from "@/lib/overlay/regie-toast-storage"
 import { HypeFx } from "@/components/overlay/hype-fx"
 import { useRegieEventSub } from "@/lib/overlay/use-regie-eventsub"
 import type { RegieToastPayload } from "@/lib/regie/types"
 
 const POLL_MS = 800
-const STORAGE_PREFIX = "coopstream-regie-toast:"
-
-type StoredToast = {
-  id: string
-  playingAt: number
-  durationMs: number
-}
-
-function storageKey(room: string) {
-  return `${STORAGE_PREFIX}${room}`
-}
-
-function readStored(room: string): StoredToast | null {
-  try {
-    const raw = window.sessionStorage.getItem(storageKey(room))
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as StoredToast
-    if (!parsed?.id || !parsed.playingAt || !parsed.durationMs) return null
-    return parsed
-  } catch {
-    return null
-  }
-}
-
-function writeStored(room: string, value: StoredToast | null) {
-  try {
-    if (!value) window.sessionStorage.removeItem(storageKey(room))
-    else window.sessionStorage.setItem(storageKey(room), JSON.stringify(value))
-  } catch {
-    // ignore
-  }
-}
+const ACK_TIMEOUT_MS = 4_000
 
 export function OverlayRegieToast({
   coopstreamKey,
@@ -56,6 +34,9 @@ export function OverlayRegieToast({
   const key = coopstreamKey?.trim() ?? ""
   const showingRef = React.useRef<RegieToastPayload | null>(null)
   const hideTimer = React.useRef<number | null>(null)
+  const ackRef = React.useRef<(eventId: string) => Promise<void>>(async () => {})
+  const persistRef = React.useRef<(next: RegieToastAckState) => void>(() => {})
+  const stateRef = React.useRef<RegieToastAckState>(readSafeState(key))
 
   useRegieEventSub({ coopstreamKey: key, channel, enabled: Boolean(key) })
 
@@ -66,47 +47,59 @@ export function OverlayRegieToast({
   React.useEffect(() => {
     if (!key) return
     let alive = true
+    let ackInFlight = false
+    stateRef.current = readRegieToastAckState(key)
+
+    const persist = (next: RegieToastAckState) => {
+      stateRef.current = next
+      writeRegieToastAckState(key, next)
+    }
+    persistRef.current = persist
 
     const ack = async (eventId: string) => {
-      for (let attempt = 0; attempt < 4; attempt += 1) {
-        try {
-          const res = await fetch("/api/overlay/regie-toast", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ coopstreamKey: key, eventId }),
-          })
-          if (res.ok || res.status === 409) return
-        } catch {
-          // retry
+      if (!eventId || ackInFlight) return
+      ackInFlight = true
+      const controller = new AbortController()
+      const timer = window.setTimeout(() => controller.abort(), ACK_TIMEOUT_MS)
+      try {
+        const res = await fetch("/api/overlay/regie-toast", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ coopstreamKey: key, eventId }),
+          signal: controller.signal,
+        })
+        if (res.ok) {
+          persist(markRegieToastAckConfirmed(stateRef.current, eventId))
         }
-        await new Promise((resolve) => window.setTimeout(resolve, 300 * (attempt + 1)))
+      } catch {
+        // retry au poll suivant, y compris après reprise réseau
+      } finally {
+        window.clearTimeout(timer)
+        ackInFlight = false
       }
     }
+    ackRef.current = ack
 
     const show = (next: RegieToastPayload) => {
       const remaining =
         typeof next.remainingMs === "number"
           ? next.remainingMs
-          : Math.max(0, next.playingAt + next.durationMs - Date.now())
-      if (remaining <= 0) {
-        void ack(next.id)
+          : next.displayedAt
+            ? Math.max(0, next.displayedAt + next.durationMs - Date.now())
+            : next.durationMs
+      if (remaining <= 0 && next.displayedAt) {
         return
       }
       setToast(next)
-      writeStored(key, {
-        id: next.id,
-        playingAt: next.playingAt,
-        durationMs: next.durationMs,
-      })
       if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
       hideTimer.current = window.setTimeout(() => {
         setToast((current) => (current?.id === next.id ? null : current))
-        writeStored(key, null)
-        void ack(next.id)
-      }, remaining)
+      }, Math.max(remaining, 0) || next.durationMs)
     }
 
     const poll = async () => {
+      const pending = stateRef.current.pendingAckId
+      if (pending) void ack(pending)
       try {
         const qp = new URLSearchParams({ coopstreamKey: key })
         const res = await fetch(`/api/overlay/regie-toast?${qp.toString()}`, {
@@ -115,29 +108,25 @@ export function OverlayRegieToast({
         if (!res.ok || !alive) return
         const data = (await res.json()) as { toast: RegieToastPayload | null }
         const next = data.toast
+        if (next?.displayedAt) {
+          persist(markRegieToastAckConfirmed(stateRef.current, next.id))
+        } else if (next && hasSeenRegieToast(stateRef.current, next.id)) {
+          persist(markRegieToastAckPending(stateRef.current, next.id))
+          void ack(next.id)
+        }
+
         const current = showingRef.current
         if (current) {
-          if (!next || next.id === current.id) return
           return
         }
-        if (!next) {
-          const stored = readStored(key)
-          if (stored && Date.now() < stored.playingAt + stored.durationMs) {
-            return
-          }
-          writeStored(key, null)
+        if (!next) return
+        if (hasSeenRegieToast(stateRef.current, next.id)) {
           return
         }
         show(next)
       } catch {
-        // réseau : on conserve le toast en cours
+        // réseau : on conserve l’état local et on reprend au poll suivant
       }
-    }
-
-    const stored = readStored(key)
-    if (stored) {
-      const remaining = stored.playingAt + stored.durationMs - Date.now()
-      if (remaining <= 0) writeStored(key, null)
     }
 
     void poll()
@@ -162,6 +151,13 @@ export function OverlayRegieToast({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.98 }}
               transition={{ duration: 0.28 }}
+              onAnimationComplete={(definition) => {
+                if (!isRegieToastEntranceComplete(definition)) return
+                persistRef.current(
+                  markRegieToastAckPending(stateRef.current, toast.id),
+                )
+                void ackRef.current(toast.id)
+              }}
               className="absolute inset-x-0 bottom-4 mx-auto w-[380px] max-w-[94%]"
             >
               <div className="relative overflow-hidden rounded-2xl bg-black/80 px-4 py-3 ring-1 ring-white/15 backdrop-blur-xl">
@@ -188,3 +184,11 @@ export function OverlayRegieToast({
     </HypeFx>
   )
 }
+
+function readSafeState(room: string): RegieToastAckState {
+  if (typeof window === "undefined" || !room) {
+    return { seenIds: [], displayedId: null, pendingAckId: null }
+  }
+  return readRegieToastAckState(room)
+}
+

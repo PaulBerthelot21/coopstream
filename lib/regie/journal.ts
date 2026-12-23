@@ -2,6 +2,7 @@ import {
   appendJournalEvent,
   getLatestSession,
   getLiveSession,
+  isRegieTxActive,
   listJournalEvents,
 } from "@/lib/regie/store"
 import {
@@ -42,7 +43,8 @@ export async function recordJournalEvent(
   }
   try {
     return await appendJournalEvent(roomKey, event)
-  } catch {
+  } catch (error) {
+    if (isRegieTxActive()) throw error
     return false
   }
 }

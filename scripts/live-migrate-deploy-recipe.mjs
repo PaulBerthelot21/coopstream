@@ -17,6 +17,7 @@ import { PrismaClient } from "@prisma/client"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const liveMigration = "20261223120000_add_live_state_tables"
 const v2Migration = "20261223180000_add_regie_live_v2"
+const hardenMigration = "20261223200000_regie_live_harden"
 const defaultUrl =
   "postgresql://coopstream:coopstream@127.0.0.1:5432/coopstream_recipe"
 const databaseUrl = process.env.DATABASE_URL || defaultUrl
@@ -257,7 +258,12 @@ async function main() {
   const url = prismaUrl(recipeDb)
   await resetDatabase(adminUrl, recipeDb)
 
-  const pending = [liveMigration, "20261223140000_add_regie_live_tables", v2Migration]
+  const pending = [
+    liveMigration,
+    "20261223140000_add_regie_live_tables",
+    v2Migration,
+    hardenMigration,
+  ]
   const preLive = migrationDirs().filter((name) => !pending.includes(name))
   if (preLive.length === 0) fail("aucune migration pré-live trouvée")
   if (!migrationDirs().includes(liveMigration)) {
@@ -265,6 +271,9 @@ async function main() {
   }
   if (!migrationDirs().includes(v2Migration)) {
     fail(`migration V2 absente du dépôt: ${v2Migration}`)
+  }
+  if (!migrationDirs().includes(hardenMigration)) {
+    fail(`migration harden absente du dépôt: ${hardenMigration}`)
   }
 
   console.log("Prepare: tables Better Auth + SQL pré-live inchangé")
@@ -298,18 +307,26 @@ async function main() {
 
   console.log("\n== premier prisma migrate deploy ==")
   const first = runPrisma(["migrate", "deploy"], url)
-  if (!first.includes(v2Migration) || !first.includes("successfully applied")) {
-    fail("le premier migrate deploy n'a pas appliqué les migrations live/régie/V2")
+  if (
+    !first.includes(v2Migration) ||
+    !first.includes(hardenMigration) ||
+    !first.includes("successfully applied")
+  ) {
+    fail("le premier migrate deploy n'a pas appliqué les migrations live/régie/V2/harden")
   }
 
   const afterFirst = await migrationRows(url)
   const liveRow = afterFirst.find((row) => row.migration_name === liveMigration)
   const v2Row = afterFirst.find((row) => row.migration_name === v2Migration)
+  const hardenRow = afterFirst.find((row) => row.migration_name === hardenMigration)
   if (!liveRow?.finished_at || liveRow.rolled_back_at) {
     fail("la migration live n'est pas enregistrée comme appliquée")
   }
   if (!v2Row?.finished_at || v2Row.rolled_back_at) {
     fail("la migration V2 n'est pas enregistrée comme appliquée")
+  }
+  if (!hardenRow?.finished_at || hardenRow.rolled_back_at) {
+    fail("la migration harden n'est pas enregistrée comme appliquée")
   }
   const liveTables = await liveTableNames(url)
   const expectedLive = [
@@ -355,6 +372,81 @@ async function main() {
     fail("les tables Live* ont changé au second deploy")
   }
   assertKept(await readExistingData(url), "après second deploy")
+
+  console.log("\n== conversion des anciens événements fired ==")
+  const firedDb = "coopstream_migrate_fired_recipe"
+  await resetDatabase(adminUrl, firedDb)
+  const firedUrl = prismaUrl(firedDb)
+  await bootstrapAuthTables(firedUrl)
+  const throughV2 = migrationDirs().filter((name) => name !== hardenMigration)
+  for (const name of throughV2) {
+    await execSqlFile(firedUrl, path.join(root, "prisma", "migrations", name, "migration.sql"))
+  }
+  for (const name of throughV2) {
+    runPrisma(["migrate", "resolve", "--applied", name], firedUrl)
+  }
+  const firedPrisma = client(firedUrl)
+  await firedPrisma.$executeRaw`
+    INSERT INTO "user" ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
+    VALUES ('user-fired', 'Fired', 'fired@example.com', true, NOW(), NOW())
+  `
+  await firedPrisma.$executeRaw`
+    INSERT INTO "CoopStreamRoom" ("id", "key", "userId", "createdAt", "updatedAt")
+    VALUES ('room-fired', 'fired-room', 'user-fired', NOW(), NOW())
+  `
+  await firedPrisma.$executeRaw`
+    INSERT INTO "LiveStreamSession" (
+      "id", "roomKey", "source", "startedAt", "status", "createdAt", "updatedAt"
+    ) VALUES (
+      'sess-live', 'fired-room', 'twitch', NOW() - INTERVAL '10 minutes', 'live', NOW(), NOW()
+    )
+  `
+  await firedPrisma.$executeRaw`
+    INSERT INTO "LiveStreamSession" (
+      "id", "roomKey", "source", "startedAt", "endedAt", "status", "createdAt", "updatedAt"
+    ) VALUES (
+      'sess-old', 'fired-room', 'twitch', NOW() - INTERVAL '2 hours', NOW() - INTERVAL '1 hour',
+      'offline', NOW(), NOW()
+    )
+  `
+  await firedPrisma.$executeRaw`
+    INSERT INTO "LiveRegieEvent" (
+      "id", "roomKey", "sessionId", "templateId", "offsetMs", "toastType", "title", "message",
+      "durationMs", "status", "dueAt", "firedAt", "createdAt", "updatedAt"
+    ) VALUES
+      ('evt-play', 'fired-room', 'sess-live', 'play', 0, 'info', 'Play', '', 8000, 'fired', NOW(), NOW(), NOW(), NOW()),
+      ('evt-queue', 'fired-room', 'sess-live', 'queue', 0, 'info', 'Queue', '', 8000, 'fired', NOW(), NOW() + INTERVAL '1 second', NOW(), NOW()),
+      ('evt-stale-live', 'fired-room', 'sess-live', 'old', 0, 'info', 'Old', '', 2000, 'fired', NOW() - INTERVAL '1 hour', NOW() - INTERVAL '1 hour', NOW(), NOW()),
+      ('evt-ended', 'fired-room', 'sess-old', 'ended', 0, 'info', 'Ended', '', 4000, 'fired', NOW() - INTERVAL '90 minutes', NOW() - INTERVAL '90 minutes', NOW(), NOW())
+  `
+  await firedPrisma.$disconnect()
+
+  const firedDeploy = runPrisma(["migrate", "deploy"], firedUrl)
+  if (!firedDeploy.includes(hardenMigration) || !firedDeploy.includes("successfully applied")) {
+    fail("la conversion fired n'a pas appliqué la migration harden")
+  }
+  const check = client(firedUrl)
+  const converted = await check.$queryRaw`
+    SELECT id, status, "queuedAt", "playingAt", "displayedAt", title
+    FROM "LiveRegieEvent"
+    WHERE "roomKey" = 'fired-room'
+    ORDER BY id
+  `
+  const users = await check.$queryRaw`SELECT email FROM "user" WHERE id = 'user-fired'`
+  await check.$disconnect()
+  const byId = Object.fromEntries(converted.map((row) => [row.id, row]))
+  if (byId["evt-play"]?.status !== "playing") fail("fired récent non converti en playing")
+  if (byId["evt-queue"]?.status !== "queued") fail("fired suivant non converti en queued")
+  if (byId["evt-stale-live"]?.status !== "stale") fail("fired trop vieux non passé en stale")
+  if (byId["evt-ended"]?.status !== "stale") fail("fired d'une session close non passé en stale")
+  if (byId["evt-play"]?.displayedAt) fail("la migration ne doit pas marquer un toast affiché")
+  if (users[0]?.email !== "fired@example.com") fail("données existantes perdues pendant la conversion")
+  if (converted.length !== 4) fail("des événements fired ont été perdus")
+
+  const firedSecond = runPrisma(["migrate", "deploy"], firedUrl)
+  if (!firedSecond.includes("No pending migrations to apply")) {
+    fail("le second deploy après conversion fired n'est pas idempotent")
+  }
 
   console.log("\nRecette migrate deploy : OK")
   console.log("Les tables Live* et les données existantes sont laissées en place (aucun DROP automatique).")

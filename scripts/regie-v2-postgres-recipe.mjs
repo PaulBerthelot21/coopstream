@@ -16,6 +16,7 @@ import { PrismaClient } from "@prisma/client"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const v2Migration = "20261223180000_add_regie_live_v2"
+const hardenMigration = "20261223200000_regie_live_harden"
 const defaultUrl =
   "postgresql://coopstream:coopstream@127.0.0.1:5432/coopstream_recipe"
 const databaseUrl = process.env.DATABASE_URL || defaultUrl
@@ -393,6 +394,24 @@ async function main() {
     await workers[0].send({
       op: "schedule",
       key: "room-a",
+      templateId: "plus35",
+      offsetMs: 35 * 60_000,
+      title: "Plus35",
+      durationMs: 2500,
+      now: t0,
+    })
+    const before35 = await workers[1].send({
+      op: "pending",
+      key: "room-a",
+      now: t0 + 60_000,
+    })
+    if (before35.toast?.title === "Plus35") {
+      fail("l'événement +35 min a été servi trop tôt")
+    }
+
+    await workers[0].send({
+      op: "schedule",
+      key: "room-a",
       templateId: "toast-1",
       offsetMs: 0,
       title: "Un",
@@ -425,8 +444,9 @@ async function main() {
     ])
     const firstIds = new Set(firstPolls.map((row) => row.toast?.id).filter(Boolean))
     if (firstIds.size !== 1) fail("plusieurs toasts simultanés à l'antenne")
-    const firstTitle = firstPolls.find((row) => row.toast)?.toast?.title
-    if (!firstTitle) fail("aucun toast après programmation simultanée")
+    const firstToast = firstPolls.find((row) => row.toast)?.toast
+    const firstTitle = firstToast?.title
+    if (!firstTitle || !firstToast?.id) fail("aucun toast après programmation simultanée")
 
     const mid = await workers[0].send({
       op: "pending",
@@ -437,22 +457,63 @@ async function main() {
       fail("le toast suivant a interrompu le toast en cours")
     }
 
+    const snapQueued = await workers[2].send({
+      op: "snapshot",
+      key: "room-a",
+      now: t0 + 800,
+    })
+    const queuedToast = snapQueued.snapshot?.events?.find(
+      (event) => event.status === "queued",
+    )
+    if (queuedToast?.id) {
+      const badAck = await workers[1].send({
+        op: "ack",
+        key: "room-a",
+        eventId: queuedToast.id,
+        now: t0 + 810,
+      })
+      if (badAck.ok) fail("ACK d'un toast en file aurait dû être refusé")
+    }
+
     await workers[0].send({
       op: "tick",
       key: "room-a",
       now: t0 + 2_600,
       reconcile: false,
     })
-    const second = await workers[1].send({
+    const stillFirst = await workers[1].send({
       op: "pending",
       key: "room-a",
       now: t0 + 2_600,
+    })
+    if (stillFirst.toast?.title !== firstTitle) {
+      fail("le timer a avancé la file sans ACK overlay")
+    }
+
+    const overlayAck = await workers[2].send({
+      op: "ack",
+      key: "room-a",
+      eventId: firstToast.id,
+      now: t0 + 2_610,
+    })
+    if (!overlayAck.ok) fail("ACK overlay du toast en lecture refusé")
+
+    await workers[0].send({
+      op: "tick",
+      key: "room-a",
+      now: t0 + 5_200,
+      reconcile: false,
+    })
+    const second = await workers[1].send({
+      op: "pending",
+      key: "room-a",
+      now: t0 + 5_200,
     })
     if (!second.toast || second.toast.title === firstTitle) {
       fail("la file FIFO n'a pas passé au toast suivant")
     }
 
-    await workers[2].send({ op: "reconnect", key: "room-a", now: t0 + 2_700 })
+    await workers[2].send({ op: "reconnect", key: "room-a", now: t0 + 5_300 })
     const afterReconnect = await workers[0].send({
       op: "liveSessions",
       key: "room-a",
@@ -477,6 +538,86 @@ async function main() {
     if (liveBAfterSim.sessions[0]?.source !== "twitch") {
       fail("la simulation a écrasé le live Twitch de room-b")
     }
+
+    await workers[0].send({ op: "failAfterDedupe" })
+    const failedOffline = await workers[0].send({
+      op: "offline",
+      key: "room-b",
+      messageId: "offline-b-retry",
+      eventAt: t0 + 6_000,
+      now: t0 + 6_000,
+    })
+    if (failedOffline.ok !== false) {
+      fail("l'échec injecté après déduplication aurait dû remonter")
+    }
+    const liveBAfterFail = await Promise.race([
+      workers[1].send({ op: "liveSessions", key: "room-b" }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("transaction régie suspendue")), 5_000),
+      ),
+    ])
+    if (liveBAfterFail.sessions?.length !== 1) {
+      fail("l'échec après dédup a laissé un état partiel ou a coupé le live")
+    }
+    const retryOffline = await workers[1].send({
+      op: "offline",
+      key: "room-b",
+      messageId: "offline-b-retry",
+      eventAt: t0 + 6_000,
+      now: t0 + 6_100,
+    })
+    if (retryOffline.ok === false) {
+      fail(`retry offline après échec a échoué: ${retryOffline.error ?? ""}`)
+    }
+    const liveBAfterRetry = await workers[2].send({
+      op: "liveSessions",
+      key: "room-b",
+    })
+    if (liveBAfterRetry.sessions.length !== 0) {
+      fail("le retry offline n'a pas clôturé le live")
+    }
+    await workers[0].send({
+      op: "offline",
+      key: "room-b",
+      messageId: "offline-b-retry",
+      eventAt: t0 + 6_000,
+      now: t0 + 6_200,
+    })
+    const liveBAfterDup = await workers[0].send({
+      op: "liveSessions",
+      key: "room-b",
+    })
+    if (liveBAfterDup.sessions.length !== 0) {
+      fail("le rejeu du même offline a rouvert ou dupliqué une session")
+    }
+
+    const simB = await workers[0].send({
+      op: "simulate",
+      key: "room-b",
+      category: "SimB",
+      now: t0 + 6_300,
+    })
+    if (!simB.session?.id) fail("simulation room-b impossible après le live")
+    await workers[1].send({
+      op: "online",
+      key: "room-b",
+      twitchStreamId: "stream-b",
+      startedAt: t0,
+      messageId: "online-b-stale-sim",
+      eventAt: t0 + 6_400,
+      now: t0 + 6_400,
+    })
+    const liveBAfterStaleOnline = await workers[2].send({
+      op: "liveSessions",
+      key: "room-b",
+    })
+    if (
+      liveBAfterStaleOnline.sessions.length !== 1 ||
+      liveBAfterStaleOnline.sessions[0]?.source !== "simulation"
+    ) {
+      fail("un stream.online ancien a clôturé la simulation")
+    }
+    await workers[0].send({ op: "stopSim", key: "room-b", now: t0 + 6_500 })
 
     await workers[0].send({
       op: "marker",
@@ -520,8 +661,20 @@ async function main() {
   await prisma.$disconnect()
   if (rooms.length !== 2) fail("rooms de recette perdues")
 
+  const after = client(url)
+  const playingCount = await after.$queryRaw`
+    SELECT "roomKey", COUNT(*)::int AS n
+    FROM "LiveRegieEvent"
+    WHERE status = 'playing'
+    GROUP BY "roomKey"
+  `
+  await after.$disconnect()
+  if (playingCount.some((row) => row.n > 1)) {
+    fail("plus d'un toast playing par room")
+  }
+
   console.log("Recette PostgreSQL Régie Live V2 : OK")
-  console.log(`Migration : ${v2Migration}`)
+  console.log(`Migration : ${v2Migration} + ${hardenMigration}`)
 }
 
 main().catch((error) => {
