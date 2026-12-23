@@ -39,6 +39,7 @@ async function main() {
     const command = JSON.parse(trimmed)
     let result = { ok: true }
     const now = Number(command.now) || Date.now()
+    try {
     if (command.op === "online") {
       result = {
         session: await engine.applyStreamOnline(
@@ -166,8 +167,16 @@ async function main() {
       result = { event: await testEvents.getOverlayTestEvent(command.key) }
     } else if (command.op === "getTest") {
       result = { event: await testEvents.getOverlayTestEvent(command.key) }
+    } else if (command.op === "failAfterDedupe") {
+      store.setRegieFailAfterDedupe(true)
     } else {
       throw new Error(`op inconnue: ${command.op}`)
+    }
+    } catch (error) {
+      result = {
+        ok: false,
+        error: error instanceof Error ? error.message : "worker",
+      }
     }
     process.stdout.write(`${JSON.stringify(result)}\n`)
   }

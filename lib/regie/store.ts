@@ -1,3 +1,7 @@
+import { AsyncLocalStorage } from "node:async_hooks"
+
+import { Prisma } from "@prisma/client"
+
 import { prisma } from "@/lib/prisma"
 import { isUniqueConstraint } from "@/lib/live/errors"
 import { fromMs, toMs } from "@/lib/live/with-store"
@@ -42,6 +46,59 @@ type MemoryDb = { byKey: Map<string, MemoryRoom> }
 const globalForStore = globalThis as unknown as {
   __coopstreamRegieStore?: MemoryDb
   __coopstreamRegieLocks?: Map<string, Promise<void>>
+  __coopstreamRegieFailAfterDedupe?: boolean
+}
+
+type RegieDb = Prisma.TransactionClient | typeof prisma
+
+const regieTxAls = new AsyncLocalStorage<Prisma.TransactionClient>()
+
+function db(): RegieDb {
+  return regieTxAls.getStore() ?? prisma
+}
+
+let savepointSeq = 0
+
+/** En transaction PostgreSQL, une violation unique abortit le lot : on isole avec un savepoint. */
+async function withUniqueSavepoint<T>(
+  op: () => Promise<T>,
+  onUnique: (error: unknown) => Promise<T>,
+): Promise<T> {
+  const tx = regieTxAls.getStore()
+  if (!tx) {
+    try {
+      return await op()
+    } catch (error) {
+      if (isUniqueConstraint(error)) return onUnique(error)
+      throw error
+    }
+  }
+  const name = `regie_sp_${(savepointSeq += 1)}`
+  await tx.$executeRawUnsafe(`SAVEPOINT ${name}`)
+  try {
+    const result = await op()
+    await tx.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`)
+    return result
+  } catch (error) {
+    await tx.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${name}`)
+    await tx.$executeRawUnsafe(`RELEASE SAVEPOINT ${name}`)
+    if (isUniqueConstraint(error)) return onUnique(error)
+    throw error
+  }
+}
+
+export function isRegieTxActive(): boolean {
+  return Boolean(regieTxAls.getStore())
+}
+
+export function setRegieFailAfterDedupe(enabled: boolean) {
+  globalForStore.__coopstreamRegieFailAfterDedupe = enabled
+}
+
+export function consumeRegieFailAfterDedupe(): boolean {
+  if (!globalForStore.__coopstreamRegieFailAfterDedupe) return false
+  globalForStore.__coopstreamRegieFailAfterDedupe = false
+  return true
 }
 
 function memoryDb(): MemoryDb {
@@ -188,11 +245,36 @@ function memoryLocks() {
   return globalForStore.__coopstreamRegieLocks
 }
 
+function cloneMemoryRoom(room: MemoryRoom): MemoryRoom {
+  return {
+    sessions: room.sessions.map((session) => ({ ...session })),
+    templates: new Map(
+      [...room.templates.entries()].map(([key, value]) => [key, { ...value }]),
+    ),
+    events: new Map(
+      [...room.events.entries()].map(([key, value]) => [key, { ...value }]),
+    ),
+    runtime: { ...room.runtime },
+    twitchMessages: new Map(room.twitchMessages),
+    journal: room.journal.map((event) => ({
+      ...event,
+      payload: { ...event.payload },
+    })),
+  }
+}
+
+function restoreMemoryRoom(roomKey: string, snapshot: MemoryRoom) {
+  memoryDb().byKey.set(roomKey, snapshot)
+}
+
 /** Sérialise le traitement EventSub / file de toasts par room. */
 export async function withRegieRoomLock<T>(
   roomKey: string,
   fn: () => Promise<T>,
 ): Promise<T> {
+  if (regieTxAls.getStore()) {
+    return fn()
+  }
   if (!prismaRegieReady()) {
     const locks = memoryLocks()
     const previous = locks.get(roomKey) ?? Promise.resolve()
@@ -205,8 +287,12 @@ export async function withRegieRoomLock<T>(
       previous.then(() => current),
     )
     await previous
+    const snapshot = cloneMemoryRoom(memoryRoom(roomKey))
     try {
       return await fn()
+    } catch (error) {
+      restoreMemoryRoom(roomKey, snapshot)
+      throw error
     } finally {
       release()
     }
@@ -215,7 +301,7 @@ export async function withRegieRoomLock<T>(
     prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`regie:${roomKey}`}))`
-        return fn()
+        return regieTxAls.run(tx, fn)
       },
       { maxWait: 10_000, timeout: 20_000 },
     ),
@@ -251,6 +337,7 @@ function toJournal(row: {
 export function resetMemoryRegieStore() {
   memoryDb().byKey.clear()
   memoryLocks().clear()
+  globalForStore.__coopstreamRegieFailAfterDedupe = false
 }
 
 export async function getLiveSession(
@@ -260,7 +347,7 @@ export async function getLiveSession(
     return memoryRoom(roomKey).sessions.find((s) => s.status === "live") ?? null
   }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveStreamSession.findFirst({
+    const row = await db().liveStreamSession.findFirst({
       where: { roomKey, status: "live" },
       orderBy: { startedAt: "desc" },
     })
@@ -278,7 +365,7 @@ export async function getLatestSession(
     return sessions[0] ?? null
   }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveStreamSession.findFirst({
+    const row = await db().liveStreamSession.findFirst({
       where: { roomKey },
       orderBy: { startedAt: "desc" },
     })
@@ -297,7 +384,7 @@ export async function getSessionById(
     return null
   }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveStreamSession.findUnique({ where: { id } })
+    const row = await db().liveStreamSession.findUnique({ where: { id } })
     return row ? toSession(row) : null
   })
 }
@@ -314,7 +401,7 @@ export async function findSessionByTwitchStreamId(
     )
   }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveStreamSession.findFirst({
+    const row = await db().liveStreamSession.findFirst({
       where: { roomKey, twitchStreamId },
       orderBy: { startedAt: "desc" },
     })
@@ -327,7 +414,7 @@ export async function listLiveSessions(roomKey: string): Promise<RegieSession[]>
     return memoryRoom(roomKey).sessions.filter((s) => s.status === "live")
   }
   return prismaOrThrow(async () => {
-    const rows = await prisma.liveStreamSession.findMany({
+    const rows = await db().liveStreamSession.findMany({
       where: { roomKey, status: "live" },
     })
     return rows.map(toSession)
@@ -346,38 +433,40 @@ export async function createSession(session: RegieSession): Promise<RegieSession
     return session
   }
   return prismaOrThrow(async () => {
-    try {
-      const row = await prisma.liveStreamSession.create({
-        data: {
-          id: session.id,
-          roomKey: session.roomKey,
-          source: session.source,
-          twitchStreamId: session.twitchStreamId,
-          startedAt: fromMs(session.startedAt),
-          endedAt: session.endedAt ? fromMs(session.endedAt) : null,
-          status: session.status,
-          category: session.category,
-          title: session.title,
-          eventsubStatus: session.eventsubStatus,
-          lastTwitchEventAt: session.lastTwitchEventAt
-            ? fromMs(session.lastTwitchEventAt)
-            : null,
-        },
-      })
-      return toSession(row)
-    } catch (error) {
-      if (!isUniqueConstraint(error)) throw error
-      const live = await prisma.liveStreamSession.findFirst({
-        where: { roomKey: session.roomKey, status: "live" },
-        orderBy: { startedAt: "desc" },
-      })
-      if (live) return toSession(live)
-      const existing = await prisma.liveStreamSession.findUnique({
-        where: { id: session.id },
-      })
-      if (!existing) throw error
-      return toSession(existing)
-    }
+    return withUniqueSavepoint(
+      async () => {
+        const row = await db().liveStreamSession.create({
+          data: {
+            id: session.id,
+            roomKey: session.roomKey,
+            source: session.source,
+            twitchStreamId: session.twitchStreamId,
+            startedAt: fromMs(session.startedAt),
+            endedAt: session.endedAt ? fromMs(session.endedAt) : null,
+            status: session.status,
+            category: session.category,
+            title: session.title,
+            eventsubStatus: session.eventsubStatus,
+            lastTwitchEventAt: session.lastTwitchEventAt
+              ? fromMs(session.lastTwitchEventAt)
+              : null,
+          },
+        })
+        return toSession(row)
+      },
+      async (error) => {
+        const live = await db().liveStreamSession.findFirst({
+          where: { roomKey: session.roomKey, status: "live" },
+          orderBy: { startedAt: "desc" },
+        })
+        if (live) return toSession(live)
+        const existing = await db().liveStreamSession.findUnique({
+          where: { id: session.id },
+        })
+        if (!existing) throw error
+        return toSession(existing)
+      },
+    )
   })
 }
 
@@ -409,7 +498,7 @@ export async function updateSession(
     return
   }
   await prismaOrThrow(async () => {
-    await prisma.liveStreamSession.update({
+    await db().liveStreamSession.update({
       where: { id },
       data: {
         ...(data.status ? { status: data.status } : {}),
@@ -458,7 +547,7 @@ export async function closeExtraLiveSessions(
     return
   }
   await prismaOrThrow(async () => {
-    await prisma.liveStreamSession.updateMany({
+    await db().liveStreamSession.updateMany({
       where: { roomKey, status: "live", id: { not: keepId } },
       data: { status: "offline", endedAt: fromMs(now) },
     })
@@ -475,7 +564,7 @@ export async function listTemplates(
       .sort((a, b) => a.offsetMs - b.offsetMs)
   }
   return prismaOrThrow(async () => {
-    const rows = await prisma.liveRegieTemplate.findMany({
+    const rows = await db().liveRegieTemplate.findMany({
       where: { roomKey, ...(source ? { source } : {}) },
       orderBy: { offsetMs: "asc" },
     })
@@ -503,7 +592,7 @@ export async function upsertTemplate(
     return
   }
   await prismaOrThrow(async () => {
-    await prisma.liveRegieTemplate.upsert({
+    await db().liveRegieTemplate.upsert({
       where: {
         roomKey_source_templateId: {
           roomKey,
@@ -550,7 +639,7 @@ export async function deleteTemplate(
     return
   }
   await prismaOrThrow(async () => {
-    await prisma.liveRegieTemplate.deleteMany({
+    await db().liveRegieTemplate.deleteMany({
       where: { roomKey, templateId, ...(source ? { source } : {}) },
     })
   })
@@ -569,7 +658,7 @@ export async function listSessionEvents(
     return events.sort((a, b) => a.dueAt - b.dueAt)
   }
   return prismaOrThrow(async () => {
-    const rows = await prisma.liveRegieEvent.findMany({
+    const rows = await db().liveRegieEvent.findMany({
       where: { sessionId },
       orderBy: { dueAt: "asc" },
     })
@@ -586,7 +675,7 @@ export async function getEvent(id: string): Promise<RegieEvent | null> {
     return null
   }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveRegieEvent.findUnique({ where: { id } })
+    const row = await db().liveRegieEvent.findUnique({ where: { id } })
     return row ? toEvent(row) : null
   })
 }
@@ -603,45 +692,47 @@ export async function createEventIfAbsent(
     return event
   }
   return prismaOrThrow(async () => {
-    try {
-      const row = await prisma.liveRegieEvent.create({
-        data: {
-          id: event.id,
-          roomKey,
-          sessionId: event.sessionId,
-          templateId: event.templateId,
-          offsetMs: event.offsetMs,
-          toastType: event.toastType,
-          title: event.title,
-          message: event.message,
-          durationMs: event.durationMs,
-          status: event.status,
-          dueAt: fromMs(event.dueAt),
-          firedAt: event.firedAt ? fromMs(event.firedAt) : null,
-          queuedAt: event.queuedAt ? fromMs(event.queuedAt) : null,
-          playingAt: event.playingAt ? fromMs(event.playingAt) : null,
-          displayedAt: event.displayedAt ? fromMs(event.displayedAt) : null,
-          ackedAt: event.ackedAt ? fromMs(event.ackedAt) : null,
-        },
-      })
-      return toEvent(row)
-    } catch (error) {
-      if (!isUniqueConstraint(error)) throw error
-      const existing = await prisma.liveRegieEvent.findUnique({
-        where: { id: event.id },
-      })
-      if (existing) return toEvent(existing)
-      const byTemplate = await prisma.liveRegieEvent.findUnique({
-        where: {
-          sessionId_templateId: {
+    return withUniqueSavepoint(
+      async () => {
+        const row = await db().liveRegieEvent.create({
+          data: {
+            id: event.id,
+            roomKey,
             sessionId: event.sessionId,
             templateId: event.templateId,
+            offsetMs: event.offsetMs,
+            toastType: event.toastType,
+            title: event.title,
+            message: event.message,
+            durationMs: event.durationMs,
+            status: event.status,
+            dueAt: fromMs(event.dueAt),
+            firedAt: event.firedAt ? fromMs(event.firedAt) : null,
+            queuedAt: event.queuedAt ? fromMs(event.queuedAt) : null,
+            playingAt: event.playingAt ? fromMs(event.playingAt) : null,
+            displayedAt: event.displayedAt ? fromMs(event.displayedAt) : null,
+            ackedAt: event.ackedAt ? fromMs(event.ackedAt) : null,
           },
-        },
-      })
-      if (byTemplate) return toEvent(byTemplate)
-      throw error
-    }
+        })
+        return toEvent(row)
+      },
+      async (error) => {
+        const existing = await db().liveRegieEvent.findUnique({
+          where: { id: event.id },
+        })
+        if (existing) return toEvent(existing)
+        const byTemplate = await db().liveRegieEvent.findUnique({
+          where: {
+            sessionId_templateId: {
+              sessionId: event.sessionId,
+              templateId: event.templateId,
+            },
+          },
+        })
+        if (byTemplate) return toEvent(byTemplate)
+        throw error
+      },
+    )
   })
 }
 
@@ -661,7 +752,7 @@ export async function updateScheduledEvent(
     return
   }
   await prismaOrThrow(async () => {
-    await prisma.liveRegieEvent.updateMany({
+    await db().liveRegieEvent.updateMany({
       where: { id, status: "scheduled" },
       data: {
         offsetMs: data.offsetMs,
@@ -693,7 +784,7 @@ export async function claimQueue(
     return false
   }
   return prismaOrThrow(async () => {
-    const result = await prisma.liveRegieEvent.updateMany({
+    const result = await db().liveRegieEvent.updateMany({
       where: { id, status: "scheduled" },
       data: { status: "queued", queuedAt: fromMs(now), firedAt: fromMs(now) },
     })
@@ -729,8 +820,8 @@ export async function claimPlaying(
     return false
   }
   return prismaOrThrow(async () => {
-    try {
-      const updated = await prisma.$executeRaw`
+    const runUpdate = async () => {
+      const updated = await db().$executeRaw`
         UPDATE "LiveRegieEvent"
         SET "status" = 'playing', "playingAt" = ${fromMs(now)}, "updatedAt" = ${fromMs(now)}
         WHERE "id" = ${id}
@@ -743,17 +834,31 @@ export async function claimPlaying(
           )
       `
       if (updated === 1) return true
+      const current = await db().liveRegieEvent.findFirst({
+        where: { sessionId, status: "playing" },
+        select: { id: true },
+      })
+      return current?.id === id
+    }
+    try {
+      return await withUniqueSavepoint(runUpdate, async () => {
+        const current = await db().liveRegieEvent.findFirst({
+          where: { sessionId, status: "playing" },
+          select: { id: true },
+        })
+        return current?.id === id
+      })
     } catch (error) {
       if (!isUniqueConstraint(error) && (error as { code?: string }).code !== "P2010") {
         const message = error instanceof Error ? error.message : ""
         if (!/unique|duplicate/i.test(message)) throw error
       }
+      const current = await db().liveRegieEvent.findFirst({
+        where: { sessionId, status: "playing" },
+        select: { id: true },
+      })
+      return current?.id === id
     }
-    const current = await prisma.liveRegieEvent.findFirst({
-      where: { sessionId, status: "playing" },
-      select: { id: true },
-    })
-    return current?.id === id
   })
 }
 
@@ -773,12 +878,12 @@ export async function markDisplayed(
     return false
   }
   return prismaOrThrow(async () => {
-    const already = await prisma.liveRegieEvent.findUnique({
+    const already = await db().liveRegieEvent.findUnique({
       where: { id },
       select: { status: true, displayedAt: true },
     })
     if (already?.status === "playing" && already.displayedAt) return true
-    const result = await prisma.liveRegieEvent.updateMany({
+    const result = await db().liveRegieEvent.updateMany({
       where: { id, status: "playing", displayedAt: null },
       data: { displayedAt: fromMs(now) },
     })
@@ -804,7 +909,7 @@ export async function getPlayingEventForRoom(
     )
   }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveRegieEvent.findFirst({
+    const row = await db().liveRegieEvent.findFirst({
       where: { roomKey, status: "playing" },
     })
     return row ? toEvent(row) : null
@@ -832,7 +937,7 @@ export async function markStatus(
     return false
   }
   return prismaOrThrow(async () => {
-    const result = await prisma.liveRegieEvent.updateMany({
+    const result = await db().liveRegieEvent.updateMany({
       where: { id, status: { in: fromList } },
       data: {
         status: to,
@@ -848,7 +953,7 @@ export async function markStatus(
 export async function getRuntime(roomKey: string): Promise<RuntimeRow> {
   if (!prismaRegieReady()) return { ...memoryRoom(roomKey).runtime }
   return prismaOrThrow(async () => {
-    const row = await prisma.liveRegieRuntime.findUnique({
+    const row = await db().liveRegieRuntime.findUnique({
       where: { roomKey },
     })
     if (!row) return emptyRuntime()
@@ -888,7 +993,7 @@ export async function patchRuntime(
     return
   }
   await prismaOrThrow(async () => {
-    const existing = await prisma.liveRegieRuntime.findUnique({
+    const existing = await db().liveRegieRuntime.findUnique({
       where: { roomKey },
       select: { lastTwitchEventAt: true },
     })
@@ -902,7 +1007,7 @@ export async function patchRuntime(
         : previousWatermark == null
           ? incomingWatermark
           : Math.max(previousWatermark, incomingWatermark)
-    await prisma.liveRegieRuntime.upsert({
+    await db().liveRegieRuntime.upsert({
       where: { roomKey },
       create: {
         roomKey,
@@ -991,20 +1096,20 @@ export async function rememberTwitchMessage(
     return true
   }
   return prismaOrThrow(async () => {
-    try {
-      await prisma.liveTwitchMessage.create({
-        data: {
-          id: messageId,
-          roomKey,
-          type,
-          eventAt: fromMs(eventAt),
-        },
-      })
-      return true
-    } catch (error) {
-      if (isUniqueConstraint(error)) return false
-      throw error
-    }
+    return withUniqueSavepoint(
+      async () => {
+        await db().liveTwitchMessage.create({
+          data: {
+            id: messageId,
+            roomKey,
+            type,
+            eventAt: fromMs(eventAt),
+          },
+        })
+        return true
+      },
+      async () => false,
+    )
   })
 }
 
@@ -1022,34 +1127,36 @@ export async function appendJournalEvent(
     return true
   }
   return prismaOrThrow(async () => {
-    try {
-      await prisma.liveJournalEvent.create({
-        data: {
-          roomKey,
-          id: event.id,
-          sessionId: event.sessionId ?? null,
-          source: event.source ?? "twitch",
-          at: fromMs(event.at),
-          offsetMs: event.offsetMs,
-          type: event.type,
-          payload: event.payload as object,
-          test: Boolean(event.test),
-        },
-      })
-    } catch (error) {
-      if (isUniqueConstraint(error)) return false
-      throw error
-    }
-    const extra = await prisma.liveJournalEvent.count({ where: { roomKey } })
+    const created = await withUniqueSavepoint(
+      async () => {
+        await db().liveJournalEvent.create({
+          data: {
+            roomKey,
+            id: event.id,
+            sessionId: event.sessionId ?? null,
+            source: event.source ?? "twitch",
+            at: fromMs(event.at),
+            offsetMs: event.offsetMs,
+            type: event.type,
+            payload: event.payload as object,
+            test: Boolean(event.test),
+          },
+        })
+        return true
+      },
+      async () => false,
+    )
+    if (!created) return false
+    const extra = await db().liveJournalEvent.count({ where: { roomKey } })
     if (extra > JOURNAL_MAX_EVENTS) {
-      const oldest = await prisma.liveJournalEvent.findMany({
+      const oldest = await db().liveJournalEvent.findMany({
         where: { roomKey },
         orderBy: { at: "asc" },
         take: extra - JOURNAL_MAX_EVENTS,
         select: { id: true },
       })
       if (oldest.length > 0) {
-        await prisma.liveJournalEvent.deleteMany({
+        await db().liveJournalEvent.deleteMany({
           where: { roomKey, id: { in: oldest.map((row) => row.id) } },
         })
       }
@@ -1068,7 +1175,7 @@ export async function listJournalEvents(
       .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
   }
   return prismaOrThrow(async () => {
-    const rows = await prisma.liveJournalEvent.findMany({
+    const rows = await db().liveJournalEvent.findMany({
       where: { roomKey, ...(sessionId ? { sessionId } : {}) },
       orderBy: [{ at: "asc" }, { id: "asc" }],
     })

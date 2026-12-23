@@ -539,6 +539,86 @@ async function main() {
       fail("la simulation a écrasé le live Twitch de room-b")
     }
 
+    await workers[0].send({ op: "failAfterDedupe" })
+    const failedOffline = await workers[0].send({
+      op: "offline",
+      key: "room-b",
+      messageId: "offline-b-retry",
+      eventAt: t0 + 6_000,
+      now: t0 + 6_000,
+    })
+    if (failedOffline.ok !== false) {
+      fail("l'échec injecté après déduplication aurait dû remonter")
+    }
+    const liveBAfterFail = await Promise.race([
+      workers[1].send({ op: "liveSessions", key: "room-b" }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("transaction régie suspendue")), 5_000),
+      ),
+    ])
+    if (liveBAfterFail.sessions?.length !== 1) {
+      fail("l'échec après dédup a laissé un état partiel ou a coupé le live")
+    }
+    const retryOffline = await workers[1].send({
+      op: "offline",
+      key: "room-b",
+      messageId: "offline-b-retry",
+      eventAt: t0 + 6_000,
+      now: t0 + 6_100,
+    })
+    if (retryOffline.ok === false) {
+      fail(`retry offline après échec a échoué: ${retryOffline.error ?? ""}`)
+    }
+    const liveBAfterRetry = await workers[2].send({
+      op: "liveSessions",
+      key: "room-b",
+    })
+    if (liveBAfterRetry.sessions.length !== 0) {
+      fail("le retry offline n'a pas clôturé le live")
+    }
+    await workers[0].send({
+      op: "offline",
+      key: "room-b",
+      messageId: "offline-b-retry",
+      eventAt: t0 + 6_000,
+      now: t0 + 6_200,
+    })
+    const liveBAfterDup = await workers[0].send({
+      op: "liveSessions",
+      key: "room-b",
+    })
+    if (liveBAfterDup.sessions.length !== 0) {
+      fail("le rejeu du même offline a rouvert ou dupliqué une session")
+    }
+
+    const simB = await workers[0].send({
+      op: "simulate",
+      key: "room-b",
+      category: "SimB",
+      now: t0 + 6_300,
+    })
+    if (!simB.session?.id) fail("simulation room-b impossible après le live")
+    await workers[1].send({
+      op: "online",
+      key: "room-b",
+      twitchStreamId: "stream-b",
+      startedAt: t0,
+      messageId: "online-b-stale-sim",
+      eventAt: t0 + 6_400,
+      now: t0 + 6_400,
+    })
+    const liveBAfterStaleOnline = await workers[2].send({
+      op: "liveSessions",
+      key: "room-b",
+    })
+    if (
+      liveBAfterStaleOnline.sessions.length !== 1 ||
+      liveBAfterStaleOnline.sessions[0]?.source !== "simulation"
+    ) {
+      fail("un stream.online ancien a clôturé la simulation")
+    }
+    await workers[0].send({ op: "stopSim", key: "room-b", now: t0 + 6_500 })
+
     await workers[0].send({
       op: "marker",
       key: "room-a",

@@ -56,6 +56,8 @@ export function OverlayRegieToast({
   const key = coopstreamKey?.trim() ?? ""
   const showingRef = React.useRef<RegieToastPayload | null>(null)
   const hideTimer = React.useRef<number | null>(null)
+  const ackRef = React.useRef<(eventId: string) => Promise<void>>(async () => {})
+  const displayedIds = React.useRef(new Set<string>())
 
   useRegieEventSub({ coopstreamKey: key, channel, enabled: Boolean(key) })
 
@@ -82,6 +84,7 @@ export function OverlayRegieToast({
         await new Promise((resolve) => window.setTimeout(resolve, 300 * (attempt + 1)))
       }
     }
+    ackRef.current = ack
 
     const show = (next: RegieToastPayload) => {
       const remaining =
@@ -100,7 +103,6 @@ export function OverlayRegieToast({
         playingAt: next.displayedAt ?? Date.now(),
         durationMs: next.durationMs,
       })
-      void ack(next.id)
       if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
       hideTimer.current = window.setTimeout(() => {
         setToast((current) => (current?.id === next.id ? null : current))
@@ -119,7 +121,11 @@ export function OverlayRegieToast({
         const next = data.toast
         const current = showingRef.current
         if (current) {
-          if (!next || next.id === current.id) return
+          if (next && next.id === current.id && next.displayedAt == null) {
+            if (displayedIds.current.has(current.id)) {
+              void ack(current.id)
+            }
+          }
           return
         }
         if (!next) {
@@ -164,6 +170,10 @@ export function OverlayRegieToast({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.98 }}
               transition={{ duration: 0.28 }}
+              onAnimationComplete={() => {
+                displayedIds.current.add(toast.id)
+                void ackRef.current(toast.id)
+              }}
               className="absolute inset-x-0 bottom-4 mx-auto w-[380px] max-w-[94%]"
             >
               <div className="relative overflow-hidden rounded-2xl bg-black/80 px-4 py-3 ring-1 ring-white/15 backdrop-blur-xl">

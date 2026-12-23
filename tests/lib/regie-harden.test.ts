@@ -35,12 +35,14 @@ import {
   startSimulation,
   tickRoom,
 } from "@/lib/regie/engine"
+import { fetchHelixLiveForRoom } from "@/lib/regie/helix"
 import {
   getEvent,
   getLiveSession,
   listLiveSessions,
   listSessionEvents,
   resetMemoryRegieStore,
+  setRegieFailAfterDedupe,
 } from "@/lib/regie/store"
 
 describe("régie live durcissement", () => {
@@ -217,5 +219,89 @@ describe("régie live durcissement", () => {
     expect(resumed?.id).toBe(first?.id)
     const events = await listSessionEvents(first!.sessionId)
     expect(events.filter((event) => event.status === "queued")).toHaveLength(1)
+  })
+
+  it("échec après déduplication : le retry réussit sans doublon", async () => {
+    const t0 = 1_810_000_700_000
+    setRegieFailAfterDedupe(true)
+    await expect(
+      applyStreamOnline(
+        "room-a",
+        {
+          twitchStreamId: "s-retry",
+          startedAt: t0,
+          messageId: "on-retry",
+          eventAt: t0,
+        },
+        t0,
+      ),
+    ).rejects.toThrow(/échec injecté/)
+    expect(await getLiveSession("room-a")).toBeNull()
+
+    const session = await applyStreamOnline(
+      "room-a",
+      {
+        twitchStreamId: "s-retry",
+        startedAt: t0,
+        messageId: "on-retry",
+        eventAt: t0,
+      },
+      t0,
+    )
+    expect(session.status).toBe("live")
+    expect(await listLiveSessions("room-a")).toHaveLength(1)
+
+    await applyStreamOnline(
+      "room-a",
+      {
+        twitchStreamId: "s-retry",
+        startedAt: t0,
+        messageId: "on-retry",
+        eventAt: t0,
+      },
+      t0 + 10,
+    )
+    expect(await listLiveSessions("room-a")).toHaveLength(1)
+  })
+
+  it("un stream.online ancien ne clôture pas une simulation", async () => {
+    const t0 = 1_810_000_800_000
+    await applyStreamOnline(
+      "room-a",
+      {
+        twitchStreamId: "s-old",
+        startedAt: t0,
+        messageId: "on-old",
+        eventAt: t0,
+      },
+      t0,
+    )
+    await applyStreamOffline("room-a", t0 + 2_000, {
+      messageId: "off-old",
+      eventAt: t0 + 2_000,
+    })
+    const simulation = await startSimulation("room-a", { category: "Sim" }, t0 + 3_000)
+    await applyStreamOnline(
+      "room-a",
+      {
+        twitchStreamId: "s-old",
+        startedAt: t0,
+        messageId: "on-old-replay",
+        eventAt: t0 + 3_500,
+      },
+      t0 + 3_500,
+    )
+    const live = await getLiveSession("room-a")
+    expect(live?.id).toBe(simulation.id)
+    expect(live?.source).toBe("simulation")
+    expect(live?.status).toBe("live")
+  })
+
+  it("le poll régie interroge Helix hors verrou", async () => {
+    vi.mocked(fetchHelixLiveForRoom).mockClear()
+    const t0 = 1_810_000_900_000
+    await startSimulation("room-a", {}, t0)
+    await getPendingToast("room-a", t0)
+    expect(fetchHelixLiveForRoom).not.toHaveBeenCalled()
   })
 })

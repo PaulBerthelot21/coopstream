@@ -2,6 +2,8 @@ import { getHeartbeatStatus } from "@/lib/overlay/heartbeat-server"
 import {
   fetchHelixEventSubSubscriptions,
   fetchHelixLiveForRoom,
+  type HelixReconcileResult,
+  type HelixSubscriptionCheck,
 } from "@/lib/regie/helix"
 import {
   newMarkerId,
@@ -16,6 +18,7 @@ import {
   claimPlaying,
   claimQueue,
   closeExtraLiveSessions,
+  consumeRegieFailAfterDedupe,
   createEventIfAbsent,
   createSession,
   deleteTemplate,
@@ -26,6 +29,7 @@ import {
   getPlayingEvent,
   getPlayingEventForRoom,
   getRuntime,
+  isRegieTxActive,
   listSessionEvents,
   listTemplates,
   markDisplayed,
@@ -256,6 +260,9 @@ async function rememberAndOrder(
     const messageId = twitchMessageKey(roomKey, meta.messageId, `${type}:${eventAt}`)
     const fresh = await rememberTwitchMessage(roomKey, messageId, type, eventAt)
     if (!fresh) return { duplicate: true, stale: false, eventAt }
+    if (consumeRegieFailAfterDedupe()) {
+      throw new Error("échec injecté après déduplication")
+    }
   }
 
   const runtime = await getRuntime(roomKey)
@@ -296,17 +303,23 @@ async function applyStreamOnlineLocked(
     if (latest) return latest
   }
 
+  const twitchStreamId = input.twitchStreamId?.trim() || null
   if (current?.source === "simulation") {
+    if (twitchStreamId) {
+      const ended = await findSessionByTwitchStreamId(roomKey, twitchStreamId)
+      if (ended?.status === "offline") {
+        return current
+      }
+    }
     await endLiveSession(current, now)
   }
 
-  const twitchStreamId = input.twitchStreamId?.trim() || null
   if (twitchStreamId) {
     const existing = await findSessionByTwitchStreamId(roomKey, twitchStreamId)
     if (existing) {
       if (existing.status === "offline") {
         if (!fromHelix) {
-          return current ?? existing
+          return (await getLiveSession(roomKey)) ?? existing
         }
         // Helix constate encore le live : nouvelle session, jamais de réouverture.
       } else {
@@ -617,38 +630,100 @@ export async function addManualMarker(
   input: { text?: string; id?: string },
   now = Date.now(),
 ): Promise<JournalEvent> {
-  const session = await getLiveSession(roomKey)
-  if (!session) throw new Error("Aucun live en cours.")
-  const id = sanitizeTemplateId(input.id) ?? newMarkerId()
-  const text = sanitizeText(input.text ?? "Marqueur", 160) || "Marqueur"
-  await recordJournalEvent(roomKey, {
-    id,
-    type: "marker",
-    at: now,
-    payload: { text },
-    sessionId: session.id,
-    source: session.source,
-    test: session.source === "simulation",
-  })
-  const events = await listJournalForAdmin(roomKey)
-  const found = events.find((event) => event.id === id)
-  if (!found) {
-    return {
+  return withRegieRoomLock(roomKey, async () => {
+    const session = await getLiveSession(roomKey)
+    if (!session) throw new Error("Aucun live en cours.")
+    const id = sanitizeTemplateId(input.id) ?? newMarkerId()
+    const text = sanitizeText(input.text ?? "Marqueur", 160) || "Marqueur"
+    await recordJournalEvent(roomKey, {
       id,
-      at: now,
-      offsetMs: Math.max(0, now - session.startedAt),
       type: "marker",
+      at: now,
       payload: { text },
+      sessionId: session.id,
+      source: session.source,
+      test: session.source === "simulation",
+    })
+    const events = await listJournalForAdmin(roomKey)
+    const found = events.find((event) => event.id === id)
+    if (!found) {
+      return {
+        id,
+        at: now,
+        offsetMs: Math.max(0, now - session.startedAt),
+        type: "marker",
+        payload: { text },
+      }
     }
-  }
-  return found
+    return found
+  })
 }
 
-export async function checkEventSubHealth(
+type TwitchPrefetch = {
+  checkSubs: boolean
+  subscriptions: HelixSubscriptionCheck | null
+  subscriptionError: boolean
+  checkHelix: boolean
+  helix: HelixReconcileResult | null
+}
+
+function assertNoTwitchNetworkInTx() {
+  if (isRegieTxActive()) {
+    throw new Error("appel réseau Twitch interdit dans la transaction régie")
+  }
+}
+
+async function prefetchTwitchForRoom(
   roomKey: string,
-  now = Date.now(),
-  opts?: { force?: boolean },
-): Promise<void> {
+  now: number,
+  opts?: { force?: boolean; reconcile?: boolean },
+): Promise<TwitchPrefetch | null> {
+  if (opts?.reconcile === false) return null
+  assertNoTwitchNetworkInTx()
+  const runtime = await getRuntime(roomKey)
+  const session = await getLiveSession(roomKey)
+  const force = Boolean(opts?.force)
+  const checkSubs =
+    force ||
+    runtime.lastSubscriptionCheckAt == null ||
+    now - runtime.lastSubscriptionCheckAt >= REGIE_SUBSCRIPTION_CHECK_MS
+  let subscriptions: HelixSubscriptionCheck | null = null
+  let subscriptionError = false
+  if (checkSubs) {
+    try {
+      subscriptions = await fetchHelixEventSubSubscriptions(
+        roomKey,
+        runtime.eventsubSessionId,
+      )
+    } catch {
+      subscriptionError = true
+    }
+  }
+
+  const checkHelix =
+    session?.source !== "simulation" &&
+    (force ||
+      runtime.lastHelixAt == null ||
+      now - runtime.lastHelixAt >= REGIE_HELIX_THROTTLE_MS)
+  let helix: HelixReconcileResult | null = null
+  if (checkHelix) {
+    try {
+      helix = await fetchHelixLiveForRoom(roomKey)
+    } catch {
+      helix = { ok: false, reason: "helix-error" }
+    }
+  }
+
+  return {
+    checkSubs,
+    subscriptions,
+    subscriptionError,
+    checkHelix,
+    helix,
+  }
+}
+
+async function applyKeepaliveHealthLocked(roomKey: string, now: number) {
   const runtime = await getRuntime(roomKey)
   const lastSignal = runtime.lastKeepaliveAt ?? runtime.lastEventsubAt
   if (
@@ -665,52 +740,51 @@ export async function checkEventSubHealth(
       await updateSession(session.id, { eventsubStatus: "reconnecting" })
     }
   }
+}
 
-  if (
-    !opts?.force &&
-    runtime.lastSubscriptionCheckAt != null &&
-    now - runtime.lastSubscriptionCheckAt < REGIE_SUBSCRIPTION_CHECK_MS
-  ) {
-    return
-  }
-
-  try {
-    const check = await fetchHelixEventSubSubscriptions(
-      roomKey,
-      runtime.eventsubSessionId,
-    )
-    await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
-    if (!check.ok) return
-    const ok = check.streamOnline && check.streamOffline
-    await patchRuntime(roomKey, { subscriptionsOk: ok })
-    if (!ok) {
-      await patchRuntime(roomKey, { eventsubStatus: "reconnecting" })
-    }
-  } catch {
-    await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
+async function applyPrefetchedSubscriptionsLocked(
+  roomKey: string,
+  now: number,
+  prefetch: TwitchPrefetch | null,
+) {
+  if (!prefetch?.checkSubs) return
+  await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
+  if (prefetch.subscriptionError || !prefetch.subscriptions?.ok) return
+  const ok =
+    prefetch.subscriptions.streamOnline && prefetch.subscriptions.streamOffline
+  await patchRuntime(roomKey, { subscriptionsOk: ok })
+  if (!ok) {
+    await patchRuntime(roomKey, { eventsubStatus: "reconnecting" })
   }
 }
 
-async function reconcileWithHelixLocked(
+export async function checkEventSubHealth(
   roomKey: string,
-  now: number,
+  now = Date.now(),
   opts?: { force?: boolean },
 ): Promise<void> {
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    force: opts?.force,
+    reconcile: true,
+  })
+  return withRegieRoomLock(roomKey, async () => {
+    await applyKeepaliveHealthLocked(roomKey, now)
+    await applyPrefetchedSubscriptionsLocked(roomKey, now, prefetch)
+  })
+}
+
+async function applyPrefetchedHelixLocked(
+  roomKey: string,
+  now: number,
+  prefetch: TwitchPrefetch | null,
+): Promise<void> {
+  if (!prefetch?.checkHelix) return
   const current = await getLiveSession(roomKey)
   if (current?.source === "simulation") return
 
-  const runtime = await getRuntime(roomKey)
-  if (
-    !opts?.force &&
-    runtime.lastHelixAt != null &&
-    now - runtime.lastHelixAt < REGIE_HELIX_THROTTLE_MS
-  ) {
-    return
-  }
-
-  const helix = await fetchHelixLiveForRoom(roomKey)
   await patchRuntime(roomKey, { lastHelixAt: now })
-  if (!helix.ok) return
+  const helix = prefetch.helix
+  if (!helix?.ok) return
 
   if (helix.live) {
     await applyStreamOnlineLocked(
@@ -745,8 +819,12 @@ export async function reconcileWithHelix(
   now = Date.now(),
   opts?: { force?: boolean },
 ): Promise<void> {
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    force: opts?.force,
+    reconcile: true,
+  })
   return withRegieRoomLock(roomKey, () =>
-    reconcileWithHelixLocked(roomKey, now, opts),
+    applyPrefetchedHelixLocked(roomKey, now, prefetch),
   )
 }
 
@@ -754,15 +832,17 @@ async function tickRoomLocked(
   roomKey: string,
   now: number,
   opts?: { reconcile?: boolean; forceHelix?: boolean },
+  prefetch: TwitchPrefetch | null = null,
 ) {
   if (opts?.reconcile !== false) {
+    await applyKeepaliveHealthLocked(roomKey, now)
     try {
-      await checkEventSubHealth(roomKey, now, { force: opts?.forceHelix })
+      await applyPrefetchedSubscriptionsLocked(roomKey, now, prefetch)
     } catch {
       // Le contrôle EventSub ne bloque pas le tick.
     }
     try {
-      await reconcileWithHelixLocked(roomKey, now, { force: opts?.forceHelix })
+      await applyPrefetchedHelixLocked(roomKey, now, prefetch)
     } catch {
       // Helix indisponible : on continue avec l’état persisté.
     }
@@ -777,15 +857,24 @@ export async function tickRoom(
   now = Date.now(),
   opts?: { reconcile?: boolean; forceHelix?: boolean },
 ): Promise<void> {
-  return withRegieRoomLock(roomKey, () => tickRoomLocked(roomKey, now, opts))
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    force: opts?.forceHelix,
+    reconcile: opts?.reconcile,
+  })
+  return withRegieRoomLock(roomKey, () =>
+    tickRoomLocked(roomKey, now, opts, prefetch),
+  )
 }
 
 export async function getPendingToast(
   roomKey: string,
   now = Date.now(),
 ): Promise<RegieToastPayload | null> {
+  const prefetch = await prefetchTwitchForRoom(roomKey, now, {
+    reconcile: true,
+  })
   return withRegieRoomLock(roomKey, async () => {
-    await tickRoomLocked(roomKey, now, { reconcile: true })
+    await tickRoomLocked(roomKey, now, { reconcile: true }, prefetch)
     const session = await getLiveSession(roomKey)
     if (!session) return null
     const playing = await getPlayingEvent(session.id)
@@ -857,21 +946,23 @@ export async function setEventSubStatus(
     keepalive?: boolean
   },
 ) {
-  await patchRuntime(roomKey, {
-    eventsubStatus: status,
-    lastEventsubAt: now,
-    ...(extra?.keepalive ? { lastKeepaliveAt: now } : {}),
-    ...(extra?.sessionId !== undefined
-      ? { eventsubSessionId: extra.sessionId }
-      : {}),
-    ...(extra?.keepaliveTimeoutSec !== undefined
-      ? { keepaliveTimeoutSec: extra.keepaliveTimeoutSec }
-      : {}),
+  return withRegieRoomLock(roomKey, async () => {
+    await patchRuntime(roomKey, {
+      eventsubStatus: status,
+      lastEventsubAt: now,
+      ...(extra?.keepalive ? { lastKeepaliveAt: now } : {}),
+      ...(extra?.sessionId !== undefined
+        ? { eventsubSessionId: extra.sessionId }
+        : {}),
+      ...(extra?.keepaliveTimeoutSec !== undefined
+        ? { keepaliveTimeoutSec: extra.keepaliveTimeoutSec }
+        : {}),
+    })
+    const session = await getLiveSession(roomKey)
+    if (session) {
+      await updateSession(session.id, { eventsubStatus: status })
+    }
   })
-  const session = await getLiveSession(roomKey)
-  if (session) {
-    await updateSession(session.id, { eventsubStatus: status })
-  }
 }
 
 export async function getRegieSnapshot(roomKey: string, now = Date.now()) {
