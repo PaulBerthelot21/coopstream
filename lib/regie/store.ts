@@ -41,6 +41,7 @@ type MemoryDb = { byKey: Map<string, MemoryRoom> }
 
 const globalForStore = globalThis as unknown as {
   __coopstreamRegieStore?: MemoryDb
+  __coopstreamRegieLocks?: Map<string, Promise<void>>
 }
 
 function memoryDb(): MemoryDb {
@@ -158,6 +159,7 @@ function toEvent(row: {
   firedAt: Date | null
   queuedAt?: Date | null
   playingAt?: Date | null
+  displayedAt?: Date | null
   ackedAt: Date | null
 }): RegieEvent {
   return {
@@ -174,8 +176,50 @@ function toEvent(row: {
     firedAt: row.firedAt ? toMs(row.firedAt) : null,
     queuedAt: row.queuedAt ? toMs(row.queuedAt) : row.firedAt ? toMs(row.firedAt) : null,
     playingAt: row.playingAt ? toMs(row.playingAt) : null,
+    displayedAt: row.displayedAt ? toMs(row.displayedAt) : null,
     ackedAt: row.ackedAt ? toMs(row.ackedAt) : null,
   }
+}
+
+function memoryLocks() {
+  if (!globalForStore.__coopstreamRegieLocks) {
+    globalForStore.__coopstreamRegieLocks = new Map()
+  }
+  return globalForStore.__coopstreamRegieLocks
+}
+
+/** Sérialise le traitement EventSub / file de toasts par room. */
+export async function withRegieRoomLock<T>(
+  roomKey: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!prismaRegieReady()) {
+    const locks = memoryLocks()
+    const previous = locks.get(roomKey) ?? Promise.resolve()
+    let release: () => void = () => {}
+    const current = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    locks.set(
+      roomKey,
+      previous.then(() => current),
+    )
+    await previous
+    try {
+      return await fn()
+    } finally {
+      release()
+    }
+  }
+  return prismaOrThrow(() =>
+    prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`regie:${roomKey}`}))`
+        return fn()
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    ),
+  )
 }
 
 function toJournal(row: {
@@ -206,6 +250,7 @@ function toJournal(row: {
 
 export function resetMemoryRegieStore() {
   memoryDb().byKey.clear()
+  memoryLocks().clear()
 }
 
 export async function getLiveSession(
@@ -575,6 +620,7 @@ export async function createEventIfAbsent(
           firedAt: event.firedAt ? fromMs(event.firedAt) : null,
           queuedAt: event.queuedAt ? fromMs(event.queuedAt) : null,
           playingAt: event.playingAt ? fromMs(event.playingAt) : null,
+          displayedAt: event.displayedAt ? fromMs(event.displayedAt) : null,
           ackedAt: event.ackedAt ? fromMs(event.ackedAt) : null,
         },
       })
@@ -671,10 +717,11 @@ export async function claimPlaying(
       const event = room.events.get(id)
       if (!event) continue
       const playing = [...room.events.values()].some(
-        (item) => item.sessionId === sessionId && item.status === "playing",
+        (item) => item.status === "playing",
       )
       if (playing) return false
       if (event.status !== "queued") return false
+      if (event.sessionId !== sessionId) return false
       event.status = "playing"
       event.playingAt = now
       return true
@@ -682,23 +729,60 @@ export async function claimPlaying(
     return false
   }
   return prismaOrThrow(async () => {
-    const updated = await prisma.$executeRaw`
-      UPDATE "LiveRegieEvent"
-      SET "status" = 'playing', "playingAt" = ${fromMs(now)}, "updatedAt" = ${fromMs(now)}
-      WHERE "id" = ${id}
-        AND "status" = 'queued'
-        AND NOT EXISTS (
-          SELECT 1 FROM "LiveRegieEvent" AS playing
-          WHERE playing."sessionId" = ${sessionId}
-            AND playing."status" = 'playing'
-        )
-    `
-    if (updated === 1) return true
+    try {
+      const updated = await prisma.$executeRaw`
+        UPDATE "LiveRegieEvent"
+        SET "status" = 'playing', "playingAt" = ${fromMs(now)}, "updatedAt" = ${fromMs(now)}
+        WHERE "id" = ${id}
+          AND "sessionId" = ${sessionId}
+          AND "status" = 'queued'
+          AND NOT EXISTS (
+            SELECT 1 FROM "LiveRegieEvent" AS playing
+            WHERE playing."roomKey" = "LiveRegieEvent"."roomKey"
+              AND playing."status" = 'playing'
+          )
+      `
+      if (updated === 1) return true
+    } catch (error) {
+      if (!isUniqueConstraint(error) && (error as { code?: string }).code !== "P2010") {
+        const message = error instanceof Error ? error.message : ""
+        if (!/unique|duplicate/i.test(message)) throw error
+      }
+    }
     const current = await prisma.liveRegieEvent.findFirst({
       where: { sessionId, status: "playing" },
       select: { id: true },
     })
     return current?.id === id
+  })
+}
+
+/** playing → affiché. Refuse tout autre statut, y compris `queued`. */
+export async function markDisplayed(
+  id: string,
+  now: number,
+): Promise<boolean> {
+  if (!prismaRegieReady()) {
+    for (const room of memoryDb().byKey.values()) {
+      const event = room.events.get(id)
+      if (!event) continue
+      if (event.status !== "playing") return false
+      if (event.displayedAt == null) event.displayedAt = now
+      return true
+    }
+    return false
+  }
+  return prismaOrThrow(async () => {
+    const already = await prisma.liveRegieEvent.findUnique({
+      where: { id },
+      select: { status: true, displayedAt: true },
+    })
+    if (already?.status === "playing" && already.displayedAt) return true
+    const result = await prisma.liveRegieEvent.updateMany({
+      where: { id, status: "playing", displayedAt: null },
+      data: { displayedAt: fromMs(now) },
+    })
+    return result.count === 1
   })
 }
 
@@ -709,11 +793,29 @@ export async function getPlayingEvent(
   return events.find((event) => event.status === "playing") ?? null
 }
 
+export async function getPlayingEventForRoom(
+  roomKey: string,
+): Promise<RegieEvent | null> {
+  if (!prismaRegieReady()) {
+    return (
+      [...memoryRoom(roomKey).events.values()].find(
+        (event) => event.status === "playing",
+      ) ?? null
+    )
+  }
+  return prismaOrThrow(async () => {
+    const row = await prisma.liveRegieEvent.findFirst({
+      where: { roomKey, status: "playing" },
+    })
+    return row ? toEvent(row) : null
+  })
+}
+
 export async function markStatus(
   id: string,
   from: RegieEventStatus | RegieEventStatus[],
   to: RegieEventStatus,
-  extra?: { ackedAt?: number; playingAt?: number },
+  extra?: { ackedAt?: number; playingAt?: number; displayedAt?: number },
 ): Promise<boolean> {
   const fromList = Array.isArray(from) ? from : [from]
   if (!prismaRegieReady()) {
@@ -724,6 +826,7 @@ export async function markStatus(
       event.status = to
       if (extra?.ackedAt) event.ackedAt = extra.ackedAt
       if (extra?.playingAt) event.playingAt = extra.playingAt
+      if (extra?.displayedAt) event.displayedAt = extra.displayedAt
       return true
     }
     return false
@@ -735,6 +838,7 @@ export async function markStatus(
         status: to,
         ...(extra?.ackedAt ? { ackedAt: fromMs(extra.ackedAt) } : {}),
         ...(extra?.playingAt ? { playingAt: fromMs(extra.playingAt) } : {}),
+        ...(extra?.displayedAt ? { displayedAt: fromMs(extra.displayedAt) } : {}),
       },
     })
     return result.count === 1
@@ -772,10 +876,32 @@ export async function patchRuntime(
 ): Promise<void> {
   if (!prismaRegieReady()) {
     const runtime = memoryRoom(roomKey).runtime
-    Object.assign(runtime, data)
+    const nextWatermark =
+      data.lastTwitchEventAt != null
+        ? Math.max(runtime.lastTwitchEventAt ?? 0, data.lastTwitchEventAt)
+        : data.lastTwitchEventAt
+    Object.assign(runtime, data, {
+      ...(data.lastTwitchEventAt !== undefined
+        ? { lastTwitchEventAt: nextWatermark ?? runtime.lastTwitchEventAt }
+        : {}),
+    })
     return
   }
   await prismaOrThrow(async () => {
+    const existing = await prisma.liveRegieRuntime.findUnique({
+      where: { roomKey },
+      select: { lastTwitchEventAt: true },
+    })
+    const incomingWatermark = data.lastTwitchEventAt
+    const previousWatermark = existing?.lastTwitchEventAt
+      ? toMs(existing.lastTwitchEventAt)
+      : null
+    const monotonicWatermark =
+      incomingWatermark == null
+        ? incomingWatermark
+        : previousWatermark == null
+          ? incomingWatermark
+          : Math.max(previousWatermark, incomingWatermark)
     await prisma.liveRegieRuntime.upsert({
       where: { roomKey },
       create: {
@@ -795,7 +921,7 @@ export async function patchRuntime(
             ? fromMs(data.lastSubscriptionCheckAt)
             : null,
         lastTwitchEventAt:
-          data.lastTwitchEventAt != null ? fromMs(data.lastTwitchEventAt) : null,
+          monotonicWatermark != null ? fromMs(monotonicWatermark) : null,
       },
       update: {
         ...(data.eventsubStatus !== undefined
@@ -843,9 +969,7 @@ export async function patchRuntime(
         ...(data.lastTwitchEventAt !== undefined
           ? {
               lastTwitchEventAt:
-                data.lastTwitchEventAt != null
-                  ? fromMs(data.lastTwitchEventAt)
-                  : null,
+                monotonicWatermark != null ? fromMs(monotonicWatermark) : null,
             }
           : {}),
       },

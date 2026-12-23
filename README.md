@@ -67,13 +67,13 @@ Au build Vercel, `DATABASE_URL` n’est pas toujours injectée (un fallback loca
 
 La détection Twitch passe par EventSub `stream.online` / `stream.offline` / `channel.update` (overlay OBS ou admin). Une seule session `live` par room, même si plusieurs clients voient le démarrage en même temps. Les messages Twitch sont dédupliqués durablement ; un événement périmé ou hors ordre est ignoré. Après une reconnexion EventSub (y compris `reconnect_url` Twitch), le serveur vérifie les subscriptions, l’expiration de session, et réconcilie avec Helix (`started_at`, catégorie) — y compris admin fermé, via heartbeat overlay ou poll toast.
 
-Les toasts OBS passent par une file FIFO persistante : un toast n’interrompt jamais le précédent, la durée est respectée, reload / ack / erreur réseau / doublon sont gérés. Simulation et live réel ont des files séparées.
+Les toasts OBS passent par une file FIFO persistante : un toast n’interrompt jamais le précédent, la durée est respectée, reload / ack / erreur réseau / doublon sont gérés. Un toast n’est marqué affiché que lorsque l’overlay confirme l’affichage réel ; le timer seul ne suffit pas. Un ACK sur un toast encore en file est refusé. Simulation et live réel ont des files séparées.
 
 La régie tient un journal (début/fin, changement de jeu, événements, marqueurs) avec timecode relatif. Export JSON `coopstream.live-journal` v1, copie manuelle vers le poste de montage. Aucune intégration directe avec Guigui Studio.
 
 **Simulation (sans live Twitch)** — utile pour Bryan comme pour un test local :
 
-1. Appliquer les migrations `20261223140000_add_regie_live_tables` puis `20261223180000_add_regie_live_v2` sur la base **locale** (`npm run prisma:migrate:deploy`). Ne pas migrer la prod depuis cette PR.
+1. Appliquer les migrations `20261223140000_add_regie_live_tables`, `20261223180000_add_regie_live_v2` puis `20261223200000_regie_live_harden` sur la base **locale** (`npm run prisma:migrate:deploy`). Ne pas migrer la prod depuis cette PR.
 2. Ouvrir `/admin/regie`, cliquer **Démarrer simulation**.
 3. Programmer un toast (ex. `00:00:05`), ouvrir `/overlay-regie-toast?coopstreamKey=...`.
 4. Le toast part tout seul à l’offset, avec accusé overlay. **Arrêter simulation** clôt la session.
@@ -171,7 +171,7 @@ npm run prisma:migrate:deploy
 
 Vérifier que `20261223120000_add_live_state_tables` est appliquée (tables `LiveHypeState`, `LiveClip`, `LiveWheelSpin`, `LiveGsiSnapshot`, `LiveOverlayHeartbeat`, `LiveWheelHeartbeat`, `LiveTestEvent`). Un second `migrate deploy` doit être idempotent.
 
-La régie live ajoute `20261223140000_add_regie_live_tables` (`LiveStreamSession`, `LiveRegieTemplate`, `LiveRegieEvent`, `LiveRegieRuntime`). La V2 ajoute `20261223180000_add_regie_live_v2` (une session live par room, `LiveTwitchMessage`, `LiveJournalEvent`, file FIFO). À appliquer explicitement après merge, jamais depuis cette PR, et jamais coller `DATABASE_URL`.
+La régie live ajoute `20261223140000_add_regie_live_tables` (`LiveStreamSession`, `LiveRegieTemplate`, `LiveRegieEvent`, `LiveRegieRuntime`). La V2 ajoute `20261223180000_add_regie_live_v2` (une session live par room, `LiveTwitchMessage`, `LiveJournalEvent`, file FIFO). Le lot de fiabilisation ajoute `20261223200000_regie_live_harden` (conversion des anciens `fired`, `displayedAt`, une seule lecture toast par room). À appliquer explicitement après merge, jamais depuis cette PR, et jamais coller `DATABASE_URL`.
 
 ### Recette Régie Live V2
 

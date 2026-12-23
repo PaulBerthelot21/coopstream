@@ -87,23 +87,25 @@ export function OverlayRegieToast({
       const remaining =
         typeof next.remainingMs === "number"
           ? next.remainingMs
-          : Math.max(0, next.playingAt + next.durationMs - Date.now())
-      if (remaining <= 0) {
-        void ack(next.id)
+          : next.displayedAt
+            ? Math.max(0, next.displayedAt + next.durationMs - Date.now())
+            : next.durationMs
+      if (remaining <= 0 && next.displayedAt) {
+        writeStored(key, null)
         return
       }
       setToast(next)
       writeStored(key, {
         id: next.id,
-        playingAt: next.playingAt,
+        playingAt: next.displayedAt ?? Date.now(),
         durationMs: next.durationMs,
       })
+      void ack(next.id)
       if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
       hideTimer.current = window.setTimeout(() => {
         setToast((current) => (current?.id === next.id ? null : current))
         writeStored(key, null)
-        void ack(next.id)
-      }, remaining)
+      }, Math.max(remaining, 0) || next.durationMs)
     }
 
     const poll = async () => {

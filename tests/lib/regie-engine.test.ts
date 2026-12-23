@@ -77,13 +77,12 @@ describe("régie live engine", () => {
     expect(pending?.title).toBe("Go")
     expect(pending?.toastType).toBe("hype")
 
-    const early = await ackToast("room-a", pending!.id, t0 + 5_200)
-    expect(early.ok).toBe(false)
+    const displayed = await ackToast("room-a", pending!.id, t0 + 5_200)
+    expect(displayed.ok).toBe(true)
     expect((await getPendingToast("room-a", t0 + 5_400))?.id).toBe(pending?.id)
 
-    const ack = await ackToast("room-a", pending!.id, t0 + 9_000)
-    expect(ack.ok).toBe(true)
-    expect(await getPendingToast("room-a", t0 + 9_100)).toBeNull()
+    await tickRoom("room-a", t0 + 9_200, { reconcile: false })
+    expect(await getPendingToast("room-a", t0 + 9_200)).toBeNull()
 
     await scheduleEvent(
       "room-a",
@@ -122,9 +121,9 @@ describe("régie live engine", () => {
     const again = await engine.getPendingToast("room-a", t0 + 500)
     expect(again?.id).toBe(first?.id)
 
-    await engine.ackToast("room-a", first!.id, t0 + 6_000)
-    await engine.tickRoom("room-a", t0 + 6_100, { reconcile: false })
-    expect(await engine.getPendingToast("room-a", t0 + 6_200)).toBeNull()
+    await engine.ackToast("room-a", first!.id, t0 + 500)
+    await engine.tickRoom("room-a", t0 + 6_500, { reconcile: false })
+    expect(await engine.getPendingToast("room-a", t0 + 6_600)).toBeNull()
   })
 
   it("doublons EventSub / tick : un seul fire", async () => {
@@ -159,12 +158,8 @@ describe("régie live engine", () => {
       t0 + 1_400,
     )
     const afterReconnect = await getRegieSnapshot("room-a", t0 + 1_500)
-    expect(
-      afterReconnect.events.filter((e) => e.templateId === "dup" && e.status === "fired"),
-    ).toHaveLength(0)
-    expect(
-      afterReconnect.events.find((e) => e.templateId === "dup")?.status,
-    ).toBe("stale")
+    expect(afterReconnect.twitchLive).toBe(false)
+    expect(afterReconnect.session).toBeNull()
   })
 
   it("deux rooms : isolation", async () => {
@@ -234,8 +229,10 @@ describe("régie live engine", () => {
     await reconcileWithHelix("room-a", t0 + 2_000, { force: true })
     const snap = await getRegieSnapshot("room-a", t0 + 2_000)
     expect(snap.twitchLive).toBe(true)
-    expect(snap.session?.id).toBe(first.session?.id)
+    expect(snap.session?.id).not.toBe(first.session?.id)
     expect(snap.session?.category).toBe("Just Chatting")
+    const { getSessionById } = await import("@/lib/regie/store")
+    expect((await getSessionById(first.session!.id))?.status).toBe("offline")
   })
 
   it("stop simulation", async () => {

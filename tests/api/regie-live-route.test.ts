@@ -111,7 +111,7 @@ describe("API régie live", () => {
         }),
       }),
     )
-    expect(ack.status).toBe(409)
+    expect(ack.status).toBe(200)
   })
 
   it("isole deux rooms côté overlay", async () => {
