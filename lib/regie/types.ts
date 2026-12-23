@@ -10,6 +10,8 @@ export type RegieToastType = (typeof REGIE_TOAST_TYPES)[number]
 
 export const REGIE_EVENT_STATUSES = [
   "scheduled",
+  "queued",
+  "playing",
   "fired",
   "acked",
   "cancelled",
@@ -35,9 +37,30 @@ export const REGIE_MAX_DURATION_MS = 30_000
 export const REGIE_STALE_GRACE_MS = 2_000
 export const REGIE_HELIX_THROTTLE_MS = 20_000
 export const REGIE_MAX_OFFSET_MS = 24 * 60 * 60 * 1000
+export const REGIE_EVENTSUB_STALE_MS = 45_000
+export const REGIE_SUBSCRIPTION_CHECK_MS = 30_000
+export const JOURNAL_MAX_EVENTS = 8_000
+export const JOURNAL_TIMEZONE = "Europe/Paris"
+
+export const JOURNAL_EVENT_TYPES = [
+  "start",
+  "end",
+  "game",
+  "event",
+  "marker",
+  "hype",
+  "clip",
+  "wheel",
+  "gage",
+  "gsi",
+  "heartbeat",
+  "test",
+] as const
+export type JournalEventType = (typeof JOURNAL_EVENT_TYPES)[number]
 
 export type RegieTemplate = {
   templateId: string
+  source: RegieSessionSource
   offsetMs: number
   toastType: string
   title: string
@@ -57,6 +80,8 @@ export type RegieEvent = {
   status: RegieEventStatus
   dueAt: number
   firedAt: number | null
+  queuedAt: number | null
+  playingAt: number | null
   ackedAt: number | null
 }
 
@@ -71,6 +96,7 @@ export type RegieSession = {
   category: string | null
   title: string | null
   eventsubStatus: string | null
+  lastTwitchEventAt: number | null
 }
 
 export type RegieToastPayload = {
@@ -82,6 +108,24 @@ export type RegieToastPayload = {
   message: string
   durationMs: number
   firedAt: number
+  playingAt: number
+  remainingMs: number
+}
+
+export type StreamEventMeta = {
+  messageId?: string | null
+  eventAt?: number | null
+}
+
+export type JournalEvent = {
+  id: string
+  at: number
+  offsetMs: number
+  type: string
+  payload: Record<string, unknown>
+  test?: boolean
+  sessionId?: string | null
+  source?: string
 }
 
 export type StreamOnlineInput = {
@@ -89,6 +133,8 @@ export type StreamOnlineInput = {
   startedAt: number
   category?: string | null
   title?: string | null
+  messageId?: string | null
+  eventAt?: number | null
 }
 
 export function isRegieToastType(value: unknown): value is RegieToastType {

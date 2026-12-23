@@ -4,6 +4,7 @@ import { createClipItem, type ClipItem } from "@/lib/overlay/clips"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { listClipItems, pushClipItem } from "@/lib/overlay/clips-server"
 import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
+import { safeRecordJournalEvent } from "@/lib/regie/journal"
 
 function isHttpUrl(value: string) {
   try {
@@ -77,6 +78,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const items = await pushClipItem(room.key, item)
+    await safeRecordJournalEvent(room.key, {
+      id: `clip-${item.id}`,
+      type: "clip",
+      at: item.at,
+      payload: { clipId: item.id, caption: item.caption, from: item.from },
+    })
     return NextResponse.json({ ok: true, item, items })
   } catch (error) {
     return liveWriteErrorResponse(error)

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { toast } from "sonner"
-import { Clapperboard, Radio, Timer } from "lucide-react"
+import { BookMarked, Clapperboard, Radio, Timer } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +19,7 @@ import { formatElapsedMs, formatOffsetMs } from "@/lib/regie/time"
 import {
   REGIE_DEFAULT_DURATION_MS,
   REGIE_TOAST_TYPES,
+  type JournalEvent,
   type RegieEvent,
   type RegieTemplate,
 } from "@/lib/regie/types"
@@ -39,6 +40,8 @@ type Snapshot = {
   eventsubStatus: string | null
   templates: RegieTemplate[]
   events: RegieEvent[]
+  journal?: JournalEvent[]
+  subscriptionsOk?: boolean | null
   overlays: {
     connected: boolean
     lastPingAt: number | null
@@ -65,6 +68,7 @@ export function RegieLiveAdminPanel() {
   const [preview, setPreview] = React.useState(false)
   const [now, setNow] = React.useState(() => Date.now())
   const [channel, setChannel] = React.useState("")
+  const [markerText, setMarkerText] = React.useState("")
 
   const eventsub = useRegieEventSub({
     coopstreamKey,
@@ -211,7 +215,11 @@ export function RegieLiveAdminPanel() {
                 <StatusTile
                   label="Catégorie"
                   value={snapshot?.session?.category || "—"}
-                  hint={snapshot?.eventsubStatus || eventsub || "EventSub"}
+                  hint={
+                    snapshot?.subscriptionsOk === false
+                      ? "Subscriptions EventSub incomplètes"
+                      : snapshot?.eventsubStatus || eventsub || "EventSub"
+                  }
                 />
                 <StatusTile
                   label="Overlays"
@@ -262,6 +270,29 @@ export function RegieLiveAdminPanel() {
                   onClick={() => void post({ action: "reconcile" })}
                 >
                   Réconcilier Helix
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !coopstreamKey}
+                  onClick={() => {
+                    void fetch(
+                      `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/live?export=journal`,
+                    )
+                      .then(async (res) => {
+                        if (!res.ok) throw new Error("export")
+                        const blob = await res.blob()
+                        const url = URL.createObjectURL(blob)
+                        const a = document.createElement("a")
+                        a.href = url
+                        a.download = `coopstream-live-journal-${coopstreamKey}.json`
+                        a.click()
+                        URL.revokeObjectURL(url)
+                      })
+                      .catch(() => toast.error("Export journal impossible."))
+                  }}
+                >
+                  Export journal JSON
                 </Button>
               </div>
             </>
@@ -368,6 +399,11 @@ export function RegieLiveAdminPanel() {
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Timer className="h-4 w-4 text-primary" />
             Liste des événements
+            {snapshot?.session?.source === "simulation"
+              ? " · simulation"
+              : snapshot?.session?.source === "twitch"
+                ? " · live Twitch"
+                : ""}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
@@ -423,6 +459,74 @@ export function RegieLiveAdminPanel() {
                 </div>
               )
             })
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/60 shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <BookMarked className="h-4 w-4 text-primary" />
+            Journal du live
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Début, fin, changement de jeu, toasts et marqueurs, avec timecode
+            relatif. Le JSON s’exporte pour un dérush ultérieur, sans lien
+            direct avec Guigui Studio.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="max-w-[280px]"
+              value={markerText}
+              onChange={(e) => setMarkerText(e.target.value)}
+              placeholder="Marqueur manuel"
+            />
+            <Button
+              size="sm"
+              disabled={busy || !snapshot?.twitchLive}
+              onClick={() =>
+                void post({
+                  action: "marker",
+                  text: markerText || "Marqueur",
+                }).then((ok) => {
+                  if (ok) {
+                    setMarkerText("")
+                    toast.success("Marqueur ajouté.")
+                  }
+                })
+              }
+            >
+              Ajouter un marqueur
+            </Button>
+          </div>
+          {(snapshot?.journal?.length ?? 0) === 0 ? (
+            <p className="text-xs text-muted-foreground">Aucun moment enregistré.</p>
+          ) : (
+            snapshot?.journal?.map((event) => (
+              <div
+                key={event.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">
+                    {formatOffsetMs(event.offsetMs)} · {event.type}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {typeof event.payload?.text === "string"
+                      ? event.payload.text
+                      : typeof event.payload?.title === "string"
+                        ? event.payload.title
+                        : typeof event.payload?.to === "string"
+                          ? String(event.payload.to)
+                          : event.test
+                            ? "test / simulation"
+                            : "—"}
+                  </div>
+                </div>
+              </div>
+            ))
           )}
         </CardContent>
       </Card>

@@ -1,33 +1,54 @@
 import { getHeartbeatStatus } from "@/lib/overlay/heartbeat-server"
-import { fetchHelixLiveForRoom } from "@/lib/regie/helix"
-import { newSessionId, newTemplateId, regieEventId, sanitizeTemplateId } from "@/lib/regie/ids"
 import {
-  claimFire,
+  fetchHelixEventSubSubscriptions,
+  fetchHelixLiveForRoom,
+} from "@/lib/regie/helix"
+import {
+  newMarkerId,
+  newSessionId,
+  newTemplateId,
+  regieEventId,
+  sanitizeTemplateId,
+  twitchMessageKey,
+} from "@/lib/regie/ids"
+import { recordJournalEvent, listJournalForAdmin } from "@/lib/regie/journal"
+import {
+  claimPlaying,
+  claimQueue,
+  closeExtraLiveSessions,
   createEventIfAbsent,
   createSession,
   deleteTemplate,
   findSessionByTwitchStreamId,
   getEvent,
+  getLatestSession,
   getLiveSession,
+  getPlayingEvent,
   getRuntime,
   listSessionEvents,
   listTemplates,
   markStatus,
   patchRuntime,
+  rememberTwitchMessage,
   updateScheduledEvent,
   updateSession,
   upsertTemplate,
 } from "@/lib/regie/store"
 import {
   clampDurationMs,
+  REGIE_EVENTSUB_STALE_MS,
   REGIE_HELIX_THROTTLE_MS,
   REGIE_STALE_GRACE_MS,
+  REGIE_SUBSCRIPTION_CHECK_MS,
   sanitizeText,
   sanitizeToastType,
+  type JournalEvent,
   type RegieEvent,
   type RegieSession,
+  type RegieSessionSource,
   type RegieTemplate,
   type RegieToastPayload,
+  type StreamEventMeta,
   type StreamOnlineInput,
 } from "@/lib/regie/types"
 
@@ -35,17 +56,39 @@ function toastWindowMs(durationMs: number) {
   return durationMs + REGIE_STALE_GRACE_MS
 }
 
-function isToastFresh(event: RegieEvent, now: number) {
-  if (event.status !== "fired" || event.firedAt == null) return false
-  return now <= event.firedAt + toastWindowMs(event.durationMs)
+function remainingMs(event: RegieEvent, now: number) {
+  if (event.playingAt == null) return event.durationMs
+  return Math.max(0, event.playingAt + event.durationMs - now)
+}
+
+function currentSource(session: RegieSession | null): RegieSessionSource {
+  return session?.source === "simulation" ? "simulation" : "twitch"
+}
+
+async function journalSession(
+  roomKey: string,
+  session: RegieSession,
+  type: "start" | "end" | "game" | "event" | "marker",
+  id: string,
+  at: number,
+  payload: Record<string, unknown>,
+) {
+  await recordJournalEvent(roomKey, {
+    id,
+    type,
+    at,
+    payload,
+    sessionId: session.id,
+    source: session.source,
+    test: session.source === "simulation",
+  })
 }
 
 async function bindTemplatesToSession(
   roomKey: string,
   session: RegieSession,
-  now: number,
 ) {
-  const templates = await listTemplates(roomKey)
+  const templates = await listTemplates(roomKey, session.source)
   for (const template of templates) {
     const dueAt = session.startedAt + template.offsetMs
     const event: RegieEvent = {
@@ -60,6 +103,8 @@ async function bindTemplatesToSession(
       status: "scheduled",
       dueAt,
       firedAt: null,
+      queuedAt: null,
+      playingAt: null,
       ackedAt: null,
     }
     const stored = await createEventIfAbsent(roomKey, event)
@@ -74,35 +119,131 @@ async function bindTemplatesToSession(
       })
     }
   }
-  await expireAndFire(session, now)
 }
 
-async function expireAndFire(session: RegieSession, now: number) {
+async function enqueueDue(session: RegieSession, now: number) {
   const events = await listSessionEvents(session.id)
+  const playingOrQueued = events.some(
+    (event) => event.status === "playing" || event.status === "queued",
+  )
   for (const event of events) {
-    if (event.status === "fired" && !isToastFresh(event, now)) {
-      await markStatus(event.id, "fired", "stale")
-      continue
-    }
     if (event.status !== "scheduled") continue
     if (now < event.dueAt) continue
     const lateBy = now - event.dueAt
-    if (lateBy > toastWindowMs(event.durationMs)) {
+    if (!playingOrQueued && lateBy > toastWindowMs(event.durationMs)) {
       await markStatus(event.id, "scheduled", "stale")
       continue
     }
-    await claimFire(event.id, now)
+    await claimQueue(event.id, now)
   }
+}
+
+async function advanceQueue(session: RegieSession, now: number) {
+  const playing = await getPlayingEvent(session.id)
+  if (playing?.playingAt != null) {
+    if (now >= playing.playingAt + playing.durationMs) {
+      const acked = await markStatus(playing.id, "playing", "acked", {
+        ackedAt: now,
+      })
+      if (acked) {
+        await journalSession(
+          session.roomKey,
+          session,
+          "event",
+          `event-ack-${playing.id}`,
+          now,
+          {
+            templateId: playing.templateId,
+            title: playing.title,
+            toastType: playing.toastType,
+            phase: "acked",
+          },
+        )
+      }
+    } else {
+      return
+    }
+  }
+
+  const events = await listSessionEvents(session.id)
+  const next = events
+    .filter((event) => event.status === "queued")
+    .sort(
+      (a, b) =>
+        (a.queuedAt ?? a.dueAt) - (b.queuedAt ?? b.dueAt) ||
+        a.dueAt - b.dueAt ||
+        a.id.localeCompare(b.id),
+    )[0]
+  if (!next) return
+  const claimed = await claimPlaying(session.id, next.id, now)
+  if (!claimed) return
+  await journalSession(
+    session.roomKey,
+    session,
+    "event",
+    `event-play-${next.id}`,
+    now,
+    {
+      templateId: next.templateId,
+      title: next.title,
+      toastType: next.toastType,
+      phase: "playing",
+    },
+  )
+}
+
+async function expireAndAdvance(session: RegieSession, now: number) {
+  await bindTemplatesToSession(session.roomKey, session)
+  await enqueueDue(session, now)
+  await advanceQueue(session, now)
 }
 
 async function endLiveSession(session: RegieSession, now: number) {
   const events = await listSessionEvents(session.id)
   for (const event of events) {
-    if (event.status === "fired") {
-      await markStatus(event.id, "fired", "stale")
+    if (
+      event.status === "playing" ||
+      event.status === "queued" ||
+      event.status === "fired"
+    ) {
+      await markStatus(event.id, [event.status], "stale")
     }
   }
   await updateSession(session.id, { status: "offline", endedAt: now })
+  await journalSession(
+    session.roomKey,
+    session,
+    "end",
+    `end-${session.id}`,
+    now,
+    { source: session.source, category: session.category },
+  )
+}
+
+async function rememberAndOrder(
+  roomKey: string,
+  type: string,
+  meta: StreamEventMeta | undefined,
+  now: number,
+): Promise<{ duplicate: boolean; stale: boolean; eventAt: number }> {
+  const eventAt = meta?.eventAt && meta.eventAt > 0 ? meta.eventAt : now
+  if (meta?.messageId?.trim()) {
+    const messageId = twitchMessageKey(roomKey, meta.messageId, `${type}:${eventAt}`)
+    const fresh = await rememberTwitchMessage(roomKey, messageId, type, eventAt)
+    if (!fresh) return { duplicate: true, stale: false, eventAt }
+  }
+
+  const runtime = await getRuntime(roomKey)
+  const last = runtime.lastTwitchEventAt
+  if (last != null && eventAt + 250 < last) {
+    return { duplicate: false, stale: true, eventAt }
+  }
+  await patchRuntime(roomKey, { lastTwitchEventAt: eventAt })
+  return { duplicate: false, stale: false, eventAt }
+}
+
+async function ensureSingleLive(roomKey: string, keep: RegieSession, now: number) {
+  await closeExtraLiveSessions(roomKey, keep.id, now)
 }
 
 export async function applyStreamOnline(
@@ -110,50 +251,113 @@ export async function applyStreamOnline(
   input: StreamOnlineInput,
   now = Date.now(),
 ): Promise<RegieSession> {
+  const fromHelix = Boolean(input.messageId?.startsWith("helix:"))
+  const order = fromHelix
+    ? {
+        duplicate: false,
+        stale: false,
+        eventAt: input.eventAt ?? input.startedAt,
+      }
+    : await rememberAndOrder(
+        roomKey,
+        "stream.online",
+        { messageId: input.messageId, eventAt: input.eventAt ?? now },
+        now,
+      )
   const current = await getLiveSession(roomKey)
-  if (current?.source === "simulation") return current
+  if (order.duplicate || order.stale) {
+    if (current) return current
+    const latest = await getLatestSession(roomKey)
+    if (latest) return latest
+  }
+
+  if (current?.source === "simulation") {
+    await endLiveSession(current, now)
+  }
 
   const twitchStreamId = input.twitchStreamId?.trim() || null
   if (twitchStreamId) {
     const existing = await findSessionByTwitchStreamId(roomKey, twitchStreamId)
     if (existing) {
       if (existing.status === "offline") {
+        const liveNow = await getLiveSession(roomKey)
+        if (liveNow && liveNow.id !== existing.id) {
+          await endLiveSession(liveNow, now)
+        }
         await updateSession(existing.id, {
           status: "live",
           endedAt: null,
           startedAt: input.startedAt,
           category: input.category ?? existing.category,
           title: input.title ?? existing.title,
+          lastTwitchEventAt: order.eventAt,
         })
       } else {
+        const nextCategory = input.category ?? existing.category
         await updateSession(existing.id, {
           startedAt: input.startedAt,
-          category: input.category ?? existing.category,
+          category: nextCategory,
           title: input.title ?? existing.title,
+          lastTwitchEventAt: order.eventAt,
         })
+        if (
+          input.category &&
+          existing.category &&
+          input.category !== existing.category
+        ) {
+          await journalSession(
+            roomKey,
+            existing,
+            "game",
+            `game-${existing.id}-${order.eventAt}`,
+            now,
+            { from: existing.category, to: input.category },
+          )
+        }
       }
       const live = (await getLiveSession(roomKey)) ?? existing
-      await bindTemplatesToSession(roomKey, { ...live, status: "live" }, now)
+      await ensureSingleLive(roomKey, live, now)
+      await expireAndAdvance({ ...live, status: "live" }, now)
       return (await getLiveSession(roomKey)) ?? live
     }
   }
 
-  if (current && current.source === "twitch") {
-    const sameStart = Math.abs(current.startedAt - input.startedAt) < 2_000
+  const liveCurrent = await getLiveSession(roomKey)
+  if (liveCurrent && liveCurrent.source === "twitch") {
+    const sameStart = Math.abs(liveCurrent.startedAt - input.startedAt) < 2_000
     const sameStream =
-      twitchStreamId && current.twitchStreamId === twitchStreamId
+      twitchStreamId && liveCurrent.twitchStreamId === twitchStreamId
     if (sameStart || sameStream) {
-      await updateSession(current.id, {
-        twitchStreamId: twitchStreamId ?? current.twitchStreamId,
+      const nextCategory = input.category ?? liveCurrent.category
+      await updateSession(liveCurrent.id, {
+        twitchStreamId: twitchStreamId ?? liveCurrent.twitchStreamId,
         startedAt: input.startedAt,
-        category: input.category ?? current.category,
-        title: input.title ?? current.title,
+        category: nextCategory,
+        title: input.title ?? liveCurrent.title,
+        lastTwitchEventAt: order.eventAt,
       })
-      const live = (await getLiveSession(roomKey)) ?? current
-      await bindTemplatesToSession(roomKey, live, now)
+      if (
+        input.category &&
+        liveCurrent.category &&
+        input.category !== liveCurrent.category
+      ) {
+        await journalSession(
+          roomKey,
+          liveCurrent,
+          "game",
+          `game-${liveCurrent.id}-${order.eventAt}`,
+          now,
+          { from: liveCurrent.category, to: input.category },
+        )
+      }
+      const live = (await getLiveSession(roomKey)) ?? liveCurrent
+      await expireAndAdvance(live, now)
       return (await getLiveSession(roomKey)) ?? live
     }
-    await endLiveSession(current, now)
+    if (input.startedAt + 1_000 < liveCurrent.startedAt) {
+      return liveCurrent
+    }
+    await endLiveSession(liveCurrent, now)
   }
 
   const session: RegieSession = {
@@ -167,19 +371,43 @@ export async function applyStreamOnline(
     category: input.category ?? null,
     title: input.title ?? null,
     eventsubStatus: null,
+    lastTwitchEventAt: order.eventAt,
   }
   const created = await createSession(session)
-  await bindTemplatesToSession(roomKey, created, now)
-  return created
+  await ensureSingleLive(roomKey, created, now)
+  if (created.id === session.id) {
+    await journalSession(
+      roomKey,
+      created,
+      "start",
+      `start-${created.id}`,
+      created.startedAt,
+      {
+        source: "twitch",
+        twitchStreamId,
+        category: created.category,
+        title: created.title,
+      },
+    )
+  }
+  await expireAndAdvance(created, now)
+  return (await getLiveSession(roomKey)) ?? created
 }
 
 export async function applyStreamOffline(
   roomKey: string,
   now = Date.now(),
+  meta?: StreamEventMeta,
 ): Promise<void> {
+  const fromHelix = Boolean(meta?.messageId?.startsWith("helix-offline:"))
+  const order = fromHelix
+    ? { duplicate: false, stale: false, eventAt: meta?.eventAt ?? now }
+    : await rememberAndOrder(roomKey, "stream.offline", meta, now)
+  if (order.duplicate || order.stale) return
   const current = await getLiveSession(roomKey)
   if (!current) return
   if (current.source === "simulation") return
+  if (order.eventAt + 250 < current.startedAt) return
   await endLiveSession(current, now)
 }
 
@@ -198,7 +426,7 @@ export async function startSimulation(
       title: input.title ?? current.title,
     })
     const live = (await getLiveSession(roomKey)) ?? current
-    await bindTemplatesToSession(roomKey, live, now)
+    await expireAndAdvance(live, now)
     return live
   }
 
@@ -213,9 +441,19 @@ export async function startSimulation(
     category: input.category?.trim() || "Simulation",
     title: input.title?.trim() || "Session simulée",
     eventsubStatus: null,
+    lastTwitchEventAt: null,
   }
   const created = await createSession(session)
-  await bindTemplatesToSession(roomKey, created, now)
+  await ensureSingleLive(roomKey, created, now)
+  await journalSession(
+    roomKey,
+    created,
+    "start",
+    `start-${created.id}`,
+    created.startedAt,
+    { source: "simulation", category: created.category, title: created.title },
+  )
+  await expireAndAdvance(created, now)
   return created
 }
 
@@ -237,13 +475,20 @@ export async function scheduleEvent(
     title: string
     message?: string
     durationMs?: number
+    source?: string
   },
   now = Date.now(),
 ): Promise<RegieTemplate> {
+  const session = await getLiveSession(roomKey)
+  const source =
+    input.source === "simulation" || input.source === "twitch"
+      ? input.source
+      : currentSource(session)
   const templateId =
     sanitizeTemplateId(input.templateId) ?? newTemplateId()
   const template: RegieTemplate = {
     templateId,
+    source,
     offsetMs: input.offsetMs,
     toastType: sanitizeToastType(input.toastType),
     title: sanitizeText(input.title, 80) || "Toast",
@@ -252,9 +497,8 @@ export async function scheduleEvent(
   }
   await upsertTemplate(roomKey, template)
 
-  const session = await getLiveSession(roomKey)
-  if (session) {
-    await bindTemplatesToSession(roomKey, session, now)
+  if (session && session.source === source) {
+    await expireAndAdvance(session, now)
   }
   return template
 }
@@ -264,14 +508,25 @@ export async function cancelEvent(
   templateId: string,
 ): Promise<void> {
   const session = await getLiveSession(roomKey)
+  const source = currentSource(session)
   if (session) {
     const id = regieEventId(session.id, templateId)
     const event = await getEvent(id)
-    if (event && (event.status === "scheduled" || event.status === "fired")) {
-      await markStatus(id, ["scheduled", "fired"], "cancelled")
+    if (
+      event &&
+      (event.status === "scheduled" ||
+        event.status === "queued" ||
+        event.status === "playing" ||
+        event.status === "fired")
+    ) {
+      await markStatus(
+        id,
+        ["scheduled", "queued", "playing", "fired"],
+        "cancelled",
+      )
     }
   }
-  await deleteTemplate(roomKey, templateId)
+  await deleteTemplate(roomKey, templateId, source)
 }
 
 export async function triggerEventNow(
@@ -283,22 +538,109 @@ export async function triggerEventNow(
   if (!session) {
     throw new Error("Aucun live en cours.")
   }
-  const templates = await listTemplates(roomKey)
+  const templates = await listTemplates(roomKey, session.source)
   const template = templates.find((item) => item.templateId === templateId)
   if (!template) throw new Error("Événement introuvable.")
 
-  await bindTemplatesToSession(roomKey, session, now)
+  await bindTemplatesToSession(roomKey, session)
   const id = regieEventId(session.id, templateId)
   const event = await getEvent(id)
   if (!event) throw new Error("Événement introuvable.")
-  if (event.status === "fired" || event.status === "acked") return event
+  if (
+    event.status === "queued" ||
+    event.status === "playing" ||
+    event.status === "acked"
+  ) {
+    await expireAndAdvance(session, now)
+    return (await getEvent(id)) ?? event
+  }
   if (event.status === "cancelled" || event.status === "stale") {
     throw new Error("Événement déjà clos.")
   }
-  await claimFire(id, now)
+  await claimQueue(id, now)
+  await expireAndAdvance(session, now)
   const fired = await getEvent(id)
   if (!fired) throw new Error("Événement introuvable.")
   return fired
+}
+
+export async function addManualMarker(
+  roomKey: string,
+  input: { text?: string; id?: string },
+  now = Date.now(),
+): Promise<JournalEvent> {
+  const session = await getLiveSession(roomKey)
+  if (!session) throw new Error("Aucun live en cours.")
+  const id = sanitizeTemplateId(input.id) ?? newMarkerId()
+  const text = sanitizeText(input.text ?? "Marqueur", 160) || "Marqueur"
+  await recordJournalEvent(roomKey, {
+    id,
+    type: "marker",
+    at: now,
+    payload: { text },
+    sessionId: session.id,
+    source: session.source,
+    test: session.source === "simulation",
+  })
+  const events = await listJournalForAdmin(roomKey)
+  const found = events.find((event) => event.id === id)
+  if (!found) {
+    return {
+      id,
+      at: now,
+      offsetMs: Math.max(0, now - session.startedAt),
+      type: "marker",
+      payload: { text },
+    }
+  }
+  return found
+}
+
+export async function checkEventSubHealth(
+  roomKey: string,
+  now = Date.now(),
+  opts?: { force?: boolean },
+): Promise<void> {
+  const runtime = await getRuntime(roomKey)
+  const lastSignal = runtime.lastKeepaliveAt ?? runtime.lastEventsubAt
+  if (
+    lastSignal != null &&
+    now - lastSignal >
+      Math.max(
+        REGIE_EVENTSUB_STALE_MS,
+        (runtime.keepaliveTimeoutSec ?? 10) * 2_000 + 5_000,
+      )
+  ) {
+    await patchRuntime(roomKey, { eventsubStatus: "reconnecting" })
+    const session = await getLiveSession(roomKey)
+    if (session) {
+      await updateSession(session.id, { eventsubStatus: "reconnecting" })
+    }
+  }
+
+  if (
+    !opts?.force &&
+    runtime.lastSubscriptionCheckAt != null &&
+    now - runtime.lastSubscriptionCheckAt < REGIE_SUBSCRIPTION_CHECK_MS
+  ) {
+    return
+  }
+
+  try {
+    const check = await fetchHelixEventSubSubscriptions(
+      roomKey,
+      runtime.eventsubSessionId,
+    )
+    await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
+    if (!check.ok) return
+    const ok = check.streamOnline && check.streamOffline
+    await patchRuntime(roomKey, { subscriptionsOk: ok })
+    if (!ok) {
+      await patchRuntime(roomKey, { eventsubStatus: "reconnecting" })
+    }
+  } catch {
+    await patchRuntime(roomKey, { lastSubscriptionCheckAt: now })
+  }
 }
 
 export async function reconcileWithHelix(
@@ -330,6 +672,8 @@ export async function reconcileWithHelix(
         startedAt: helix.live.startedAt,
         category: helix.live.category,
         title: helix.live.title,
+        eventAt: now,
+        messageId: `helix:${helix.live.twitchStreamId}:${helix.live.startedAt}`,
       },
       now,
     )
@@ -341,7 +685,10 @@ export async function reconcileWithHelix(
   }
 
   if (current?.source === "twitch") {
-    await applyStreamOffline(roomKey, now)
+    await applyStreamOffline(roomKey, now, {
+      eventAt: now,
+      messageId: `helix-offline:${current.id}:${now}`,
+    })
   }
 }
 
@@ -352,6 +699,11 @@ export async function tickRoom(
 ): Promise<void> {
   if (opts?.reconcile !== false) {
     try {
+      await checkEventSubHealth(roomKey, now, { force: opts?.forceHelix })
+    } catch {
+      // Le contrôle EventSub ne bloque pas le tick.
+    }
+    try {
       await reconcileWithHelix(roomKey, now, { force: opts?.forceHelix })
     } catch {
       // Helix indisponible : on continue avec l’état persisté.
@@ -359,7 +711,7 @@ export async function tickRoom(
   }
   const session = await getLiveSession(roomKey)
   if (!session) return
-  await bindTemplatesToSession(roomKey, session, now)
+  await expireAndAdvance(session, now)
 }
 
 export async function getPendingToast(
@@ -369,20 +721,37 @@ export async function getPendingToast(
   await tickRoom(roomKey, now, { reconcile: true })
   const session = await getLiveSession(roomKey)
   if (!session) return null
-  const events = await listSessionEvents(session.id)
-  const pending = events
-    .filter((event) => isToastFresh(event, now))
-    .sort((a, b) => (a.firedAt ?? 0) - (b.firedAt ?? 0))[0]
-  if (!pending || pending.firedAt == null) return null
+  const playing = await getPlayingEvent(session.id)
+  if (!playing || playing.playingAt == null) return null
+  const left = remainingMs(playing, now)
+  if (left <= 0) {
+    await advanceQueue(session, now)
+    const again = await getPlayingEvent(session.id)
+    if (!again || again.playingAt == null) return null
+    return {
+      id: again.id,
+      sessionId: again.sessionId,
+      templateId: again.templateId,
+      toastType: again.toastType,
+      title: again.title,
+      message: again.message,
+      durationMs: again.durationMs,
+      firedAt: again.firedAt ?? again.playingAt,
+      playingAt: again.playingAt,
+      remainingMs: remainingMs(again, now),
+    }
+  }
   return {
-    id: pending.id,
-    sessionId: pending.sessionId,
-    templateId: pending.templateId,
-    toastType: pending.toastType,
-    title: pending.title,
-    message: pending.message,
-    durationMs: pending.durationMs,
-    firedAt: pending.firedAt,
+    id: playing.id,
+    sessionId: playing.sessionId,
+    templateId: playing.templateId,
+    toastType: playing.toastType,
+    title: playing.title,
+    message: playing.message,
+    durationMs: playing.durationMs,
+    firedAt: playing.firedAt ?? playing.playingAt,
+    playingAt: playing.playingAt,
+    remainingMs: left,
   }
 }
 
@@ -402,17 +771,36 @@ export async function ackToast(
   if (event.status === "stale" || event.status === "cancelled") {
     return { ok: false }
   }
-  if (event.status !== "fired") return { ok: false }
-  if (!isToastFresh(event, now)) {
-    await markStatus(event.id, "fired", "stale")
+  if (event.status !== "playing" && event.status !== "queued") {
     return { ok: false }
   }
-  const acked = await markStatus(event.id, "fired", "acked", { ackedAt: now })
+  if (event.status === "playing" && event.playingAt != null) {
+    if (now + 250 < event.playingAt + event.durationMs) {
+      return { ok: false }
+    }
+  }
+  const acked = await markStatus(event.id, ["playing", "queued"], "acked", {
+    ackedAt: now,
+  })
   if (!acked) {
     const again = await getEvent(eventId)
     if (again?.status === "acked") return { ok: true, already: true }
     return { ok: false }
   }
+  await journalSession(
+    roomKey,
+    session,
+    "event",
+    `event-ack-${event.id}`,
+    now,
+    {
+      templateId: event.templateId,
+      title: event.title,
+      toastType: event.toastType,
+      phase: "acked",
+    },
+  )
+  await advanceQueue(session, now)
   return { ok: true }
 }
 
@@ -420,10 +808,22 @@ export async function setEventSubStatus(
   roomKey: string,
   status: string,
   now = Date.now(),
+  extra?: {
+    sessionId?: string | null
+    keepaliveTimeoutSec?: number | null
+    keepalive?: boolean
+  },
 ) {
   await patchRuntime(roomKey, {
     eventsubStatus: status,
     lastEventsubAt: now,
+    ...(extra?.keepalive ? { lastKeepaliveAt: now } : {}),
+    ...(extra?.sessionId !== undefined
+      ? { eventsubSessionId: extra.sessionId }
+      : {}),
+    ...(extra?.keepaliveTimeoutSec !== undefined
+      ? { keepaliveTimeoutSec: extra.keepaliveTimeoutSec }
+      : {}),
   })
   const session = await getLiveSession(roomKey)
   if (session) {
@@ -434,9 +834,13 @@ export async function setEventSubStatus(
 export async function getRegieSnapshot(roomKey: string, now = Date.now()) {
   await tickRoom(roomKey, now, { reconcile: true })
   const session = await getLiveSession(roomKey)
-  const templates = await listTemplates(roomKey)
+  const templates = await listTemplates(
+    roomKey,
+    session ? session.source : undefined,
+  )
   const events = session ? await listSessionEvents(session.id) : []
   const runtime = await getRuntime(roomKey)
+  const journal = await listJournalForAdmin(roomKey)
   let overlays: Awaited<ReturnType<typeof getHeartbeatStatus>> | null = null
   try {
     overlays = await getHeartbeatStatus(roomKey, now)
@@ -460,8 +864,12 @@ export async function getRegieSnapshot(roomKey: string, now = Date.now()) {
         }
       : null,
     eventsubStatus: runtime.eventsubStatus,
+    eventsubSessionId: runtime.eventsubSessionId,
+    subscriptionsOk: runtime.subscriptionsOk,
+    lastKeepaliveAt: runtime.lastKeepaliveAt,
     templates,
     events,
+    journal,
     overlays: overlays
       ? {
           connected: overlays.connected,

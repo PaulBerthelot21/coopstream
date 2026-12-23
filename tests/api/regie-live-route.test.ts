@@ -15,6 +15,10 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/regie/helix", () => ({
   fetchHelixLiveForRoom: vi.fn(async () => ({ ok: false, reason: "test" })),
+  fetchHelixEventSubSubscriptions: vi.fn(async () => ({
+    ok: false,
+    reason: "test",
+  })),
 }))
 
 vi.mock("@/lib/overlay/heartbeat-server", () => ({
@@ -107,7 +111,7 @@ describe("API régie live", () => {
         }),
       }),
     )
-    expect(ack.status).toBe(200)
+    expect(ack.status).toBe(409)
   })
 
   it("isole deux rooms côté overlay", async () => {

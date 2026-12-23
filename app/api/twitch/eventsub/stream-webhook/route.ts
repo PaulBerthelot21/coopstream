@@ -88,10 +88,17 @@ export async function POST(req: NextRequest) {
       await applyStreamOnline(room.key, {
         twitchStreamId: payload.event?.id ?? null,
         startedAt,
+        messageId,
+        eventAt: Date.parse(timestamp) || startedAt,
       })
       await reconcileWithHelix(room.key, Date.now(), { force: true })
     } else if (subType === "stream.offline") {
-      await applyStreamOffline(room.key)
+      await applyStreamOffline(room.key, Date.now(), {
+        messageId,
+        eventAt: Date.parse(timestamp) || Date.now(),
+      })
+      await reconcileWithHelix(room.key, Date.now(), { force: true })
+    } else if (subType === "channel.update") {
       await reconcileWithHelix(room.key, Date.now(), { force: true })
     }
   } catch {

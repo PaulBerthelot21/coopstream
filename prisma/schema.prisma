@@ -66,6 +66,8 @@ model CoopStreamRoom {
   liveRegieTemplates LiveRegieTemplate[]
   liveRegieEvents    LiveRegieEvent[]
   liveRegieRuntime   LiveRegieRuntime?
+  liveTwitchMessages LiveTwitchMessage[]
+  liveJournalEvents  LiveJournalEvent[]
 }
 
 model CoopStreamChallenge {
@@ -196,6 +198,7 @@ model LiveStreamSession {
   title            String?
   eventsubStatus   String?
   lastReconciledAt DateTime?
+  lastTwitchEventAt DateTime?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -211,6 +214,8 @@ model LiveRegieTemplate {
   roomKey    String
   room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
   templateId String
+  /// `twitch` ou `simulation` : les files ne se mélangent pas.
+  source     String         @default("twitch")
   offsetMs   Int
   toastType  String
   title      String
@@ -219,7 +224,7 @@ model LiveRegieTemplate {
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
-  @@unique([roomKey, templateId])
+  @@unique([roomKey, source, templateId])
   @@index([roomKey])
 }
 
@@ -239,6 +244,8 @@ model LiveRegieEvent {
   status     String
   dueAt      DateTime
   firedAt    DateTime?
+  queuedAt   DateTime?
+  playingAt  DateTime?
   ackedAt    DateTime?
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
@@ -250,12 +257,49 @@ model LiveRegieEvent {
 
 /// Runtime régie par room : EventSub, throttle Helix.
 model LiveRegieRuntime {
-  roomKey          String         @id
-  room             CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
-  eventsubStatus   String?
-  lastHelixAt      DateTime?
-  lastEventsubAt   DateTime?
-  updatedAt        DateTime       @updatedAt
+  roomKey                   String         @id
+  room                      CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventsubStatus            String?
+  lastHelixAt               DateTime?
+  lastEventsubAt            DateTime?
+  lastKeepaliveAt           DateTime?
+  eventsubSessionId         String?
+  keepaliveTimeoutSec       Int?
+  subscriptionsOk           Boolean?
+  lastSubscriptionCheckAt   DateTime?
+  lastTwitchEventAt         DateTime?
+  updatedAt                 DateTime       @updatedAt
+}
+
+/// Déduplication durable des messages EventSub (webhook ou websocket).
+model LiveTwitchMessage {
+  id         String         @id
+  roomKey    String
+  room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  type       String
+  eventAt    DateTime
+  receivedAt DateTime       @default(now())
+
+  @@index([roomKey, eventAt])
+}
+
+/// Journal append-only du live, export JSON pour le dérush (hors Studio).
+model LiveJournalEvent {
+  roomKey   String
+  id        String
+  room      CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  sessionId String?
+  source    String
+  at        DateTime
+  offsetMs  Int
+  type      String
+  payload   Json
+  test      Boolean        @default(false)
+  createdAt DateTime       @default(now())
+
+  @@id([roomKey, id])
+  @@index([roomKey, at])
+  @@index([sessionId, at])
 }
 
 model User {

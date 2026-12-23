@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { requireRoomOwner } from "@/lib/regie/admin-auth"
 import {
+  addManualMarker,
   applyStreamOffline,
   applyStreamOnline,
   cancelEvent,
@@ -13,6 +14,7 @@ import {
   stopSimulation,
   triggerEventNow,
 } from "@/lib/regie/engine"
+import { exportLiveJournal } from "@/lib/regie/journal"
 import { isRegieEventSubStatus } from "@/lib/regie/types"
 import { parseOffsetMs, parseRfc3339Ms } from "@/lib/regie/time"
 import { sanitizeTemplateId } from "@/lib/regie/ids"
@@ -25,6 +27,7 @@ const EMPTY_SNAPSHOT = {
   eventsubStatus: null,
   templates: [],
   events: [],
+  journal: [],
   overlays: { connected: false, lastPingAt: null, overlays: [], wheel: null },
 }
 
@@ -41,6 +44,17 @@ export async function GET(
   if (!owner.ok) return owner.response
 
   try {
+    if (req.nextUrl.searchParams.get("export") === "journal") {
+      const journal = await exportLiveJournal(roomKey)
+      return new NextResponse(JSON.stringify(journal, null, 2), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="coopstream-live-journal-${roomKey}.json"`,
+          "Cache-Control": "no-store",
+        },
+      })
+    }
     const snapshot = await getRegieSnapshot(roomKey)
     return NextResponse.json(snapshot, {
       headers: { "Cache-Control": "no-store" },
@@ -161,6 +175,19 @@ export async function POST(
         await applyStreamOffline(roomKey)
         await reconcileWithHelix(roomKey, Date.now(), { force: true })
         return NextResponse.json({ ok: true })
+      }
+      case "marker": {
+        const marker = await addManualMarker(roomKey, {
+          text: typeof body.text === "string" ? body.text : "Marqueur",
+          id: typeof body.id === "string" ? body.id : undefined,
+        })
+        return NextResponse.json({ ok: true, marker })
+      }
+      case "export-journal": {
+        const journal = await exportLiveJournal(roomKey, {
+          includeTest: body.includeTest === true,
+        })
+        return NextResponse.json({ ok: true, journal })
       }
       default:
         return NextResponse.json({ error: "action invalide" }, { status: 400 })

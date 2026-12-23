@@ -10,6 +10,7 @@ import {
   setWheelSpinEvent,
 } from "@/lib/overlay/wheel-spin-server"
 import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
+import { safeRecordJournalEvent } from "@/lib/regie/journal"
 
 /** Réutilise l'event client (BroadcastChannel) pour éviter un 2e tirage via le poll. */
 function resolveSpinEvent(body: {
@@ -63,6 +64,15 @@ export async function POST(req: NextRequest) {
   const event = resolveSpinEvent(body)
   try {
     await setWheelSpinEvent(room.key, event)
+    await safeRecordJournalEvent(room.key, {
+      id: `wheel-${event.id}`,
+      type: "wheel",
+      at: event.at,
+      payload: {
+        reason: event.reason ?? null,
+        displayName: event.displayName ?? null,
+      },
+    })
   } catch (error) {
     return liveWriteErrorResponse(error)
   }

@@ -18,11 +18,12 @@ export function isRegieSchemaMissingError(error: unknown): boolean {
 
 export function hasPrismaRegieDelegates(client: unknown): boolean {
   if (!client || typeof client !== "object") return false
-  const session = (
-    client as {
-      liveStreamSession?: { create?: unknown; findFirst?: unknown }
-    }
-  ).liveStreamSession
+  const typed = client as {
+    liveStreamSession?: { create?: unknown; findFirst?: unknown }
+    liveJournalEvent?: { create?: unknown }
+    liveTwitchMessage?: { create?: unknown }
+  }
+  const session = typed.liveStreamSession
   return (
     typeof session?.create === "function" &&
     typeof session?.findFirst === "function"
