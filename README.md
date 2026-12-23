@@ -113,7 +113,36 @@ npm run test:live-pg-recipe
 
 La recette refuse tout hôte non local. Les migrations du dépôt référencent les tables Better Auth sans les créer, et `migrate deploy` refuse une base déjà peuplée sans historique Prisma : la recette amorce `user` / `session` / `account` / `verification`, puis exécute les fichiers SQL de migration. Parcours « fresh » : toutes les migrations, dont live. Parcours « existing » : schéma d’avant, contrôle que `LiveHypeState` est absent, puis migration live. Deux process Node indépendants (plus un troisième client de contrôle) exécutent des écritures vraiment concurrentes : events hors ordre, doublons, expiry + nouvel event simultané.
 
-### Migration live (production) — ne pas lancer depuis la CI de cette PR
+### Préparer une base avant `migrate deploy`
+
+Les migrations historiques du dépôt ne créent pas les tables Better Auth (`user`, `session`, `account`, `verification`). La migration `20260320150000_add_coopstreamroom_userid` référence `user`. **Ne pas réécrire** ces fichiers historiques.
+
+Sur une base de production déjà en service, `_prisma_migrations` existe déjà et le schéma d’avant le lot live est en place : passer directement à `prisma migrate deploy`.
+
+Sur une base **jetable** qui doit représenter ce schéma d’avant :
+
+1. Créer les tables Better Auth (prérequis hors historique Prisma).
+2. Exécuter, sans les modifier, les SQL des migrations antérieures à `20261223120000_add_live_state_tables`.
+3. Enregistrer chacune dans `_prisma_migrations` avec Prisma lui-même :
+
+```bash
+npx prisma migrate resolve --applied <nom_migration> --schema prisma/schema.prisma
+```
+
+4. Vérifier que `LiveHypeState` est absent et que les données métier (rooms, challenges, gages, users) sont présentes.
+
+Un `migrate deploy` depuis une base vide échoue : `init` passe, puis `userId` est ajouté, puis la FK vers `user` échoue. Relancer ensuite n’est pas possible sans réécrire l’historique (`userId` existe déjà). D’où le baseline ci-dessus, uniquement pour reconstruire l’état pré-live.
+
+### Recette `prisma migrate deploy`
+
+```bash
+export DATABASE_URL="postgresql://coopstream:coopstream@127.0.0.1:5432/coopstream_recipe"
+npm run test:live-migrate-deploy
+```
+
+La recette refuse tout hôte non local. Elle prépare une base jetable au schéma pré-live avec un `_prisma_migrations` légitime, insère des données existantes, lance `prisma migrate deploy` deux fois, vérifie que ces données sont conservées et que le second passage répond `No pending migrations to apply`. Elle ne DROP aucune table `Live*`.
+
+### Migration live (production) — ne pas lancer depuis la CI
 
 `npm run build` ne fait que `prisma generate`. Après merge, appliquer **explicitement** sur la base cible (jamais coller `DATABASE_URL`) :
 
@@ -122,11 +151,14 @@ export DATABASE_URL="…"   # dashboard d’hébergement, shell local seulement
 npm run prisma:migrate:deploy
 ```
 
-Vérifier que `20261223120000_add_live_state_tables` est appliquée (tables `LiveHypeState`, `LiveClip`, `LiveWheelSpin`, `LiveGsiSnapshot`, `LiveOverlayHeartbeat`, `LiveWheelHeartbeat`, `LiveTestEvent`).
+Vérifier que `20261223120000_add_live_state_tables` est appliquée (tables `LiveHypeState`, `LiveClip`, `LiveWheelSpin`, `LiveGsiSnapshot`, `LiveOverlayHeartbeat`, `LiveWheelHeartbeat`, `LiveTestEvent`). Un second `migrate deploy` doit être idempotent.
 
 ### Rollback live
 
-Si un rollback de schéma est nécessaire **après** cette migration (et seulement sur la base concernée, hors prod tant que non validé) :
+Aucun script, recette ou démarrage d’app ne DROP les tables `Live*`. Un rollback est une action **manuelle**, uniquement sur la base concernée, hors prod tant que non validé.
+
+1. Redéployer le commit précédent si le code live ne doit plus tourner.
+2. Si le schéma doit vraiment revenir en arrière, un opérateur exécute lui-même, dans son shell :
 
 ```sql
 ALTER TABLE "LiveTestEvent" DROP CONSTRAINT IF EXISTS "LiveTestEvent_roomKey_fkey";
@@ -146,4 +178,4 @@ DROP TABLE IF EXISTS "LiveHypeState";
 DELETE FROM "_prisma_migrations" WHERE migration_name = '20261223120000_add_live_state_tables';
 ```
 
-Puis redéployer le commit précédent. L’état live de ces tables est perdu ; rooms, challenges, gages et auth ne sont pas touchés.
+L’état live de ces tables est alors perdu ; rooms, challenges, gages et auth ne sont pas touchés. Tant que ce SQL n’est pas lancé à la main, les tables restent en place.
