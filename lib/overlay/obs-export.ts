@@ -22,6 +22,7 @@ const DEFAULT_SIZE: Record<string, { width: number; height: number }> = {
   "/overlay-new-sub": { width: 420, height: 220 },
   "/overlay-new-raid": { width: 420, height: 220 },
   "/overlay-new-gage": { width: 420, height: 180 },
+  "/overlay-regie-toast": { width: 420, height: 180 },
   "/overlay-sound-cue": { width: 120, height: 80 },
   "/overlay-wheel-texte": { width: 520, height: 520 },
   "/overlay-scoreboard": { width: 560, height: 240 },

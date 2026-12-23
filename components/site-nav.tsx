@@ -69,6 +69,7 @@ const OVERLAY_ONLY_PATHS = [
   "/overlay-new-sub",
   "/overlay-new-raid",
   "/overlay-new-gage",
+  "/overlay-regie-toast",
   "/overlay-sound-cue",
   "/overlay-wheel-texte",
   "/overlay-scoreboard",

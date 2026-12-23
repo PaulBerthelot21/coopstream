@@ -61,6 +61,11 @@ model CoopStreamRoom {
   liveOverlayHeartbeats LiveOverlayHeartbeat[]
   liveWheelHeartbeat    LiveWheelHeartbeat?
   liveTestEvent         LiveTestEvent?
+
+  liveStreamSessions LiveStreamSession[]
+  liveRegieTemplates LiveRegieTemplate[]
+  liveRegieEvents    LiveRegieEvent[]
+  liveRegieRuntime   LiveRegieRuntime?
 }
 
 model CoopStreamChallenge {
@@ -175,6 +180,82 @@ model LiveTestEvent {
   kind        String
   displayName String
   at          DateTime
+}
+
+/// Session live (Twitch ou simulation). `startedAt` ancre les offsets de la régie.
+model LiveStreamSession {
+  id               String         @id
+  roomKey          String
+  room             CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  source           String
+  twitchStreamId   String?
+  startedAt        DateTime
+  endedAt          DateTime?
+  status           String
+  category         String?
+  title            String?
+  eventsubStatus   String?
+  lastReconciledAt DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  events LiveRegieEvent[]
+
+  @@index([roomKey, status])
+  @@index([roomKey, twitchStreamId])
+}
+
+/// Événement préparé (indépendant d’une session) : offset depuis le début du live.
+model LiveRegieTemplate {
+  id         String         @id
+  roomKey    String
+  room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  templateId String
+  offsetMs   Int
+  toastType  String
+  title      String
+  message    String
+  durationMs Int
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([roomKey, templateId])
+  @@index([roomKey])
+}
+
+/// Instance d’un template pour une session. L’id est unique session+event.
+model LiveRegieEvent {
+  id         String            @id
+  roomKey    String
+  room       CoopStreamRoom    @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  sessionId  String
+  session    LiveStreamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  templateId String
+  offsetMs   Int
+  toastType  String
+  title      String
+  message    String
+  durationMs Int
+  status     String
+  dueAt      DateTime
+  firedAt    DateTime?
+  ackedAt    DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([sessionId, templateId])
+  @@index([roomKey, status])
+  @@index([sessionId, status])
+}
+
+/// Runtime régie par room : EventSub, throttle Helix.
+model LiveRegieRuntime {
+  roomKey          String         @id
+  room             CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventsubStatus   String?
+  lastHelixAt      DateTime?
+  lastEventsubAt   DateTime?
+  updatedAt        DateTime       @updatedAt
 }
 
 model User {
