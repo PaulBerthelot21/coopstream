@@ -6,9 +6,9 @@ import { AnimatePresence, motion } from "framer-motion"
 import { getOverlayPresetTheme, type OverlayPreset } from "@/lib/overlay/presets"
 import {
   hasSeenRegieToast,
+  isRegieToastEntranceComplete,
   markRegieToastAckConfirmed,
   markRegieToastAckPending,
-  markRegieToastSeen,
   readRegieToastAckState,
   writeRegieToastAckState,
   type RegieToastAckState,
@@ -90,7 +90,6 @@ export function OverlayRegieToast({
       if (remaining <= 0 && next.displayedAt) {
         return
       }
-      persist(markRegieToastSeen(stateRef.current, next.id))
       setToast(next)
       if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
       hideTimer.current = window.setTimeout(() => {
@@ -152,7 +151,8 @@ export function OverlayRegieToast({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12, scale: 0.98 }}
               transition={{ duration: 0.28 }}
-              onAnimationComplete={() => {
+              onAnimationComplete={(definition) => {
+                if (!isRegieToastEntranceComplete(definition)) return
                 persistRef.current(
                   markRegieToastAckPending(stateRef.current, toast.id),
                 )

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   emptyRegieToastAckState,
   hasSeenRegieToast,
+  isRegieToastEntranceComplete,
   markRegieToastAckConfirmed,
   markRegieToastAckPending,
   markRegieToastSeen,
@@ -40,5 +41,16 @@ describe("persistance overlay toast par room", () => {
     )
     expect(current.pendingAckId).toBe("a")
     expect(hasSeenRegieToast(current, "a")).toBe(true)
+  })
+
+  it("ne confirme l’affichage que pour la cible d’entrée", () => {
+    expect(
+      isRegieToastEntranceComplete({ opacity: 1, y: 0, scale: 1 }),
+    ).toBe(true)
+    expect(
+      isRegieToastEntranceComplete({ opacity: 0, y: -12, scale: 0.98 }),
+    ).toBe(false)
+    expect(isRegieToastEntranceComplete("animate")).toBe(false)
+    expect(isRegieToastEntranceComplete(undefined)).toBe(false)
   })
 })

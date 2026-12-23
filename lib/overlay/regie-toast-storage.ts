@@ -97,3 +97,9 @@ export function markRegieToastAckConfirmed(
 export function hasSeenRegieToast(state: RegieToastAckState, toastId: string) {
   return state.seenIds.includes(toastId) || state.displayedId === toastId
 }
+
+/** Framer Motion passe la définition cible à `onAnimationComplete`. */
+export function isRegieToastEntranceComplete(definition: unknown) {
+  if (definition == null || typeof definition !== "object") return false
+  return (definition as { opacity?: unknown }).opacity === 1
+}
