@@ -7,17 +7,25 @@ import {
   RegieSchemaMissingError,
 } from "@/lib/regie/errors"
 import type {
+  JournalEvent,
   RegieEvent,
   RegieEventStatus,
   RegieSession,
   RegieSessionSource,
   RegieTemplate,
 } from "@/lib/regie/types"
+import { JOURNAL_MAX_EVENTS } from "@/lib/regie/types"
 
 export type RuntimeRow = {
   eventsubStatus: string | null
   lastHelixAt: number | null
   lastEventsubAt: number | null
+  lastKeepaliveAt: number | null
+  eventsubSessionId: string | null
+  keepaliveTimeoutSec: number | null
+  subscriptionsOk: boolean | null
+  lastSubscriptionCheckAt: number | null
+  lastTwitchEventAt: number | null
 }
 
 type MemoryRoom = {
@@ -25,6 +33,8 @@ type MemoryRoom = {
   templates: Map<string, RegieTemplate>
   events: Map<string, RegieEvent>
   runtime: RuntimeRow
+  twitchMessages: Map<string, { type: string; eventAt: number }>
+  journal: JournalEvent[]
 }
 
 type MemoryDb = { byKey: Map<string, MemoryRoom> }
@@ -41,7 +51,21 @@ function memoryDb(): MemoryDb {
 }
 
 function emptyRuntime(): RuntimeRow {
-  return { eventsubStatus: null, lastHelixAt: null, lastEventsubAt: null }
+  return {
+    eventsubStatus: null,
+    lastHelixAt: null,
+    lastEventsubAt: null,
+    lastKeepaliveAt: null,
+    eventsubSessionId: null,
+    keepaliveTimeoutSec: null,
+    subscriptionsOk: null,
+    lastSubscriptionCheckAt: null,
+    lastTwitchEventAt: null,
+  }
+}
+
+function templateKey(source: string, templateId: string) {
+  return `${source}:${templateId}`
 }
 
 function memoryRoom(roomKey: string): MemoryRoom {
@@ -53,6 +77,8 @@ function memoryRoom(roomKey: string): MemoryRoom {
     templates: new Map(),
     events: new Map(),
     runtime: emptyRuntime(),
+    twitchMessages: new Map(),
+    journal: [],
   }
   db.byKey.set(roomKey, created)
   return created
@@ -74,12 +100,14 @@ async function prismaOrThrow<T>(op: () => Promise<T>): Promise<T> {
 function asStatus(value: string): RegieEventStatus {
   if (
     value === "scheduled" ||
+    value === "queued" ||
+    value === "playing" ||
     value === "fired" ||
     value === "acked" ||
     value === "cancelled" ||
     value === "stale"
   ) {
-    return value
+    return value === "fired" ? "queued" : value
   }
   return "scheduled"
 }
@@ -99,6 +127,7 @@ function toSession(row: {
   category: string | null
   title: string | null
   eventsubStatus: string | null
+  lastTwitchEventAt?: Date | null
 }): RegieSession {
   return {
     id: row.id,
@@ -111,6 +140,7 @@ function toSession(row: {
     category: row.category,
     title: row.title,
     eventsubStatus: row.eventsubStatus,
+    lastTwitchEventAt: row.lastTwitchEventAt ? toMs(row.lastTwitchEventAt) : null,
   }
 }
 
@@ -126,6 +156,8 @@ function toEvent(row: {
   status: string
   dueAt: Date
   firedAt: Date | null
+  queuedAt?: Date | null
+  playingAt?: Date | null
   ackedAt: Date | null
 }): RegieEvent {
   return {
@@ -140,7 +172,35 @@ function toEvent(row: {
     status: asStatus(row.status),
     dueAt: toMs(row.dueAt),
     firedAt: row.firedAt ? toMs(row.firedAt) : null,
+    queuedAt: row.queuedAt ? toMs(row.queuedAt) : row.firedAt ? toMs(row.firedAt) : null,
+    playingAt: row.playingAt ? toMs(row.playingAt) : null,
     ackedAt: row.ackedAt ? toMs(row.ackedAt) : null,
+  }
+}
+
+function toJournal(row: {
+  id: string
+  sessionId: string | null
+  source: string
+  at: Date
+  offsetMs: number
+  type: string
+  payload: unknown
+  test: boolean
+}): JournalEvent {
+  const payload =
+    row.payload && typeof row.payload === "object" && !Array.isArray(row.payload)
+      ? (row.payload as Record<string, unknown>)
+      : {}
+  return {
+    id: row.id,
+    sessionId: row.sessionId,
+    source: row.source,
+    at: toMs(row.at),
+    offsetMs: row.offsetMs,
+    type: row.type,
+    payload,
+    test: row.test,
   }
 }
 
@@ -157,6 +217,24 @@ export async function getLiveSession(
   return prismaOrThrow(async () => {
     const row = await prisma.liveStreamSession.findFirst({
       where: { roomKey, status: "live" },
+      orderBy: { startedAt: "desc" },
+    })
+    return row ? toSession(row) : null
+  })
+}
+
+export async function getLatestSession(
+  roomKey: string,
+): Promise<RegieSession | null> {
+  if (!prismaRegieReady()) {
+    const sessions = [...memoryRoom(roomKey).sessions].sort(
+      (a, b) => b.startedAt - a.startedAt,
+    )
+    return sessions[0] ?? null
+  }
+  return prismaOrThrow(async () => {
+    const row = await prisma.liveStreamSession.findFirst({
+      where: { roomKey },
       orderBy: { startedAt: "desc" },
     })
     return row ? toSession(row) : null
@@ -199,9 +277,23 @@ export async function findSessionByTwitchStreamId(
   })
 }
 
+export async function listLiveSessions(roomKey: string): Promise<RegieSession[]> {
+  if (!prismaRegieReady()) {
+    return memoryRoom(roomKey).sessions.filter((s) => s.status === "live")
+  }
+  return prismaOrThrow(async () => {
+    const rows = await prisma.liveStreamSession.findMany({
+      where: { roomKey, status: "live" },
+    })
+    return rows.map(toSession)
+  })
+}
+
 export async function createSession(session: RegieSession): Promise<RegieSession> {
   if (!prismaRegieReady()) {
     const room = memoryRoom(session.roomKey)
+    const live = room.sessions.find((s) => s.status === "live")
+    if (live) return live
     if (room.sessions.some((s) => s.id === session.id)) {
       return room.sessions.find((s) => s.id === session.id) ?? session
     }
@@ -222,11 +314,19 @@ export async function createSession(session: RegieSession): Promise<RegieSession
           category: session.category,
           title: session.title,
           eventsubStatus: session.eventsubStatus,
+          lastTwitchEventAt: session.lastTwitchEventAt
+            ? fromMs(session.lastTwitchEventAt)
+            : null,
         },
       })
       return toSession(row)
     } catch (error) {
       if (!isUniqueConstraint(error)) throw error
+      const live = await prisma.liveStreamSession.findFirst({
+        where: { roomKey: session.roomKey, status: "live" },
+        orderBy: { startedAt: "desc" },
+      })
+      if (live) return toSession(live)
       const existing = await prisma.liveStreamSession.findUnique({
         where: { id: session.id },
       })
@@ -248,6 +348,7 @@ export async function updateSession(
       | "eventsubStatus"
       | "twitchStreamId"
       | "startedAt"
+      | "lastTwitchEventAt"
     >
   > & { lastReconciledAt?: number },
 ): Promise<void> {
@@ -284,24 +385,58 @@ export async function updateSession(
         ...(data.lastReconciledAt !== undefined
           ? { lastReconciledAt: fromMs(data.lastReconciledAt) }
           : {}),
+        ...(data.lastTwitchEventAt !== undefined
+          ? {
+              lastTwitchEventAt: data.lastTwitchEventAt
+                ? fromMs(data.lastTwitchEventAt)
+                : null,
+            }
+          : {}),
       },
     })
   })
 }
 
-export async function listTemplates(roomKey: string): Promise<RegieTemplate[]> {
+/** Termine les sessions live surnuméraires ; conserve `keepId` s’il est encore live. */
+export async function closeExtraLiveSessions(
+  roomKey: string,
+  keepId: string,
+  now: number,
+): Promise<void> {
   if (!prismaRegieReady()) {
-    return [...memoryRoom(roomKey).templates.values()].sort(
-      (a, b) => a.offsetMs - b.offsetMs,
-    )
+    for (const session of memoryRoom(roomKey).sessions) {
+      if (session.status === "live" && session.id !== keepId) {
+        session.status = "offline"
+        session.endedAt = now
+      }
+    }
+    return
+  }
+  await prismaOrThrow(async () => {
+    await prisma.liveStreamSession.updateMany({
+      where: { roomKey, status: "live", id: { not: keepId } },
+      data: { status: "offline", endedAt: fromMs(now) },
+    })
+  })
+}
+
+export async function listTemplates(
+  roomKey: string,
+  source?: RegieSessionSource,
+): Promise<RegieTemplate[]> {
+  if (!prismaRegieReady()) {
+    return [...memoryRoom(roomKey).templates.values()]
+      .filter((item) => (source ? item.source === source : true))
+      .sort((a, b) => a.offsetMs - b.offsetMs)
   }
   return prismaOrThrow(async () => {
     const rows = await prisma.liveRegieTemplate.findMany({
-      where: { roomKey },
+      where: { roomKey, ...(source ? { source } : {}) },
       orderBy: { offsetMs: "asc" },
     })
     return rows.map((row) => ({
       templateId: row.templateId,
+      source: asSource(row.source),
       offsetMs: row.offsetMs,
       toastType: row.toastType,
       title: row.title,
@@ -316,18 +451,26 @@ export async function upsertTemplate(
   template: RegieTemplate,
 ): Promise<void> {
   if (!prismaRegieReady()) {
-    memoryRoom(roomKey).templates.set(template.templateId, template)
+    memoryRoom(roomKey).templates.set(
+      templateKey(template.source, template.templateId),
+      template,
+    )
     return
   }
   await prismaOrThrow(async () => {
     await prisma.liveRegieTemplate.upsert({
       where: {
-        roomKey_templateId: { roomKey, templateId: template.templateId },
+        roomKey_source_templateId: {
+          roomKey,
+          source: template.source,
+          templateId: template.templateId,
+        },
       },
       create: {
-        id: `${roomKey}:${template.templateId}`,
+        id: `${roomKey}:${template.source}:${template.templateId}`,
         roomKey,
         templateId: template.templateId,
+        source: template.source,
         offsetMs: template.offsetMs,
         toastType: template.toastType,
         title: template.title,
@@ -348,14 +491,22 @@ export async function upsertTemplate(
 export async function deleteTemplate(
   roomKey: string,
   templateId: string,
+  source?: RegieSessionSource,
 ): Promise<void> {
   if (!prismaRegieReady()) {
-    memoryRoom(roomKey).templates.delete(templateId)
+    const room = memoryRoom(roomKey)
+    if (source) {
+      room.templates.delete(templateKey(source, templateId))
+      return
+    }
+    for (const key of [...room.templates.keys()]) {
+      if (key.endsWith(`:${templateId}`)) room.templates.delete(key)
+    }
     return
   }
   await prismaOrThrow(async () => {
     await prisma.liveRegieTemplate.deleteMany({
-      where: { roomKey, templateId },
+      where: { roomKey, templateId, ...(source ? { source } : {}) },
     })
   })
 }
@@ -422,6 +573,8 @@ export async function createEventIfAbsent(
           status: event.status,
           dueAt: fromMs(event.dueAt),
           firedAt: event.firedAt ? fromMs(event.firedAt) : null,
+          queuedAt: event.queuedAt ? fromMs(event.queuedAt) : null,
+          playingAt: event.playingAt ? fromMs(event.playingAt) : null,
           ackedAt: event.ackedAt ? fromMs(event.ackedAt) : null,
         },
       })
@@ -476,8 +629,8 @@ export async function updateScheduledEvent(
   })
 }
 
-/** Passe scheduled → fired de façon atomique. Retourne true si CET appel a gagné. */
-export async function claimFire(
+/** scheduled → queued de façon atomique. */
+export async function claimQueue(
   id: string,
   now: number,
 ): Promise<boolean> {
@@ -486,7 +639,8 @@ export async function claimFire(
       const event = room.events.get(id)
       if (!event) continue
       if (event.status !== "scheduled") return false
-      event.status = "fired"
+      event.status = "queued"
+      event.queuedAt = now
       event.firedAt = now
       return true
     }
@@ -495,17 +649,71 @@ export async function claimFire(
   return prismaOrThrow(async () => {
     const result = await prisma.liveRegieEvent.updateMany({
       where: { id, status: "scheduled" },
-      data: { status: "fired", firedAt: fromMs(now) },
+      data: { status: "queued", queuedAt: fromMs(now), firedAt: fromMs(now) },
     })
     return result.count === 1
   })
+}
+
+/** @deprecated alias conservé pour les appels existants : enqueue FIFO. */
+export async function claimFire(id: string, now: number): Promise<boolean> {
+  return claimQueue(id, now)
+}
+
+/** queued → playing si aucun autre toast n’est déjà à l’antenne. */
+export async function claimPlaying(
+  sessionId: string,
+  id: string,
+  now: number,
+): Promise<boolean> {
+  if (!prismaRegieReady()) {
+    for (const room of memoryDb().byKey.values()) {
+      const event = room.events.get(id)
+      if (!event) continue
+      const playing = [...room.events.values()].some(
+        (item) => item.sessionId === sessionId && item.status === "playing",
+      )
+      if (playing) return false
+      if (event.status !== "queued") return false
+      event.status = "playing"
+      event.playingAt = now
+      return true
+    }
+    return false
+  }
+  return prismaOrThrow(async () => {
+    const updated = await prisma.$executeRaw`
+      UPDATE "LiveRegieEvent"
+      SET "status" = 'playing', "playingAt" = ${fromMs(now)}, "updatedAt" = ${fromMs(now)}
+      WHERE "id" = ${id}
+        AND "status" = 'queued'
+        AND NOT EXISTS (
+          SELECT 1 FROM "LiveRegieEvent" AS playing
+          WHERE playing."sessionId" = ${sessionId}
+            AND playing."status" = 'playing'
+        )
+    `
+    if (updated === 1) return true
+    const current = await prisma.liveRegieEvent.findFirst({
+      where: { sessionId, status: "playing" },
+      select: { id: true },
+    })
+    return current?.id === id
+  })
+}
+
+export async function getPlayingEvent(
+  sessionId: string,
+): Promise<RegieEvent | null> {
+  const events = await listSessionEvents(sessionId)
+  return events.find((event) => event.status === "playing") ?? null
 }
 
 export async function markStatus(
   id: string,
   from: RegieEventStatus | RegieEventStatus[],
   to: RegieEventStatus,
-  extra?: { ackedAt?: number },
+  extra?: { ackedAt?: number; playingAt?: number },
 ): Promise<boolean> {
   const fromList = Array.isArray(from) ? from : [from]
   if (!prismaRegieReady()) {
@@ -515,6 +723,7 @@ export async function markStatus(
       if (!fromList.includes(event.status)) return false
       event.status = to
       if (extra?.ackedAt) event.ackedAt = extra.ackedAt
+      if (extra?.playingAt) event.playingAt = extra.playingAt
       return true
     }
     return false
@@ -525,6 +734,7 @@ export async function markStatus(
       data: {
         status: to,
         ...(extra?.ackedAt ? { ackedAt: fromMs(extra.ackedAt) } : {}),
+        ...(extra?.playingAt ? { playingAt: fromMs(extra.playingAt) } : {}),
       },
     })
     return result.count === 1
@@ -542,6 +752,16 @@ export async function getRuntime(roomKey: string): Promise<RuntimeRow> {
       eventsubStatus: row.eventsubStatus,
       lastHelixAt: row.lastHelixAt ? toMs(row.lastHelixAt) : null,
       lastEventsubAt: row.lastEventsubAt ? toMs(row.lastEventsubAt) : null,
+      lastKeepaliveAt: row.lastKeepaliveAt ? toMs(row.lastKeepaliveAt) : null,
+      eventsubSessionId: row.eventsubSessionId,
+      keepaliveTimeoutSec: row.keepaliveTimeoutSec,
+      subscriptionsOk: row.subscriptionsOk,
+      lastSubscriptionCheckAt: row.lastSubscriptionCheckAt
+        ? toMs(row.lastSubscriptionCheckAt)
+        : null,
+      lastTwitchEventAt: row.lastTwitchEventAt
+        ? toMs(row.lastTwitchEventAt)
+        : null,
     }
   })
 }
@@ -565,6 +785,17 @@ export async function patchRuntime(
           data.lastHelixAt != null ? fromMs(data.lastHelixAt) : null,
         lastEventsubAt:
           data.lastEventsubAt != null ? fromMs(data.lastEventsubAt) : null,
+        lastKeepaliveAt:
+          data.lastKeepaliveAt != null ? fromMs(data.lastKeepaliveAt) : null,
+        eventsubSessionId: data.eventsubSessionId ?? null,
+        keepaliveTimeoutSec: data.keepaliveTimeoutSec ?? null,
+        subscriptionsOk: data.subscriptionsOk ?? null,
+        lastSubscriptionCheckAt:
+          data.lastSubscriptionCheckAt != null
+            ? fromMs(data.lastSubscriptionCheckAt)
+            : null,
+        lastTwitchEventAt:
+          data.lastTwitchEventAt != null ? fromMs(data.lastTwitchEventAt) : null,
       },
       update: {
         ...(data.eventsubStatus !== undefined
@@ -584,8 +815,140 @@ export async function patchRuntime(
                   : null,
             }
           : {}),
+        ...(data.lastKeepaliveAt !== undefined
+          ? {
+              lastKeepaliveAt:
+                data.lastKeepaliveAt != null
+                  ? fromMs(data.lastKeepaliveAt)
+                  : null,
+            }
+          : {}),
+        ...(data.eventsubSessionId !== undefined
+          ? { eventsubSessionId: data.eventsubSessionId }
+          : {}),
+        ...(data.keepaliveTimeoutSec !== undefined
+          ? { keepaliveTimeoutSec: data.keepaliveTimeoutSec }
+          : {}),
+        ...(data.subscriptionsOk !== undefined
+          ? { subscriptionsOk: data.subscriptionsOk }
+          : {}),
+        ...(data.lastSubscriptionCheckAt !== undefined
+          ? {
+              lastSubscriptionCheckAt:
+                data.lastSubscriptionCheckAt != null
+                  ? fromMs(data.lastSubscriptionCheckAt)
+                  : null,
+            }
+          : {}),
+        ...(data.lastTwitchEventAt !== undefined
+          ? {
+              lastTwitchEventAt:
+                data.lastTwitchEventAt != null
+                  ? fromMs(data.lastTwitchEventAt)
+                  : null,
+            }
+          : {}),
       },
     })
+  })
+}
+
+/** Enregistre un message Twitch. `false` si déjà vu (doublon). */
+export async function rememberTwitchMessage(
+  roomKey: string,
+  messageId: string,
+  type: string,
+  eventAt: number,
+): Promise<boolean> {
+  if (!prismaRegieReady()) {
+    const room = memoryRoom(roomKey)
+    if (room.twitchMessages.has(messageId)) return false
+    room.twitchMessages.set(messageId, { type, eventAt })
+    return true
+  }
+  return prismaOrThrow(async () => {
+    try {
+      await prisma.liveTwitchMessage.create({
+        data: {
+          id: messageId,
+          roomKey,
+          type,
+          eventAt: fromMs(eventAt),
+        },
+      })
+      return true
+    } catch (error) {
+      if (isUniqueConstraint(error)) return false
+      throw error
+    }
+  })
+}
+
+export async function appendJournalEvent(
+  roomKey: string,
+  event: JournalEvent,
+): Promise<boolean> {
+  if (!prismaRegieReady()) {
+    const room = memoryRoom(roomKey)
+    if (room.journal.some((item) => item.id === event.id)) return false
+    room.journal.push(event)
+    if (room.journal.length > JOURNAL_MAX_EVENTS) {
+      room.journal.splice(0, room.journal.length - JOURNAL_MAX_EVENTS)
+    }
+    return true
+  }
+  return prismaOrThrow(async () => {
+    try {
+      await prisma.liveJournalEvent.create({
+        data: {
+          roomKey,
+          id: event.id,
+          sessionId: event.sessionId ?? null,
+          source: event.source ?? "twitch",
+          at: fromMs(event.at),
+          offsetMs: event.offsetMs,
+          type: event.type,
+          payload: event.payload as object,
+          test: Boolean(event.test),
+        },
+      })
+    } catch (error) {
+      if (isUniqueConstraint(error)) return false
+      throw error
+    }
+    const extra = await prisma.liveJournalEvent.count({ where: { roomKey } })
+    if (extra > JOURNAL_MAX_EVENTS) {
+      const oldest = await prisma.liveJournalEvent.findMany({
+        where: { roomKey },
+        orderBy: { at: "asc" },
+        take: extra - JOURNAL_MAX_EVENTS,
+        select: { id: true },
+      })
+      if (oldest.length > 0) {
+        await prisma.liveJournalEvent.deleteMany({
+          where: { roomKey, id: { in: oldest.map((row) => row.id) } },
+        })
+      }
+    }
+    return true
+  })
+}
+
+export async function listJournalEvents(
+  roomKey: string,
+  sessionId?: string | null,
+): Promise<JournalEvent[]> {
+  if (!prismaRegieReady()) {
+    return memoryRoom(roomKey)
+      .journal.filter((item) => (sessionId ? item.sessionId === sessionId : true))
+      .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
+  }
+  return prismaOrThrow(async () => {
+    const rows = await prisma.liveJournalEvent.findMany({
+      where: { roomKey, ...(sessionId ? { sessionId } : {}) },
+      orderBy: [{ at: "asc" }, { id: "asc" }],
+    })
+    return rows.map(toJournal)
   })
 }
 

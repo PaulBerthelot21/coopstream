@@ -25,6 +25,10 @@ export async function POST(req: NextRequest) {
     startedAt?: string | number
     category?: string
     title?: string
+    messageId?: string
+    eventAt?: string | number
+    sessionId?: string
+    keepaliveTimeoutSec?: number
   }
   try {
     body = (await req.json()) as typeof body
@@ -40,10 +44,30 @@ export async function POST(req: NextRequest) {
       if (!isRegieEventSubStatus(body.status)) {
         return NextResponse.json({ error: "status invalide" }, { status: 400 })
       }
-      await setEventSubStatus(room.key, body.status)
+      const eventAt =
+        typeof body.eventAt === "number"
+          ? body.eventAt
+          : parseRfc3339Ms(body.eventAt) ?? Date.now()
+      await setEventSubStatus(room.key, body.status, Date.now(), {
+        sessionId: body.sessionId ?? undefined,
+        keepaliveTimeoutSec:
+          typeof body.keepaliveTimeoutSec === "number"
+            ? body.keepaliveTimeoutSec
+            : undefined,
+        keepalive: body.status === "subscribed",
+      })
       if (body.status === "reconnecting" || body.status === "subscribed") {
         await reconcileWithHelix(room.key, Date.now(), { force: true })
       }
+      void eventAt
+      return NextResponse.json({ ok: true })
+    }
+
+    if (body.type === "keepalive") {
+      await setEventSubStatus(room.key, "subscribed", Date.now(), {
+        sessionId: body.sessionId ?? undefined,
+        keepalive: true,
+      })
       return NextResponse.json({ ok: true })
     }
 
@@ -52,24 +76,46 @@ export async function POST(req: NextRequest) {
         typeof body.startedAt === "number"
           ? body.startedAt
           : parseRfc3339Ms(body.startedAt) ?? Date.now()
+      const eventAt =
+        typeof body.eventAt === "number"
+          ? body.eventAt
+          : parseRfc3339Ms(typeof body.eventAt === "string" ? body.eventAt : null) ??
+            startedAt
       await applyStreamOnline(room.key, {
         twitchStreamId: body.twitchStreamId ?? null,
         startedAt,
         category: body.category ?? null,
         title: body.title ?? null,
+        messageId: body.messageId ?? null,
+        eventAt,
       })
       await reconcileWithHelix(room.key, Date.now(), { force: true })
       return NextResponse.json({ ok: true })
     }
 
     if (body.type === "stream.offline") {
-      await applyStreamOffline(room.key)
+      const eventAt =
+        typeof body.eventAt === "number"
+          ? body.eventAt
+          : parseRfc3339Ms(typeof body.eventAt === "string" ? body.eventAt : null) ??
+            Date.now()
+      await applyStreamOffline(room.key, Date.now(), {
+        messageId: body.messageId ?? null,
+        eventAt,
+      })
+      await reconcileWithHelix(room.key, Date.now(), { force: true })
+      return NextResponse.json({ ok: true })
+    }
+
+    if (body.type === "channel.update") {
       await reconcileWithHelix(room.key, Date.now(), { force: true })
       return NextResponse.json({ ok: true })
     }
 
     if (body.type === "reconnect") {
-      await setEventSubStatus(room.key, "reconnecting")
+      await setEventSubStatus(room.key, "reconnecting", Date.now(), {
+        sessionId: body.sessionId ?? undefined,
+      })
       await reconcileWithHelix(room.key, Date.now(), { force: true })
       return NextResponse.json({ ok: true })
     }

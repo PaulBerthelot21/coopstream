@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "not_found" }, { status: 404 })
   }
 
-  const subscribe = (type: "stream.online" | "stream.offline") =>
+  const subscribe = (type: "stream.online" | "stream.offline" | "channel.update") =>
     fetch("https://api.twitch.tv/helix/eventsub/subscriptions", {
       method: "POST",
       headers: {
@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
 
   const onlineRes = await subscribe("stream.online")
   const offlineRes = await subscribe("stream.offline")
+  const updateRes = await subscribe("channel.update")
   if (!onlineRes.ok || !offlineRes.ok) {
     const errText = `${await onlineRes.text().catch(() => "")} ${await offlineRes
       .text()
@@ -123,5 +124,37 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  return NextResponse.json({ ok: true, broadcasterId })
+  const listed = await fetch(
+    "https://api.twitch.tv/helix/eventsub/subscriptions",
+    {
+      headers: {
+        "Client-Id": clientId,
+        Authorization: `Bearer ${bearer}`,
+      },
+      cache: "no-store",
+    },
+  )
+  let subscriptionsOk: boolean = onlineRes.ok && offlineRes.ok
+  if (listed.ok) {
+    const json = (await listed.json()) as {
+      data?: Array<{
+        type?: string
+        status?: string
+        transport?: { session_id?: string }
+      }>
+    }
+    const enabled = (json.data ?? []).filter(
+      (row) =>
+        row.status === "enabled" && row.transport?.session_id === sessionId,
+    )
+    const types = new Set(enabled.map((row) => row.type))
+    subscriptionsOk = types.has("stream.online") && types.has("stream.offline")
+  }
+
+  return NextResponse.json({
+    ok: subscriptionsOk,
+    broadcasterId,
+    subscriptionsOk,
+    channelUpdate: updateRes.ok,
+  })
 }

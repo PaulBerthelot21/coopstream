@@ -4,6 +4,7 @@ import { createHypeModeState } from "@/lib/overlay/hype-mode"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { getHypeMode, setHypeMode } from "@/lib/overlay/hype-mode-server"
 import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
+import { safeRecordJournalEvent } from "@/lib/regie/journal"
 
 export async function POST(req: NextRequest) {
   let body: { enabled?: boolean; coopstreamKey?: string; at?: number }
@@ -27,6 +28,12 @@ export async function POST(req: NextRequest) {
 
   try {
     await setHypeMode(room.key, state)
+    await safeRecordJournalEvent(room.key, {
+      id: `hype-${state.at}-${state.enabled ? "on" : "off"}`,
+      type: "hype",
+      at: state.at,
+      payload: { enabled: state.enabled },
+    })
   } catch (error) {
     return liveWriteErrorResponse(error)
   }

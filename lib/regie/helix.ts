@@ -14,6 +14,16 @@ export type HelixReconcileResult =
   | { ok: true; live: HelixLiveStream | null }
   | { ok: false; reason: string }
 
+export type HelixSubscriptionCheck =
+  | {
+      ok: true
+      sessionId: string | null
+      streamOnline: boolean
+      streamOffline: boolean
+      channelUpdate: boolean
+    }
+  | { ok: false; reason: string }
+
 async function helixGet(
   path: string,
   token: string,
@@ -78,5 +88,44 @@ export async function fetchHelixLiveForRoom(
       title: row.title?.trim() || null,
       userId: row.user_id ?? twitchUserId,
     },
+  }
+}
+
+export async function fetchHelixEventSubSubscriptions(
+  roomKey: string,
+  sessionId?: string | null,
+): Promise<HelixSubscriptionCheck> {
+  const clientId = process.env.TWITCH_CLIENT_ID?.trim()
+  if (!clientId) return { ok: false, reason: "missing-client-id" }
+
+  const owner = await getRoomOwner(roomKey)
+  if (!owner?.userId) return { ok: false, reason: "no-owner" }
+
+  const token = await ensureValidTwitchAccessToken(owner.userId)
+  if (!token) return { ok: false, reason: "no-token" }
+
+  const res = await helixGet("eventsub/subscriptions", token, clientId)
+  if (!res.ok) return { ok: false, reason: `eventsub-${res.status}` }
+  const body = (await res.json()) as {
+    data?: Array<{
+      type?: string
+      status?: string
+      transport?: { session_id?: string; disconnected_at?: string }
+    }>
+  }
+  const wanted = sessionId?.trim() || null
+  const rows = (body.data ?? []).filter((row) => {
+    if (row.status && row.status !== "enabled") return false
+    if (row.transport?.disconnected_at) return false
+    if (wanted && row.transport?.session_id !== wanted) return false
+    return true
+  })
+  const types = new Set(rows.map((row) => row.type).filter(Boolean))
+  return {
+    ok: true,
+    sessionId: wanted,
+    streamOnline: types.has("stream.online"),
+    streamOffline: types.has("stream.offline"),
+    channelUpdate: types.has("channel.update"),
   }
 }

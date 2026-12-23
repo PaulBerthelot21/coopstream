@@ -11,6 +11,7 @@ import {
   setOverlayTestEvent,
 } from "@/lib/overlay/test-events-server"
 import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
+import { safeRecordJournalEvent } from "@/lib/regie/journal"
 
 function resolveTestEvent(
   kind: OverlayTestEvent["kind"],
@@ -50,6 +51,13 @@ export async function POST(req: NextRequest) {
   const event = resolveTestEvent(kind, body)
   try {
     await setOverlayTestEvent(room.key, event)
+    await safeRecordJournalEvent(room.key, {
+      id: `test-${event.id}`,
+      type: "test",
+      at: event.at,
+      payload: { kind: event.kind, displayName: event.displayName },
+      test: true,
+    })
   } catch (error) {
     return liveWriteErrorResponse(error)
   }

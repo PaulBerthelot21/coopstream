@@ -16,6 +16,7 @@ import { PrismaClient } from "@prisma/client"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const liveMigration = "20261223120000_add_live_state_tables"
+const v2Migration = "20261223180000_add_regie_live_v2"
 const defaultUrl =
   "postgresql://coopstream:coopstream@127.0.0.1:5432/coopstream_recipe"
 const databaseUrl = process.env.DATABASE_URL || defaultUrl
@@ -256,10 +257,14 @@ async function main() {
   const url = prismaUrl(recipeDb)
   await resetDatabase(adminUrl, recipeDb)
 
-  const preLive = migrationDirs().filter((name) => name !== liveMigration)
+  const pending = [liveMigration, "20261223140000_add_regie_live_tables", v2Migration]
+  const preLive = migrationDirs().filter((name) => !pending.includes(name))
   if (preLive.length === 0) fail("aucune migration pré-live trouvée")
   if (!migrationDirs().includes(liveMigration)) {
     fail(`migration live absente du dépôt: ${liveMigration}`)
+  }
+  if (!migrationDirs().includes(v2Migration)) {
+    fail(`migration V2 absente du dépôt: ${v2Migration}`)
   }
 
   console.log("Prepare: tables Better Auth + SQL pré-live inchangé")
@@ -277,8 +282,8 @@ async function main() {
   if (before.length !== preLive.length) {
     fail(`historique pré-live inattendu: ${before.length} lignes`)
   }
-  if (before.some((row) => row.migration_name === liveMigration)) {
-    fail("la migration live ne doit pas encore figurer dans _prisma_migrations")
+  if (before.some((row) => pending.includes(row.migration_name))) {
+    fail("une migration live/régie/V2 ne doit pas encore figurer dans _prisma_migrations")
   }
   if (before.some((row) => !row.finished_at || row.rolled_back_at)) {
     fail("historique pré-live incomplet")
@@ -293,22 +298,32 @@ async function main() {
 
   console.log("\n== premier prisma migrate deploy ==")
   const first = runPrisma(["migrate", "deploy"], url)
-  if (!first.includes(liveMigration) || !first.includes("successfully applied")) {
-    fail("le premier migrate deploy n'a pas appliqué la migration live")
+  if (!first.includes(v2Migration) || !first.includes("successfully applied")) {
+    fail("le premier migrate deploy n'a pas appliqué les migrations live/régie/V2")
   }
 
   const afterFirst = await migrationRows(url)
   const liveRow = afterFirst.find((row) => row.migration_name === liveMigration)
+  const v2Row = afterFirst.find((row) => row.migration_name === v2Migration)
   if (!liveRow?.finished_at || liveRow.rolled_back_at) {
     fail("la migration live n'est pas enregistrée comme appliquée")
+  }
+  if (!v2Row?.finished_at || v2Row.rolled_back_at) {
+    fail("la migration V2 n'est pas enregistrée comme appliquée")
   }
   const liveTables = await liveTableNames(url)
   const expectedLive = [
     "LiveClip",
     "LiveGsiSnapshot",
     "LiveHypeState",
+    "LiveJournalEvent",
     "LiveOverlayHeartbeat",
+    "LiveRegieEvent",
+    "LiveRegieRuntime",
+    "LiveRegieTemplate",
+    "LiveStreamSession",
     "LiveTestEvent",
+    "LiveTwitchMessage",
     "LiveWheelHeartbeat",
     "LiveWheelSpin",
   ]

@@ -8,7 +8,39 @@ import { HypeFx } from "@/components/overlay/hype-fx"
 import { useRegieEventSub } from "@/lib/overlay/use-regie-eventsub"
 import type { RegieToastPayload } from "@/lib/regie/types"
 
-const POLL_MS = 1200
+const POLL_MS = 800
+const STORAGE_PREFIX = "coopstream-regie-toast:"
+
+type StoredToast = {
+  id: string
+  playingAt: number
+  durationMs: number
+}
+
+function storageKey(room: string) {
+  return `${STORAGE_PREFIX}${room}`
+}
+
+function readStored(room: string): StoredToast | null {
+  try {
+    const raw = window.sessionStorage.getItem(storageKey(room))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredToast
+    if (!parsed?.id || !parsed.playingAt || !parsed.durationMs) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeStored(room: string, value: StoredToast | null) {
+  try {
+    if (!value) window.sessionStorage.removeItem(storageKey(room))
+    else window.sessionStorage.setItem(storageKey(room), JSON.stringify(value))
+  } catch {
+    // ignore
+  }
+}
 
 export function OverlayRegieToast({
   coopstreamKey,
@@ -22,20 +54,56 @@ export function OverlayRegieToast({
   const [toast, setToast] = React.useState<RegieToastPayload | null>(null)
   const visual = getOverlayPresetTheme(preset)
   const key = coopstreamKey?.trim() ?? ""
-  const seenRef = React.useRef(new Set<string>())
+  const showingRef = React.useRef<RegieToastPayload | null>(null)
+  const hideTimer = React.useRef<number | null>(null)
 
   useRegieEventSub({ coopstreamKey: key, channel, enabled: Boolean(key) })
+
+  React.useEffect(() => {
+    showingRef.current = toast
+  }, [toast])
 
   React.useEffect(() => {
     if (!key) return
     let alive = true
 
-    const ack = (eventId: string) => {
-      void fetch("/api/overlay/regie-toast", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ coopstreamKey: key, eventId }),
-      }).catch(() => {})
+    const ack = async (eventId: string) => {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        try {
+          const res = await fetch("/api/overlay/regie-toast", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ coopstreamKey: key, eventId }),
+          })
+          if (res.ok || res.status === 409) return
+        } catch {
+          // retry
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 300 * (attempt + 1)))
+      }
+    }
+
+    const show = (next: RegieToastPayload) => {
+      const remaining =
+        typeof next.remainingMs === "number"
+          ? next.remainingMs
+          : Math.max(0, next.playingAt + next.durationMs - Date.now())
+      if (remaining <= 0) {
+        void ack(next.id)
+        return
+      }
+      setToast(next)
+      writeStored(key, {
+        id: next.id,
+        playingAt: next.playingAt,
+        durationMs: next.durationMs,
+      })
+      if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
+      hideTimer.current = window.setTimeout(() => {
+        setToast((current) => (current?.id === next.id ? null : current))
+        writeStored(key, null)
+        void ack(next.id)
+      }, remaining)
     }
 
     const poll = async () => {
@@ -47,17 +115,29 @@ export function OverlayRegieToast({
         if (!res.ok || !alive) return
         const data = (await res.json()) as { toast: RegieToastPayload | null }
         const next = data.toast
-        if (!next) return
-        if (seenRef.current.has(next.id)) {
-          ack(next.id)
+        const current = showingRef.current
+        if (current) {
+          if (!next || next.id === current.id) return
           return
         }
-        seenRef.current.add(next.id)
-        setToast(next)
-        ack(next.id)
+        if (!next) {
+          const stored = readStored(key)
+          if (stored && Date.now() < stored.playingAt + stored.durationMs) {
+            return
+          }
+          writeStored(key, null)
+          return
+        }
+        show(next)
       } catch {
-        // ignore
+        // réseau : on conserve le toast en cours
       }
+    }
+
+    const stored = readStored(key)
+    if (stored) {
+      const remaining = stored.playingAt + stored.durationMs - Date.now()
+      if (remaining <= 0) writeStored(key, null)
     }
 
     void poll()
@@ -67,19 +147,14 @@ export function OverlayRegieToast({
     return () => {
       alive = false
       window.clearInterval(id)
+      if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
     }
   }, [key])
-
-  React.useEffect(() => {
-    if (!toast) return
-    const t = window.setTimeout(() => setToast(null), toast.durationMs)
-    return () => window.clearTimeout(t)
-  }, [toast])
 
   return (
     <HypeFx coopstreamKey={coopstreamKey}>
       <div className="pointer-events-none relative h-full w-full select-none overflow-hidden">
-        <AnimatePresence mode="popLayout">
+        <AnimatePresence mode="wait">
           {toast ? (
             <motion.div
               key={toast.id}

@@ -9,6 +9,10 @@ vi.mock("@/lib/prisma", () => ({
 
 vi.mock("@/lib/regie/helix", () => ({
   fetchHelixLiveForRoom: vi.fn(async () => ({ ok: false, reason: "test" })),
+  fetchHelixEventSubSubscriptions: vi.fn(async () => ({
+    ok: false,
+    reason: "test",
+  })),
 }))
 
 vi.mock("@/lib/overlay/heartbeat-server", () => ({
@@ -73,9 +77,13 @@ describe("régie live engine", () => {
     expect(pending?.title).toBe("Go")
     expect(pending?.toastType).toBe("hype")
 
-    const ack = await ackToast("room-a", pending!.id, t0 + 5_200)
+    const early = await ackToast("room-a", pending!.id, t0 + 5_200)
+    expect(early.ok).toBe(false)
+    expect((await getPendingToast("room-a", t0 + 5_400))?.id).toBe(pending?.id)
+
+    const ack = await ackToast("room-a", pending!.id, t0 + 9_000)
     expect(ack.ok).toBe(true)
-    expect(await getPendingToast("room-a", t0 + 5_400)).toBeNull()
+    expect(await getPendingToast("room-a", t0 + 9_100)).toBeNull()
 
     await scheduleEvent(
       "room-a",
@@ -114,9 +122,9 @@ describe("régie live engine", () => {
     const again = await engine.getPendingToast("room-a", t0 + 500)
     expect(again?.id).toBe(first?.id)
 
-    await engine.ackToast("room-a", first!.id, t0 + 600)
-    await engine.tickRoom("room-a", t0 + 700, { reconcile: false })
-    expect(await engine.getPendingToast("room-a", t0 + 800)).toBeNull()
+    await engine.ackToast("room-a", first!.id, t0 + 6_000)
+    await engine.tickRoom("room-a", t0 + 6_100, { reconcile: false })
+    expect(await engine.getPendingToast("room-a", t0 + 6_200)).toBeNull()
   })
 
   it("doublons EventSub / tick : un seul fire", async () => {
@@ -142,7 +150,7 @@ describe("régie live engine", () => {
     const snap = await getRegieSnapshot("room-a", t0 + 1_200)
     const fired = snap.events.filter((e) => e.templateId === "dup")
     expect(fired).toHaveLength(1)
-    expect(fired[0]?.status).toBe("fired")
+    expect(fired[0]?.status).toBe("playing")
 
     await applyStreamOffline("room-a", t0 + 1_300)
     await applyStreamOnline(
@@ -197,7 +205,7 @@ describe("régie live engine", () => {
       t0,
     )
     const fired = await triggerEventNow("room-a", "manual", t0 + 10)
-    expect(fired.status).toBe("fired")
+    expect(["queued", "playing"]).toContain(fired.status)
     await cancelEvent("room-a", "manual")
     const snap = await getRegieSnapshot("room-a", t0 + 20)
     expect(snap.templates).toHaveLength(0)
