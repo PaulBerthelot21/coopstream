@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHypeModeState } from "@/lib/overlay/hype-mode"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { getHypeMode, setHypeMode } from "@/lib/overlay/hype-mode-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 export async function POST(req: NextRequest) {
   let body: { enabled?: boolean; coopstreamKey?: string; at?: number }
@@ -26,11 +27,8 @@ export async function POST(req: NextRequest) {
 
   try {
     await setHypeMode(room.key, state)
-  } catch {
-    return NextResponse.json(
-      { error: "DB indisponible (migrations manquantes ?)" },
-      { status: 503 },
-    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
   }
 
   return NextResponse.json({ ok: true, state })
@@ -43,9 +41,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       state: state ?? { enabled: false, at: 0 },
     })
-  } catch {
-    return NextResponse.json({
-      state: { enabled: false, at: 0 },
-    })
+  } catch (error) {
+    return liveReadErrorResponse({ state: { enabled: false, at: 0 } }, error)
   }
 }

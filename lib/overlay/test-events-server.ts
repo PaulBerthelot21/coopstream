@@ -1,4 +1,5 @@
 import type { OverlayTestEvent } from "@/lib/overlay/test-events"
+import { writeIfNewer } from "@/lib/live/conditional-write"
 import { fromMs, toMs, withLiveStore } from "@/lib/live/with-store"
 import { prisma } from "@/lib/prisma"
 
@@ -50,33 +51,43 @@ function toEvent(row: {
   }
 }
 
+function isFresh(at: Date, now: number) {
+  return now - toMs(at) <= OVERLAY_TEST_TTL_MS
+}
+
 export async function setOverlayTestEvent(
   scopeKey: string,
   event: OverlayTestEvent,
 ) {
   await withLiveStore(
     async () => {
-      const existing = await prisma.liveTestEvent.findUnique({
-        where: { roomKey: scopeKey },
-      })
-      if (existing) {
-        if (existing.eventId === event.id) return
-        if (toMs(existing.at) > event.at) return
-      }
-      await prisma.liveTestEvent.upsert({
-        where: { roomKey: scopeKey },
-        create: {
-          roomKey: scopeKey,
-          eventId: event.id,
-          kind: event.kind,
-          displayName: event.displayName,
-          at: fromMs(event.at),
+      await writeIfNewer({
+        update: async () => {
+          const result = await prisma.liveTestEvent.updateMany({
+            where: {
+              roomKey: scopeKey,
+              eventId: { not: event.id },
+              at: { lt: fromMs(event.at) },
+            },
+            data: {
+              eventId: event.id,
+              kind: event.kind,
+              displayName: event.displayName,
+              at: fromMs(event.at),
+            },
+          })
+          return result.count
         },
-        update: {
-          eventId: event.id,
-          kind: event.kind,
-          displayName: event.displayName,
-          at: fromMs(event.at),
+        create: async () => {
+          await prisma.liveTestEvent.create({
+            data: {
+              roomKey: scopeKey,
+              eventId: event.id,
+              kind: event.kind,
+              displayName: event.displayName,
+              at: fromMs(event.at),
+            },
+          })
         },
       })
     },
@@ -89,15 +100,26 @@ export async function getOverlayTestEvent(
 ): Promise<OverlayTestEvent | null> {
   return withLiveStore(
     async () => {
+      const now = Date.now()
       const row = await prisma.liveTestEvent.findUnique({
         where: { roomKey: scopeKey },
       })
       if (!row) return null
-      if (Date.now() - toMs(row.at) > OVERLAY_TEST_TTL_MS) {
-        await prisma.liveTestEvent.deleteMany({ where: { roomKey: scopeKey } })
-        return null
-      }
-      return toEvent(row)
+      if (isFresh(row.at, now)) return toEvent(row)
+
+      await prisma.liveTestEvent.deleteMany({
+        where: {
+          roomKey: scopeKey,
+          eventId: row.eventId,
+          at: row.at,
+        },
+      })
+
+      const current = await prisma.liveTestEvent.findUnique({
+        where: { roomKey: scopeKey },
+      })
+      if (!current || !isFresh(current.at, Date.now())) return null
+      return toEvent(current)
     },
     () => memoryGet(scopeKey),
   )

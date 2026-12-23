@@ -3,6 +3,7 @@ import {
   type HeartbeatStatus,
   type WheelEventSubStatus,
 } from "@/lib/overlay/heartbeat"
+import { writeIfNewer } from "@/lib/live/conditional-write"
 import { fromMs, toMs, withLiveStore } from "@/lib/live/with-store"
 import { prisma } from "@/lib/prisma"
 
@@ -83,7 +84,9 @@ async function prunePrisma(scopeKey: string, now: number) {
     where: { roomKey: scopeKey },
   })
   if (wheel && now - toMs(wheel.at) > HEARTBEAT_STALE_MS) {
-    await prisma.liveWheelHeartbeat.deleteMany({ where: { roomKey: scopeKey } })
+    await prisma.liveWheelHeartbeat.deleteMany({
+      where: { roomKey: scopeKey, at: wheel.at },
+    })
   }
 }
 
@@ -102,43 +105,66 @@ async function recordPrisma(
       where: { roomKey: scopeKey },
     })
     if (count >= MAX_OVERLAYS_PER_KEY) {
-      if (wheel) {
-        await prisma.liveWheelHeartbeat.upsert({
-          where: { roomKey: scopeKey },
-          create: { roomKey: scopeKey, status: wheel, at: fromMs(now) },
-          update: { status: wheel, at: fromMs(now) },
-        })
-      }
+      if (wheel) await writeWheelHeartbeat(scopeKey, wheel, now)
       return
     }
   }
-  await prisma.liveOverlayHeartbeat.upsert({
-    where: { roomKey_overlay: { roomKey: scopeKey, overlay } },
-    create: {
-      roomKey: scopeKey,
-      overlay,
-      lastPingAt: fromMs(now),
+
+  await writeIfNewer({
+    update: async () => {
+      const result = await prisma.liveOverlayHeartbeat.updateMany({
+        where: {
+          roomKey: scopeKey,
+          overlay,
+          lastPingAt: { lt: fromMs(now) },
+        },
+        data: { lastPingAt: fromMs(now) },
+      })
+      return result.count
     },
-    update: { lastPingAt: fromMs(now) },
+    create: async () => {
+      await prisma.liveOverlayHeartbeat.create({
+        data: {
+          roomKey: scopeKey,
+          overlay,
+          lastPingAt: fromMs(now),
+        },
+      })
+    },
   })
-  if (wheel) {
-    await prisma.liveWheelHeartbeat.upsert({
-      where: { roomKey: scopeKey },
-      create: { roomKey: scopeKey, status: wheel, at: fromMs(now) },
-      update: { status: wheel, at: fromMs(now) },
-    })
-  }
+
+  if (wheel) await writeWheelHeartbeat(scopeKey, wheel, now)
+}
+
+async function writeWheelHeartbeat(
+  scopeKey: string,
+  status: WheelEventSubStatus,
+  now: number,
+) {
+  await writeIfNewer({
+    update: async () => {
+      const result = await prisma.liveWheelHeartbeat.updateMany({
+        where: { roomKey: scopeKey, at: { lt: fromMs(now) } },
+        data: { status, at: fromMs(now) },
+      })
+      return result.count
+    },
+    create: async () => {
+      await prisma.liveWheelHeartbeat.create({
+        data: { roomKey: scopeKey, status, at: fromMs(now) },
+      })
+    },
+  })
 }
 
 async function statusPrisma(
   scopeKey: string,
   now: number,
 ): Promise<HeartbeatStatus> {
-  if (scopeKey) await prunePrisma(scopeKey, now)
-
+  const forgetCutoff = fromMs(now - FORGET_AFTER_MS)
   const rows = scopeKey
     ? await prisma.liveOverlayHeartbeat.findMany({
-        where: { roomKey: scopeKey },
+        where: { roomKey: scopeKey, lastPingAt: { gte: forgetCutoff } },
       })
     : []
   const overlays = rows.map((row) => ({

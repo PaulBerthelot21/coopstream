@@ -81,13 +81,37 @@ Règles conservées :
 - clips : 12 items max, TTL 10 min ;
 - spin de roue : TTL 60 s ; event de test : TTL 30 s ;
 - heartbeat : hors ligne après 30 s, oubli d’un overlay après 10 min, 40 overlays max par room ;
-- déduplication : un même `id` d’event (clip, spin, test) n’est enregistré qu’une fois ; un état plus ancien (`at`) n’écrase pas un plus récent.
+- déduplication : un même `id` d’event (clip, spin, test) n’est enregistré qu’une fois ; un état plus ancien (`at`) n’écrase pas un plus récent ;
+- écritures atomiques : `UPDATE … WHERE at < incoming` puis `INSERT`, avec retry de l’`UPDATE` si l’insert perd la course (`P2002`) ;
+- suppressions d’expiry : `DELETE` conditionné par `roomKey` + `eventId` + `at` lus, puis relecture — un GET ne peut plus effacer un event plus récent.
 
-Les contrats HTTP des overlays OBS, de `/remote` et des routes admin restent inchangés. Les POST acceptent en plus un `id` / `at` optionnels pour la déduplication.
+Les contrats HTTP des overlays OBS, de `/remote` et des routes admin restent inchangés. Les POST acceptent en plus un `id` / `at` optionnels pour la déduplication. Les champs `degraded` / `reason` ajoutés en cas de migration absente sont ignorés par les polls OBS existants.
 
-Tant que la migration live n’est pas appliquée, le code retombe temporairement sur le store mémoire du process (comportement d’avant). Après `prisma migrate deploy`, Prisma est la source de vérité.
+Tant que la migration live n’est pas appliquée **et** que le client Prisma expose les modèles `Live*` :
+- `GET` live répond **200** avec le payload vide habituel **plus** `degraded: true` et `reason: "live-migration-missing"` (les overlays OBS qui ignorent les champs extra conservent le dernier UI, sans prétendre que le live est fiable) ;
+- `POST` live répond **503** `{ error: "live-degraded", degraded: true, reason: "live-migration-missing" }` — pas de repli mémoire process en serverless.
+
+Le repli mémoire reste réservé aux tests unitaires dont le mock Prisma n’expose pas les modèles live. Après `prisma migrate deploy`, Prisma est la source de vérité.
 
 Le singleton Prisma (`lib/prisma.ts`) reste sur `globalThis` uniquement pour réutiliser le client, pas pour l’état live.
+
+### Coût poll / écriture
+
+- `GET` clips et heartbeat : lecture seule (filtre TTL / stale en mémoire de requête, sans `DELETE`).
+- `GET` hype et GSI : lecture seule.
+- `GET` wheel / test : lecture, plus un `DELETE` conditionnel seulement si l’event lu est expiré.
+- Prune clips (TTL + max 12) et prune heartbeat : uniquement sur `POST`.
+
+### Recette PostgreSQL jetable
+
+Les tests Prisma factices ne suffisent pas. Sur une base **locale** uniquement :
+
+```bash
+export DATABASE_URL="postgresql://coopstream:coopstream@127.0.0.1:5432/coopstream_recipe"
+npm run test:live-pg-recipe
+```
+
+La recette refuse tout hôte non local. Les migrations du dépôt référencent les tables Better Auth sans les créer, et `migrate deploy` refuse une base déjà peuplée sans historique Prisma : la recette amorce `user` / `session` / `account` / `verification`, puis exécute les fichiers SQL de migration. Parcours « fresh » : toutes les migrations, dont live. Parcours « existing » : schéma d’avant, contrôle que `LiveHypeState` est absent, puis migration live. Deux process Node indépendants (plus un troisième client de contrôle) exécutent des écritures vraiment concurrentes : events hors ordre, doublons, expiry + nouvel event simultané.
 
 ### Migration live (production) — ne pas lancer depuis la CI de cette PR
 

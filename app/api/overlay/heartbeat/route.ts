@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { parseWheelStatus, sanitizeOverlayId } from "@/lib/overlay/heartbeat"
 import { getHeartbeatStatus, recordHeartbeat } from "@/lib/overlay/heartbeat-server"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 const EMPTY_STATUS = {
   connected: false,
@@ -28,11 +29,8 @@ export async function POST(req: NextRequest) {
       sanitizeOverlayId(body.overlay),
       parseWheelStatus(body.wheel),
     )
-  } catch {
-    return NextResponse.json(
-      { error: "DB indisponible (migrations manquantes ?)" },
-      { status: 503 },
-    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
   }
   return NextResponse.json({ ok: true })
 }
@@ -43,9 +41,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(await getHeartbeatStatus(scopeKey), {
       headers: { "Cache-Control": "no-store" },
     })
-  } catch {
-    return NextResponse.json(
+  } catch (error) {
+    return liveReadErrorResponse(
       { ...EMPTY_STATUS, serverTime: Date.now() },
+      error,
       { headers: { "Cache-Control": "no-store" } },
     )
   }

@@ -1,9 +1,16 @@
 import { prisma } from "@/lib/prisma"
-import { hasPrismaLiveDelegates, isMissingLiveSchema } from "@/lib/live/errors"
+import {
+  hasPrismaLiveDelegates,
+  isLiveSchemaMissingError,
+  isMissingLiveSchema,
+  LiveSchemaMissingError,
+} from "@/lib/live/errors"
 
 /**
- * Persistance Prisma partagée. Repli mémoire uniquement si le client de test
- * n’expose pas les modèles live, ou si la migration n’est pas encore appliquée.
+ * Persistance Prisma partagée.
+ * Les tests unitaires sans modèles live restent en mémoire.
+ * En runtime réel, une migration absente lève LiveSchemaMissingError :
+ * on ne prétend pas que le live est fiable via un repli mémoire serverless.
  */
 export async function withLiveStore<T>(
   prismaOp: () => Promise<T>,
@@ -15,8 +22,8 @@ export async function withLiveStore<T>(
   try {
     return await prismaOp()
   } catch (error) {
-    if (isMissingLiveSchema(error)) {
-      return memoryOp()
+    if (isMissingLiveSchema(error) || isLiveSchemaMissingError(error)) {
+      throw new LiveSchemaMissingError()
     }
     throw error
   }

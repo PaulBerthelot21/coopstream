@@ -9,6 +9,7 @@ import {
   getWheelSpinEvent,
   setWheelSpinEvent,
 } from "@/lib/overlay/wheel-spin-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 /** Réutilise l'event client (BroadcastChannel) pour éviter un 2e tirage via le poll. */
 function resolveSpinEvent(body: {
@@ -62,11 +63,8 @@ export async function POST(req: NextRequest) {
   const event = resolveSpinEvent(body)
   try {
     await setWheelSpinEvent(room.key, event)
-  } catch {
-    return NextResponse.json(
-      { error: "DB indisponible (migrations manquantes ?)" },
-      { status: 503 },
-    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
   }
 
   return NextResponse.json({ ok: true, event })
@@ -84,7 +82,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ event: null })
     }
     return NextResponse.json({ event })
-  } catch {
-    return NextResponse.json({ event: null })
+  } catch (error) {
+    return liveReadErrorResponse({ event: null }, error)
   }
 }

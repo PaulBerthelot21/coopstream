@@ -1,6 +1,7 @@
 import type { HypeModeState } from "@/lib/overlay/hype-mode"
-import { prisma } from "@/lib/prisma"
+import { writeIfNewer } from "@/lib/live/conditional-write"
 import { fromMs, toMs, withLiveStore } from "@/lib/live/with-store"
+import { prisma } from "@/lib/prisma"
 
 type Store = {
   byKey: Map<string, HypeModeState>
@@ -30,20 +31,22 @@ function memoryGet(scopeKey: string): HypeModeState | null {
 export async function setHypeMode(scopeKey: string, state: HypeModeState) {
   await withLiveStore(
     async () => {
-      const existing = await prisma.liveHypeState.findUnique({
-        where: { roomKey: scopeKey },
-      })
-      if (existing && toMs(existing.at) > state.at) return
-      await prisma.liveHypeState.upsert({
-        where: { roomKey: scopeKey },
-        create: {
-          roomKey: scopeKey,
-          enabled: state.enabled,
-          at: fromMs(state.at),
+      await writeIfNewer({
+        update: async () => {
+          const result = await prisma.liveHypeState.updateMany({
+            where: { roomKey: scopeKey, at: { lt: fromMs(state.at) } },
+            data: { enabled: state.enabled, at: fromMs(state.at) },
+          })
+          return result.count
         },
-        update: {
-          enabled: state.enabled,
-          at: fromMs(state.at),
+        create: async () => {
+          await prisma.liveHypeState.create({
+            data: {
+              roomKey: scopeKey,
+              enabled: state.enabled,
+              at: fromMs(state.at),
+            },
+          })
         },
       })
     },

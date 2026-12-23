@@ -53,6 +53,10 @@ function matches(row: Row, where: Where): boolean {
         if (!(cond.in as unknown[]).includes(row[key])) return false
         continue
       }
+      if ("not" in cond) {
+        if (row[key] === cond.not) return false
+        continue
+      }
       if ("lt" in cond || "gte" in cond) {
         const actual = asDate(row[key])
         if (actual == null) return false
@@ -108,19 +112,17 @@ export function createFakeLivePrisma() {
     liveHypeState: {
       findUnique: async ({ where }: { where: { roomKey: string } }) =>
         db().hype.get(where.roomKey) ?? null,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { roomKey: string }
-        create: Row
-        update: Row
-      }) => {
-        const existing = db().hype.get(where.roomKey)
-        const next = existing ? { ...existing, ...update } : { ...create }
-        db().hype.set(where.roomKey, next)
-        return next
+      create: async ({ data }: { data: Row }) => {
+        const key = String(data.roomKey)
+        if (db().hype.has(key)) throw uniqueError()
+        db().hype.set(key, { ...data })
+        return db().hype.get(key)
+      },
+      updateMany: async ({ where, data }: { where?: Where; data: Row }) => {
+        const row = db().hype.get(String((where as { roomKey?: string })?.roomKey ?? ""))
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().hype.set(String(row.roomKey), { ...row, ...data })
+        return { count: 1 }
       },
     },
     liveClip: {
@@ -158,19 +160,17 @@ export function createFakeLivePrisma() {
     liveWheelSpin: {
       findUnique: async ({ where }: { where: { roomKey: string } }) =>
         db().wheel.get(where.roomKey) ?? null,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { roomKey: string }
-        create: Row
-        update: Row
-      }) => {
-        const existing = db().wheel.get(where.roomKey)
-        const next = existing ? { ...existing, ...update } : { ...create }
-        db().wheel.set(where.roomKey, next)
-        return next
+      create: async ({ data }: { data: Row }) => {
+        const key = String(data.roomKey)
+        if (db().wheel.has(key)) throw uniqueError()
+        db().wheel.set(key, { ...data })
+        return db().wheel.get(key)
+      },
+      updateMany: async ({ where, data }: { where?: Where; data: Row }) => {
+        const row = db().wheel.get(String((where as { roomKey?: string })?.roomKey ?? ""))
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().wheel.set(String(row.roomKey), { ...row, ...data })
+        return { count: 1 }
       },
       deleteMany: async ({ where }: { where?: Where } = {}) => {
         if (!where || Object.keys(where).length === 0) {
@@ -179,26 +179,26 @@ export function createFakeLivePrisma() {
           return { count }
         }
         const key = String((where as { roomKey?: string }).roomKey ?? "")
-        const had = db().wheel.delete(key)
-        return { count: had ? 1 : 0 }
+        const row = db().wheel.get(key)
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().wheel.delete(key)
+        return { count: 1 }
       },
     },
     liveGsiSnapshot: {
       findUnique: async ({ where }: { where: { roomKey: string } }) =>
         db().gsi.get(where.roomKey) ?? null,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { roomKey: string }
-        create: Row
-        update: Row
-      }) => {
-        const existing = db().gsi.get(where.roomKey)
-        const next = existing ? { ...existing, ...update } : { ...create }
-        db().gsi.set(where.roomKey, next)
-        return next
+      create: async ({ data }: { data: Row }) => {
+        const key = String(data.roomKey)
+        if (db().gsi.has(key)) throw uniqueError()
+        db().gsi.set(key, { ...data })
+        return db().gsi.get(key)
+      },
+      updateMany: async ({ where, data }: { where?: Where; data: Row }) => {
+        const row = db().gsi.get(String((where as { roomKey?: string })?.roomKey ?? ""))
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().gsi.set(String(row.roomKey), { ...row, ...data })
+        return { count: 1 }
       },
     },
     liveOverlayHeartbeat: {
@@ -218,27 +218,27 @@ export function createFakeLivePrisma() {
         db().overlays.filter((row) => matches(row, where)),
       count: async ({ where }: { where?: Where }) =>
         db().overlays.filter((row) => matches(row, where)).length,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { roomKey_overlay: { roomKey: string; overlay: string } }
-        create: Row
-        update: Row
-      }) => {
-        const { roomKey, overlay } = where.roomKey_overlay
-        const idx = db().overlays.findIndex(
-          (row) => row.roomKey === roomKey && row.overlay === overlay,
-        )
-        if (idx >= 0) {
-          db().overlays[idx] = { ...db().overlays[idx], ...update }
-          return db().overlays[idx]
+      create: async ({ data }: { data: Row }) => {
+        if (
+          db().overlays.some(
+            (row) => row.roomKey === data.roomKey && row.overlay === data.overlay,
+          )
+        ) {
+          throw uniqueError()
         }
         db().overlaySeq += 1
-        const row = { id: `hb-${db().overlaySeq}`, ...create }
+        const row = { id: `hb-${db().overlaySeq}`, ...data }
         db().overlays.push(row)
         return row
+      },
+      updateMany: async ({ where, data }: { where?: Where; data: Row }) => {
+        let count = 0
+        db().overlays = db().overlays.map((row) => {
+          if (!matches(row, where)) return row
+          count += 1
+          return { ...row, ...data }
+        })
+        return { count }
       },
       deleteMany: async ({ where }: { where?: Where } = {}) => {
         const before = db().overlays.length
@@ -249,19 +249,17 @@ export function createFakeLivePrisma() {
     liveWheelHeartbeat: {
       findUnique: async ({ where }: { where: { roomKey: string } }) =>
         db().wheelHb.get(where.roomKey) ?? null,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { roomKey: string }
-        create: Row
-        update: Row
-      }) => {
-        const existing = db().wheelHb.get(where.roomKey)
-        const next = existing ? { ...existing, ...update } : { ...create }
-        db().wheelHb.set(where.roomKey, next)
-        return next
+      create: async ({ data }: { data: Row }) => {
+        const key = String(data.roomKey)
+        if (db().wheelHb.has(key)) throw uniqueError()
+        db().wheelHb.set(key, { ...data })
+        return db().wheelHb.get(key)
+      },
+      updateMany: async ({ where, data }: { where?: Where; data: Row }) => {
+        const row = db().wheelHb.get(String((where as { roomKey?: string })?.roomKey ?? ""))
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().wheelHb.set(String(row.roomKey), { ...row, ...data })
+        return { count: 1 }
       },
       deleteMany: async ({ where }: { where?: Where } = {}) => {
         if (!where || Object.keys(where).length === 0) {
@@ -270,26 +268,26 @@ export function createFakeLivePrisma() {
           return { count }
         }
         const key = String((where as { roomKey?: string }).roomKey ?? "")
-        const had = db().wheelHb.delete(key)
-        return { count: had ? 1 : 0 }
+        const row = db().wheelHb.get(key)
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().wheelHb.delete(key)
+        return { count: 1 }
       },
     },
     liveTestEvent: {
       findUnique: async ({ where }: { where: { roomKey: string } }) =>
         db().test.get(where.roomKey) ?? null,
-      upsert: async ({
-        where,
-        create,
-        update,
-      }: {
-        where: { roomKey: string }
-        create: Row
-        update: Row
-      }) => {
-        const existing = db().test.get(where.roomKey)
-        const next = existing ? { ...existing, ...update } : { ...create }
-        db().test.set(where.roomKey, next)
-        return next
+      create: async ({ data }: { data: Row }) => {
+        const key = String(data.roomKey)
+        if (db().test.has(key)) throw uniqueError()
+        db().test.set(key, { ...data })
+        return db().test.get(key)
+      },
+      updateMany: async ({ where, data }: { where?: Where; data: Row }) => {
+        const row = db().test.get(String((where as { roomKey?: string })?.roomKey ?? ""))
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().test.set(String(row.roomKey), { ...row, ...data })
+        return { count: 1 }
       },
       deleteMany: async ({ where }: { where?: Where } = {}) => {
         if (!where || Object.keys(where).length === 0) {
@@ -298,8 +296,10 @@ export function createFakeLivePrisma() {
           return { count }
         }
         const key = String((where as { roomKey?: string }).roomKey ?? "")
-        const had = db().test.delete(key)
-        return { count: had ? 1 : 0 }
+        const row = db().test.get(key)
+        if (!row || !matches(row, where)) return { count: 0 }
+        db().test.delete(key)
+        return { count: 1 }
       },
     },
   }

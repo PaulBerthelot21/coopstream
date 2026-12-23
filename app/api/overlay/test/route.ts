@@ -10,6 +10,7 @@ import {
   getOverlayTestEvent,
   setOverlayTestEvent,
 } from "@/lib/overlay/test-events-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 function resolveTestEvent(
   kind: OverlayTestEvent["kind"],
@@ -49,11 +50,8 @@ export async function POST(req: NextRequest) {
   const event = resolveTestEvent(kind, body)
   try {
     await setOverlayTestEvent(room.key, event)
-  } catch {
-    return NextResponse.json(
-      { error: "DB indisponible (migrations manquantes ?)" },
-      { status: 503 },
-    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
   }
 
   return NextResponse.json({ ok: true, event })
@@ -75,7 +73,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ event: null })
     }
     return NextResponse.json({ event })
-  } catch {
-    return NextResponse.json({ event: null })
+  } catch (error) {
+    return liveReadErrorResponse({ event: null }, error)
   }
 }

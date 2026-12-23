@@ -1,4 +1,5 @@
 import type { WheelSpinEvent } from "@/lib/overlay/wheel-spin"
+import { writeIfNewer } from "@/lib/live/conditional-write"
 import { fromMs, toMs, withLiveStore } from "@/lib/live/with-store"
 import { prisma } from "@/lib/prisma"
 
@@ -48,30 +49,40 @@ function toEvent(row: {
   }
 }
 
+function isFresh(at: Date, now: number) {
+  return now - toMs(at) <= WHEEL_SPIN_TTL_MS
+}
+
 export async function setWheelSpinEvent(scopeKey: string, event: WheelSpinEvent) {
   await withLiveStore(
     async () => {
-      const existing = await prisma.liveWheelSpin.findUnique({
-        where: { roomKey: scopeKey },
-      })
-      if (existing) {
-        if (existing.eventId === event.id) return
-        if (toMs(existing.at) > event.at) return
-      }
-      await prisma.liveWheelSpin.upsert({
-        where: { roomKey: scopeKey },
-        create: {
-          roomKey: scopeKey,
-          eventId: event.id,
-          at: fromMs(event.at),
-          reason: event.reason ?? null,
-          displayName: event.displayName ?? null,
+      await writeIfNewer({
+        update: async () => {
+          const result = await prisma.liveWheelSpin.updateMany({
+            where: {
+              roomKey: scopeKey,
+              eventId: { not: event.id },
+              at: { lt: fromMs(event.at) },
+            },
+            data: {
+              eventId: event.id,
+              at: fromMs(event.at),
+              reason: event.reason ?? null,
+              displayName: event.displayName ?? null,
+            },
+          })
+          return result.count
         },
-        update: {
-          eventId: event.id,
-          at: fromMs(event.at),
-          reason: event.reason ?? null,
-          displayName: event.displayName ?? null,
+        create: async () => {
+          await prisma.liveWheelSpin.create({
+            data: {
+              roomKey: scopeKey,
+              eventId: event.id,
+              at: fromMs(event.at),
+              reason: event.reason ?? null,
+              displayName: event.displayName ?? null,
+            },
+          })
         },
       })
     },
@@ -84,15 +95,26 @@ export async function getWheelSpinEvent(
 ): Promise<WheelSpinEvent | null> {
   return withLiveStore(
     async () => {
+      const now = Date.now()
       const row = await prisma.liveWheelSpin.findUnique({
         where: { roomKey: scopeKey },
       })
       if (!row) return null
-      if (Date.now() - toMs(row.at) > WHEEL_SPIN_TTL_MS) {
-        await prisma.liveWheelSpin.deleteMany({ where: { roomKey: scopeKey } })
-        return null
-      }
-      return toEvent(row)
+      if (isFresh(row.at, now)) return toEvent(row)
+
+      await prisma.liveWheelSpin.deleteMany({
+        where: {
+          roomKey: scopeKey,
+          eventId: row.eventId,
+          at: row.at,
+        },
+      })
+
+      const current = await prisma.liveWheelSpin.findUnique({
+        where: { roomKey: scopeKey },
+      })
+      if (!current || !isFresh(current.at, Date.now())) return null
+      return toEvent(current)
     },
     () => memoryGet(scopeKey),
   )

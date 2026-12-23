@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClipItem, type ClipItem } from "@/lib/overlay/clips"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { listClipItems, pushClipItem } from "@/lib/overlay/clips-server"
+import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
 
 function isHttpUrl(value: string) {
   try {
@@ -38,8 +39,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       items: scopeKey ? await listClipItems(scopeKey) : [],
     })
-  } catch {
-    return NextResponse.json({ items: [] })
+  } catch (error) {
+    return liveReadErrorResponse({ items: [] }, error)
   }
 }
 
@@ -77,10 +78,7 @@ export async function POST(req: NextRequest) {
   try {
     const items = await pushClipItem(room.key, item)
     return NextResponse.json({ ok: true, item, items })
-  } catch {
-    return NextResponse.json(
-      { error: "DB indisponible (migrations manquantes ?)" },
-      { status: 503 },
-    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
   }
 }

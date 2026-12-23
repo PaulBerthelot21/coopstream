@@ -8,6 +8,7 @@ import {
   readKeyFromSearchParams,
   requireRoomKey,
 } from "@/lib/overlay/room-auth"
+import { liveWriteErrorResponse } from "@/lib/live/http"
 
 export const runtime = "nodejs"
 
@@ -45,11 +46,8 @@ export async function POST(req: NextRequest) {
   const snapshot = parseCs2GsiPayload(body)
   try {
     await setCs2Snapshot(room.key, snapshot)
-  } catch {
-    return NextResponse.json(
-      { error: "DB indisponible (migrations manquantes ?)" },
-      { status: 503 },
-    )
+  } catch (error) {
+    return liveWriteErrorResponse(error)
   }
   return NextResponse.json({ ok: true, snapshot })
 }

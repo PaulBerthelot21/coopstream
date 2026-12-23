@@ -1,4 +1,5 @@
 import type { Cs2GsiSnapshot } from "@/lib/gsi/types"
+import { writeIfNewer } from "@/lib/live/conditional-write"
 import { fromMs, toMs, withLiveStore } from "@/lib/live/with-store"
 import { prisma } from "@/lib/prisma"
 
@@ -37,20 +38,22 @@ export async function setCs2Snapshot(
 ) {
   await withLiveStore(
     async () => {
-      const existing = await prisma.liveGsiSnapshot.findUnique({
-        where: { roomKey: coopstreamKey },
-      })
-      if (existing && toMs(existing.at) > snapshot.at) return
-      await prisma.liveGsiSnapshot.upsert({
-        where: { roomKey: coopstreamKey },
-        create: {
-          roomKey: coopstreamKey,
-          payload: snapshot,
-          at: fromMs(snapshot.at),
+      await writeIfNewer({
+        update: async () => {
+          const result = await prisma.liveGsiSnapshot.updateMany({
+            where: { roomKey: coopstreamKey, at: { lt: fromMs(snapshot.at) } },
+            data: { payload: snapshot, at: fromMs(snapshot.at) },
+          })
+          return result.count
         },
-        update: {
-          payload: snapshot,
-          at: fromMs(snapshot.at),
+        create: async () => {
+          await prisma.liveGsiSnapshot.create({
+            data: {
+              roomKey: coopstreamKey,
+              payload: snapshot,
+              at: fromMs(snapshot.at),
+            },
+          })
         },
       })
     },

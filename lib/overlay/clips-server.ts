@@ -76,9 +76,9 @@ async function prunePrisma(scopeKey: string, now: number) {
 }
 
 async function listPrisma(scopeKey: string): Promise<ClipItem[]> {
-  await prunePrisma(scopeKey, Date.now())
+  const cutoff = fromMs(Date.now() - CLIPS_TTL_MS)
   const rows = await prisma.liveClip.findMany({
-    where: { roomKey: scopeKey },
+    where: { roomKey: scopeKey, at: { gte: cutoff } },
     orderBy: { at: "desc" },
     take: CLIPS_MAX_ITEMS,
   })
@@ -105,6 +105,7 @@ export async function pushClipItem(
       } catch (error) {
         if (!isUniqueConstraint(error)) throw error
       }
+      await prunePrisma(scopeKey, Date.now())
       return listPrisma(scopeKey)
     },
     () => memoryPush(scopeKey, item),

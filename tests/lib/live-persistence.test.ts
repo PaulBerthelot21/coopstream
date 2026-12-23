@@ -148,6 +148,30 @@ describe("persistance live Prisma", () => {
     )
   })
 
+  it("ignore un état plus ancien arrivé après un plus récent", async () => {
+    const newer = 1_800_000_000_000
+    await postHype(
+      jsonPost("http://localhost/api/overlay/hype", {
+        enabled: true,
+        coopstreamKey: "room-a",
+        at: newer,
+      }),
+    )
+    await postHype(
+      jsonPost("http://localhost/api/overlay/hype", {
+        enabled: false,
+        coopstreamKey: "room-a",
+        at: newer - 10_000,
+      }),
+    )
+    const res = await getHype(
+      new NextRequest("http://localhost/api/overlay/hype?coopstreamKey=room-a"),
+    )
+    expect(((await res.json()) as { state: { enabled: boolean; at: number } }).state).toEqual(
+      { enabled: true, at: newer },
+    )
+  })
+
   it("isole deux rooms distinctes", async () => {
     await postHype(
       jsonPost("http://localhost/api/overlay/hype", {
