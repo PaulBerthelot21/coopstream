@@ -35,4 +35,16 @@ describe("buildObsExport", () => {
     expect(payload.sources[0]?.url).toContain("coopstreamKey=room-promo")
     expect(payload.sources[0]?.url).toContain("/overlay-promo")
   })
+
+  it("exporte /overlay-regie-toast avec la taille toast", () => {
+    const payload = buildObsExport({
+      origin: "https://coopstream.example",
+      overlays: [{ href: "/overlay-regie-toast", title: "Toast régie" }],
+      coopstreamKey: "room-regie",
+      channel: "bryan",
+    })
+    expect(payload.sources[0]?.width).toBe(420)
+    expect(payload.sources[0]?.height).toBe(180)
+    expect(payload.sources[0]?.url).toContain("coopstreamKey=room-regie")
+  })
 })

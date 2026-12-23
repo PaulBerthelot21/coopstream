@@ -4,6 +4,7 @@ import { parseWheelStatus, sanitizeOverlayId } from "@/lib/overlay/heartbeat"
 import { getHeartbeatStatus, recordHeartbeat } from "@/lib/overlay/heartbeat-server"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { liveReadErrorResponse, liveWriteErrorResponse } from "@/lib/live/http"
+import { tickRoom } from "@/lib/regie/engine"
 
 const EMPTY_STATUS = {
   connected: false,
@@ -32,6 +33,13 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     return liveWriteErrorResponse(error)
   }
+
+  try {
+    await tickRoom(room.key)
+  } catch {
+    // La régie ne doit pas faire échouer le heartbeat overlay.
+  }
+
   return NextResponse.json({ ok: true })
 }
 

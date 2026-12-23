@@ -1,6 +1,7 @@
 export const workspaces = [
   { href: "/admin", label: "Live", links: [
     { href: "/admin", label: "Vue d’ensemble" },
+    { href: "/admin/regie", label: "Régie live" },
     { href: "/admin/follower-goal", label: "Objectifs" },
     { href: "/admin/wheel", label: "Roue" },
     { href: "/admin/challenges", label: "Défis" },

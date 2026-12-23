@@ -60,7 +60,21 @@ Au build Vercel, `DATABASE_URL` n’est pas toujours injectée (un fallback loca
 - Roue channel points : reward Twitch dont le titre contient `roue` / `wheel` / `défi`
 - Boucle gage : un tirage de la roue passe le gage en « à faire » (un seul en attente par room, pas de nouveau tirage tant qu'il n'est pas traité). « Fait » / « Annuler » depuis `/remote` ou `/admin/challenges` ; l'état s'affiche dans `/overlay-defi-carrousel`. API : `/api/coopstream/rooms/<key>/wheel-items/gage` (migration `add_wheel_gage_status` à appliquer).
 - Wall de clips : `/overlay-clips-wall` (envoi depuis `/remote`)
+- Régie live : `/admin/regie` (Twitch ON/OFF, chrono, catégorie, santé overlays, événements). Overlay toast : `/overlay-regie-toast?coopstreamKey=...`
 - Export OBS : bouton **Export OBS** dans `/overlay`
+
+### Régie live et simulation
+
+La détection Twitch passe par EventSub `stream.online` / `stream.offline` (overlay OBS ou admin). Après une reconnexion EventSub, le serveur réconcilie avec Helix (`started_at`, catégorie). Les événements programmés s’exécutent côté serveur (heartbeat overlay / poll toast), même si `/admin/regie` est fermé. Chaque instance a un id unique `session:event`. Un toast trop tardif (au-delà de sa durée) n’est pas affiché.
+
+**Simulation (sans live Twitch)** — utile pour Bryan comme pour un test local :
+
+1. Appliquer la migration `20261223140000_add_regie_live_tables` sur la base **locale** (`npm run prisma:migrate:deploy`). Ne pas migrer la prod depuis cette PR.
+2. Ouvrir `/admin/regie`, cliquer **Démarrer simulation**.
+3. Programmer un toast (ex. `00:00:05`), ouvrir `/overlay-regie-toast?coopstreamKey=...`.
+4. Le toast part tout seul à l’offset, avec accusé overlay. **Arrêter simulation** clôt la session.
+
+Chaque compte Twitch pilote **sa** room : Bryan peut streamer sans que Paul soit connecté.
 ### Sécurité des routes live
 
 Les POST `/api/overlay/{hype,clips,wheel-spin,test}` et `/api/gsi/ingest` exigent une `coopstreamKey` valide (room Prisma existante), sinon 401. Les events sont stockés uniquement par key (plus de scope `global`) ; les GET de poll prennent `?coopstreamKey=` et renvoient vide sans key.
@@ -152,6 +166,8 @@ npm run prisma:migrate:deploy
 ```
 
 Vérifier que `20261223120000_add_live_state_tables` est appliquée (tables `LiveHypeState`, `LiveClip`, `LiveWheelSpin`, `LiveGsiSnapshot`, `LiveOverlayHeartbeat`, `LiveWheelHeartbeat`, `LiveTestEvent`). Un second `migrate deploy` doit être idempotent.
+
+La régie live ajoute `20261223140000_add_regie_live_tables` (`LiveStreamSession`, `LiveRegieTemplate`, `LiveRegieEvent`, `LiveRegieRuntime`). À appliquer explicitement après merge, jamais depuis cette PR, et jamais coller `DATABASE_URL`.
 
 ### Rollback live
 

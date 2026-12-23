@@ -170,6 +170,14 @@ const OVERLAYS: OverlayDef[] = [
     group: "live",
   },
   {
+    href: "/overlay-regie-toast",
+    title: "Toast régie",
+    description:
+      "Toast programmé depuis la régie live (offset depuis le début du stream).",
+    hint: "Requiert `coopstreamKey`. Optionnel : `channel` pour EventSub stream.online/offline. OBS ~420 × 180.",
+    group: "live",
+  },
+  {
     href: "/overlay-promo",
     title: "Promo CTA",
     description:
@@ -222,6 +230,7 @@ const CHANNEL_OVERLAY_HREFS = new Set([
   "/overlay-new-follower",
   "/overlay-new-sub",
   "/overlay-new-raid",
+  "/overlay-regie-toast",
   "/overlay-scene-chat",
 ])
 
@@ -404,6 +413,7 @@ export function OverlaySelector({
           href === "/overlay-defi-carrousel" ||
           href === "/overlay-follower-goal" ||
           href === "/overlay-promo" ||
+          href === "/overlay-regie-toast" ||
           href === "/overlay-wheel-texte" ||
           href === "/overlay-last-follower" ||
           href === "/overlay-new-follower" ||
@@ -433,6 +443,7 @@ export function OverlaySelector({
           href === "/overlay-new-follower" ||
           href === "/overlay-new-sub" ||
           href === "/overlay-new-raid" ||
+          href === "/overlay-regie-toast" ||
           href === "/overlay-wheel-texte" ||
           href === "/overlay-intro" ||
           href === "/overlay-outro" ||
