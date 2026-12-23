@@ -71,12 +71,55 @@ Les POST `/api/overlay/{hype,clips,wheel-spin,test}` et `/api/gsi/ingest` exigen
 - `/remote` interroge `GET /api/overlay/heartbeat?coopstreamKey=...` toutes les 5 s et affiche « Overlay connecté · dernier ping … » (hors ligne au-delà de 30 s sans ping).
 - Le ping transporte aussi l’état EventSub de la roue channel points (`connecting`, `subscribed`, `reconnecting`, `error`) : `/remote` affiche un toast d’avertissement en cas de reconnexion ou d’erreur, et l’overlay logge `[wheel] EventSub …` en console.
 
-### Limites de l’état live (en mémoire)
+### Persistance de l’état live (Prisma)
 
-Hype, clips, events de test, spins de roue, GSI CS2 et heartbeats sont stockés en mémoire du process Node (`globalThis`), indexés par `coopstreamKey` :
+Hype, clips, events de test, spins de roue, GSI CS2 et heartbeats sont persistés en PostgreSQL (tables `Live*`, migration `20261223120000_add_live_state_tables`), indexés par `coopstreamKey`. L’état survit aux redémarrages et est partagé entre instances serverless.
 
-- perdus à chaque redémarrage/déploiement (le hype repasse à off, le wall de clips est vide, l’état heartbeat repart de « aucun ping ») ;
-- non partagés entre instances : en serverless ou multi-instance (ex. Vercel), un POST et le GET suivant peuvent tomber sur des instances différentes. Prévoir un seul process (`next start`) ou une persistance externe (Prisma/Redis) pour ce mode de déploiement ;
-- clips : 12 items max, TTL 10 min.
+Règles conservées :
 
-Persistance Prisma de l’état live (hype on/off, clips récents) : non faite à ce stade.
+- isolation par room (`coopstreamKey`) ; pas de scope `global` ;
+- clips : 12 items max, TTL 10 min ;
+- spin de roue : TTL 60 s ; event de test : TTL 30 s ;
+- heartbeat : hors ligne après 30 s, oubli d’un overlay après 10 min, 40 overlays max par room ;
+- déduplication : un même `id` d’event (clip, spin, test) n’est enregistré qu’une fois ; un état plus ancien (`at`) n’écrase pas un plus récent.
+
+Les contrats HTTP des overlays OBS, de `/remote` et des routes admin restent inchangés. Les POST acceptent en plus un `id` / `at` optionnels pour la déduplication.
+
+Tant que la migration live n’est pas appliquée, le code retombe temporairement sur le store mémoire du process (comportement d’avant). Après `prisma migrate deploy`, Prisma est la source de vérité.
+
+Le singleton Prisma (`lib/prisma.ts`) reste sur `globalThis` uniquement pour réutiliser le client, pas pour l’état live.
+
+### Migration live (production) — ne pas lancer depuis la CI de cette PR
+
+`npm run build` ne fait que `prisma generate`. Après merge, appliquer **explicitement** sur la base cible (jamais coller `DATABASE_URL`) :
+
+```bash
+export DATABASE_URL="…"   # dashboard d’hébergement, shell local seulement
+npm run prisma:migrate:deploy
+```
+
+Vérifier que `20261223120000_add_live_state_tables` est appliquée (tables `LiveHypeState`, `LiveClip`, `LiveWheelSpin`, `LiveGsiSnapshot`, `LiveOverlayHeartbeat`, `LiveWheelHeartbeat`, `LiveTestEvent`).
+
+### Rollback live
+
+Si un rollback de schéma est nécessaire **après** cette migration (et seulement sur la base concernée, hors prod tant que non validé) :
+
+```sql
+ALTER TABLE "LiveTestEvent" DROP CONSTRAINT IF EXISTS "LiveTestEvent_roomKey_fkey";
+ALTER TABLE "LiveWheelHeartbeat" DROP CONSTRAINT IF EXISTS "LiveWheelHeartbeat_roomKey_fkey";
+ALTER TABLE "LiveOverlayHeartbeat" DROP CONSTRAINT IF EXISTS "LiveOverlayHeartbeat_roomKey_fkey";
+ALTER TABLE "LiveGsiSnapshot" DROP CONSTRAINT IF EXISTS "LiveGsiSnapshot_roomKey_fkey";
+ALTER TABLE "LiveWheelSpin" DROP CONSTRAINT IF EXISTS "LiveWheelSpin_roomKey_fkey";
+ALTER TABLE "LiveClip" DROP CONSTRAINT IF EXISTS "LiveClip_roomKey_fkey";
+ALTER TABLE "LiveHypeState" DROP CONSTRAINT IF EXISTS "LiveHypeState_roomKey_fkey";
+DROP TABLE IF EXISTS "LiveTestEvent";
+DROP TABLE IF EXISTS "LiveWheelHeartbeat";
+DROP TABLE IF EXISTS "LiveOverlayHeartbeat";
+DROP TABLE IF EXISTS "LiveGsiSnapshot";
+DROP TABLE IF EXISTS "LiveWheelSpin";
+DROP TABLE IF EXISTS "LiveClip";
+DROP TABLE IF EXISTS "LiveHypeState";
+DELETE FROM "_prisma_migrations" WHERE migration_name = '20261223120000_add_live_state_tables';
+```
+
+Puis redéployer le commit précédent. L’état live de ces tables est perdu ; rooms, challenges, gages et auth ne sont pas touchés.

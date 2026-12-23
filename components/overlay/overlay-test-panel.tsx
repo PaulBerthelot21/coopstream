@@ -60,6 +60,8 @@ export function OverlayTestPanel() {
             kind,
             displayName: event.displayName,
             coopstreamKey: roomKey,
+            id: event.id,
+            at: event.at,
           }),
         })
         if (!res.ok) {

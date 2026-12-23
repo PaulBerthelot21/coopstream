@@ -60,7 +60,14 @@ export async function POST(req: NextRequest) {
   if (!room.ok) return room.response
 
   const event = resolveSpinEvent(body)
-  setWheelSpinEvent(room.key, event)
+  try {
+    await setWheelSpinEvent(room.key, event)
+  } catch {
+    return NextResponse.json(
+      { error: "DB indisponible (migrations manquantes ?)" },
+      { status: 503 },
+    )
+  }
 
   return NextResponse.json({ ok: true, event })
 }
@@ -70,10 +77,14 @@ export async function GET(req: NextRequest) {
   if (!scopeKey) return NextResponse.json({ event: null })
   const sinceRaw = req.nextUrl.searchParams.get("since")
   const since = sinceRaw ? Number(sinceRaw) : 0
-  const event = getWheelSpinEvent(scopeKey)
-  if (!event) return NextResponse.json({ event: null })
-  if (Number.isFinite(since) && event.at <= since) {
+  try {
+    const event = await getWheelSpinEvent(scopeKey)
+    if (!event) return NextResponse.json({ event: null })
+    if (Number.isFinite(since) && event.at <= since) {
+      return NextResponse.json({ event: null })
+    }
+    return NextResponse.json({ event })
+  } catch {
     return NextResponse.json({ event: null })
   }
-  return NextResponse.json({ event })
 }

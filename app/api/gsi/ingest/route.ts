@@ -43,6 +43,13 @@ export async function POST(req: NextRequest) {
   if (!room.ok) return room.response
 
   const snapshot = parseCs2GsiPayload(body)
-  setCs2Snapshot(room.key, snapshot)
+  try {
+    await setCs2Snapshot(room.key, snapshot)
+  } catch {
+    return NextResponse.json(
+      { error: "DB indisponible (migrations manquantes ?)" },
+      { status: 503 },
+    )
+  }
   return NextResponse.json({ ok: true, snapshot })
 }

@@ -7,9 +7,16 @@ export const runtime = "nodejs"
 
 export async function GET(req: NextRequest) {
   const coopstreamKey = readKeyFromSearchParams(req)
-  const snapshot = coopstreamKey ? getCs2Snapshot(coopstreamKey) : null
-  return NextResponse.json(
-    { snapshot },
-    { headers: { "Cache-Control": "no-store" } },
-  )
+  try {
+    const snapshot = coopstreamKey ? await getCs2Snapshot(coopstreamKey) : null
+    return NextResponse.json(
+      { snapshot },
+      { headers: { "Cache-Control": "no-store" } },
+    )
+  } catch {
+    return NextResponse.json(
+      { snapshot: null },
+      { headers: { "Cache-Control": "no-store" } },
+    )
+  }
 }
