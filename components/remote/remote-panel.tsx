@@ -127,6 +127,8 @@ export function RemotePanel({
             kind,
             displayName: event.displayName,
             coopstreamKey: roomKey,
+            id: event.id,
+            at: event.at,
           }),
         })
         if (!res.ok) {
@@ -224,6 +226,8 @@ export function RemotePanel({
           url: item.url,
           caption: item.caption,
           from: item.from,
+          id: item.id,
+          at: item.at,
         }),
       })
       if (!res.ok) {

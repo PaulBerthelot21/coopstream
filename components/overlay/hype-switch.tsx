@@ -52,7 +52,7 @@ export function HypeSwitch() {
       const res = await fetch("/api/overlay/hype", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: next, coopstreamKey }),
+        body: JSON.stringify({ enabled: next, coopstreamKey, at: state.at }),
       })
       if (!res.ok) {
         toast.error("Impossible d’activer le mode hype")

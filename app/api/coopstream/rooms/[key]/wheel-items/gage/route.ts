@@ -8,6 +8,7 @@ import {
 } from "@/lib/overlay/gage"
 import { prisma } from "@/lib/prisma"
 import { requireRoomKey } from "@/lib/overlay/room-auth"
+import { safeRecordJournalEvent } from "@/lib/regie/journal"
 
 type Row = {
   id: string
@@ -139,6 +140,12 @@ export async function POST(
         { status: 409 },
       )
     }
+
+    await safeRecordJournalEvent(authResult.key, {
+      id: `gage-${action}-${id ?? "pending"}-${Date.now()}`,
+      type: "gage",
+      payload: { action, id: id ?? null },
+    })
 
     return NextResponse.json({ ok: true, ...(await buildSnapshot(room.id)) })
   } catch {

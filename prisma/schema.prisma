@@ -53,6 +53,21 @@ model CoopStreamRoom {
   challenges CoopStreamChallenge[]
 
   wheelTextChallenges WheelTextChallenge[]
+
+  liveHype              LiveHypeState?
+  liveClips             LiveClip[]
+  liveWheelSpin         LiveWheelSpin?
+  liveGsiSnapshot       LiveGsiSnapshot?
+  liveOverlayHeartbeats LiveOverlayHeartbeat[]
+  liveWheelHeartbeat    LiveWheelHeartbeat?
+  liveTestEvent         LiveTestEvent?
+
+  liveStreamSessions LiveStreamSession[]
+  liveRegieTemplates LiveRegieTemplate[]
+  liveRegieEvents    LiveRegieEvent[]
+  liveRegieRuntime   LiveRegieRuntime?
+  liveTwitchMessages LiveTwitchMessage[]
+  liveJournalEvents  LiveJournalEvent[]
 }
 
 model CoopStreamChallenge {
@@ -100,6 +115,192 @@ model WheelTextChallenge {
 
   @@index([roomId])
   @@index([roomId, status])
+}
+
+/// État live partagé (hype, clips, roue, GSI, heartbeat, tests).
+/// Indexé par `coopstreamKey` pour survivre au serverless / redémarrage.
+
+model LiveHypeState {
+  roomKey String         @id
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  enabled Boolean
+  at      DateTime
+}
+
+model LiveClip {
+  id      String         @id @default(cuid())
+  roomKey String
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  clipId  String
+  url     String
+  caption String
+  from    String
+  at      DateTime
+
+  @@unique([roomKey, clipId])
+  @@index([roomKey, at])
+}
+
+model LiveWheelSpin {
+  roomKey     String         @id
+  room        CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventId     String
+  at          DateTime
+  reason      String?
+  displayName String?
+}
+
+model LiveGsiSnapshot {
+  roomKey String         @id
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  payload Json
+  at      DateTime
+}
+
+model LiveOverlayHeartbeat {
+  id         String         @id @default(cuid())
+  roomKey    String
+  room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  overlay    String
+  lastPingAt DateTime
+
+  @@unique([roomKey, overlay])
+  @@index([roomKey])
+}
+
+model LiveWheelHeartbeat {
+  roomKey String         @id
+  room    CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  status  String
+  at      DateTime
+}
+
+model LiveTestEvent {
+  roomKey     String         @id
+  room        CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventId     String
+  kind        String
+  displayName String
+  at          DateTime
+}
+
+/// Session live (Twitch ou simulation). `startedAt` ancre les offsets de la régie.
+model LiveStreamSession {
+  id               String         @id
+  roomKey          String
+  room             CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  source           String
+  twitchStreamId   String?
+  startedAt        DateTime
+  endedAt          DateTime?
+  status           String
+  category         String?
+  title            String?
+  eventsubStatus   String?
+  lastReconciledAt DateTime?
+  lastTwitchEventAt DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  events LiveRegieEvent[]
+
+  @@index([roomKey, status])
+  @@index([roomKey, twitchStreamId])
+}
+
+/// Événement préparé (indépendant d’une session) : offset depuis le début du live.
+model LiveRegieTemplate {
+  id         String         @id
+  roomKey    String
+  room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  templateId String
+  /// `twitch` ou `simulation` : les files ne se mélangent pas.
+  source     String         @default("twitch")
+  offsetMs   Int
+  toastType  String
+  title      String
+  message    String
+  durationMs Int
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([roomKey, source, templateId])
+  @@index([roomKey])
+}
+
+/// Instance d’un template pour une session. L’id est unique session+event.
+model LiveRegieEvent {
+  id         String            @id
+  roomKey    String
+  room       CoopStreamRoom    @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  sessionId  String
+  session    LiveStreamSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  templateId String
+  offsetMs   Int
+  toastType  String
+  title      String
+  message    String
+  durationMs Int
+  status     String
+  dueAt      DateTime
+  firedAt    DateTime?
+  queuedAt   DateTime?
+  playingAt  DateTime?
+  displayedAt DateTime?
+  ackedAt    DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@unique([sessionId, templateId])
+  @@index([roomKey, status])
+  @@index([sessionId, status])
+}
+
+/// Runtime régie par room : EventSub, throttle Helix.
+model LiveRegieRuntime {
+  roomKey                   String         @id
+  room                      CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventsubStatus            String?
+  lastHelixAt               DateTime?
+  lastEventsubAt            DateTime?
+  lastKeepaliveAt           DateTime?
+  eventsubSessionId         String?
+  keepaliveTimeoutSec       Int?
+  subscriptionsOk           Boolean?
+  lastSubscriptionCheckAt   DateTime?
+  lastTwitchEventAt         DateTime?
+  updatedAt                 DateTime       @updatedAt
+}
+
+/// Déduplication durable des messages EventSub (webhook ou websocket).
+model LiveTwitchMessage {
+  id         String         @id
+  roomKey    String
+  room       CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  type       String
+  eventAt    DateTime
+  receivedAt DateTime       @default(now())
+
+  @@index([roomKey, eventAt])
+}
+
+/// Journal append-only du live, export JSON pour le dérush (hors Studio).
+model LiveJournalEvent {
+  roomKey   String
+  id        String
+  room      CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  sessionId String?
+  source    String
+  at        DateTime
+  offsetMs  Int
+  type      String
+  payload   Json
+  test      Boolean        @default(false)
+  createdAt DateTime       @default(now())
+
+  @@id([roomKey, id])
+  @@index([roomKey, at])
+  @@index([sessionId, at])
 }
 
 model User {
