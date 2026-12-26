@@ -274,7 +274,7 @@ export function ThumbnailStage({
           >
             {isSel && text?.kind === "text" && Boolean(text.paddingTop || text.paddingBottom || text.paddingX) && <div className="pointer-events-none absolute border border-dashed border-cyan-300/80 bg-cyan-300/5" style={{ top: `${Math.min(text.paddingTop ?? 0, r.h * THUMB_H) / (r.h * THUMB_H) * 100}%`, bottom: `${Math.min(text.paddingBottom ?? 0, r.h * THUMB_H) / (r.h * THUMB_H) * 100}%`, left: `${Math.min(text.paddingX ?? 0, r.w * THUMB_W / 2) / (r.w * THUMB_W) * 100}%`, right: `${Math.min(text.paddingX ?? 0, r.w * THUMB_W / 2) / (r.w * THUMB_W) * 100}%` }} />}
             <div
-              className={`pointer-events-none absolute left-1 top-1 max-w-[90%] truncate rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${isSel ? "" : "opacity-0 group-hover:opacity-100"}`}
+              className={`pointer-events-none absolute left-1 top-1 max-w-[90%] truncate rounded px-1.5 py-0.5 text-xs font-medium ${isSel ? "" : "opacity-0 group-hover:opacity-100"}`}
               style={{
                 background: isSel
                   ? item.accent || "var(--primary)"
@@ -283,7 +283,7 @@ export function ThumbnailStage({
               }}
             >
               {item.label}
-              {item.locked ? " · 🔒" : ""}
+              {item.locked ? " · verrouillé" : ""}
             </div>
 
             {isSel && !item.locked

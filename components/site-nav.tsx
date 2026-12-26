@@ -129,46 +129,33 @@ export function SiteNav() {
 
   return (
     <>
-    <header className="sticky top-0 z-30 w-full border-b border-border/60 bg-background/80 backdrop-blur-xl" suppressHydrationWarning>
-      <div className="mx-auto flex h-12 w-full max-w-6xl items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <Link href="/" className="flex items-center gap-2 rounded-full bg-primary/5 px-3 py-1 ring-1 ring-primary/25">
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_0_14px_color-mix(in_srgb,var(--primary)_60%,transparent)]">
-              <LayoutDashboard className="h-3 w-3" />
-            </span>
-            <span className="hidden text-xs font-semibold uppercase tracking-[0.2em] text-primary sm:inline">
-              CoopStream
-            </span>
+    <header className="sticky top-0 z-30 w-full border-b border-border bg-background" suppressHydrationWarning>
+      <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between px-6">
+        <div className="flex items-center gap-6">
+          <Link href="/" className="text-[17px] font-medium tracking-tight text-foreground">
+            CoopStream
           </Link>
+          <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
+            {links.map((link) => {
+              const active = space?.href === link.href
+              const Icon = getIconFor(link.href)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}
+                >
+                  <Icon className="size-4" strokeWidth={1.5} />
+                  <span>{link.label}</span>
+                </Link>
+              )
+            })}
+          </nav>
         </div>
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-3 md:flex">
-            <nav aria-label="Navigation principale" className="flex gap-1 pr-1">
-              {links
-                .map((link) => {
-                  const active = space?.href === link.href
-                  const Icon = getIconFor(link.href)
-                  return (
-                    <Button
-                      key={link.href}
-                      asChild
-                      variant={active ? "secondary" : "outline"}
-                      size="sm"
-                      className="gap-1.5"
-                    >
-                      <Link href={link.href} aria-current={active ? "page" : undefined}>
-                        <Icon className="h-3.5 w-3.5" />
-                        <span>{link.label}</span>
-                      </Link>
-                    </Button>
-                  )
-                })}
-            </nav>
-          </div>
-            <div className="flex items-center gap-2">
-              <HypeSwitch />
-              <PresetSwitch />
-            </div>
+          <HypeSwitch />
+          <PresetSwitch />
             {isAuthed ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -177,7 +164,6 @@ export function SiteNav() {
                     variant="outline"
                     size="icon"
                     aria-label="Ouvrir le menu utilisateur"
-                    className="border-border/60"
                   >
                     <Avatar className="h-7 w-7">
                       {avatarUrl ? (
@@ -187,7 +173,7 @@ export function SiteNav() {
                           referrerPolicy="no-referrer"
                         />
                       ) : null}
-                      <AvatarFallback className="bg-primary/10 text-primary">
+                      <AvatarFallback className="bg-muted text-foreground">
                         {displayName?.[0]?.toUpperCase?.() ?? "T"}
                       </AvatarFallback>
                     </Avatar>
@@ -215,60 +201,57 @@ export function SiteNav() {
               </DropdownMenu>
             ) : (
               <Button
-                variant="outline"
-                size="icon"
-                aria-label="Connect with Twitch"
+                variant="ghost"
+                size="sm"
+                aria-label="Connexion Twitch"
                 onClick={() => void signInWithTwitch()}
-                className="border-border/60"
+                className="gap-2 text-muted-foreground"
               >
-                <TwitchLogo className="h-4 w-4 text-[#9146FF]" />
+                <TwitchLogo className="h-4 w-4" />
+                <span className="hidden sm:inline">Connexion</span>
               </Button>
             )}
           <button
             type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border/60 bg-background text-muted-foreground hover:text-foreground md:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground md:hidden"
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? "Fermer la navigation" : "Ouvrir la navigation"}
             aria-expanded={open}
             aria-controls="mobile-navigation"
           >
-            {open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {open ? <X className="size-4" strokeWidth={1.5} /> : <Menu className="size-4" strokeWidth={1.5} />}
           </button>
         </div>
       </div>
       {open && (
-        <nav id="mobile-navigation" aria-label="Navigation mobile" className="border-t border-border/60 bg-background/95 backdrop-blur-xl md:hidden">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 px-4 py-3">
-            {links
-              .map((link) => {
+        <nav id="mobile-navigation" aria-label="Navigation mobile" className="border-t border-border bg-background md:hidden">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-1 px-6 py-3">
+            {links.map((link) => {
                 const active = space?.href === link.href
                 const Icon = getIconFor(link.href)
                 return (
-                  <Button
+                  <Link
                     key={link.href}
-                    asChild
-                    variant={active ? "secondary" : "outline"}
-                    size="sm"
-                    className="justify-start gap-1.5"
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
+                    className={`inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm ${active ? "bg-muted text-foreground" : "text-muted-foreground"}`}
                   >
-                    <Link href={link.href} aria-current={active ? "page" : undefined}>
-                      <Icon className="h-3.5 w-3.5" />
-                      <span>{link.label}</span>
-                    </Link>
-                  </Button>
+                    <Icon className="size-4" strokeWidth={1.5} />
+                    <span>{link.label}</span>
+                  </Link>
                 )
               })}
           </div>
         </nav>
       )}
     </header>
-    {space && <nav aria-label={`Outils ${space.label}`} className="border-b border-border/50 bg-background/60">
-      <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2">
-        <span className="mr-3 shrink-0 border-r border-border pr-4 text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground">{space.label}</span>
+    {space && <nav aria-label={`Outils ${space.label}`} className="border-b border-border bg-background">
+      <div className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-6 py-2">
+        <span className="mr-3 shrink-0 border-r border-border pr-4 text-xs text-muted-foreground">{space.label}</span>
         {space.links.map(link => {
           const active = pathname === link.href
-          return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"}`}>{link.label}</Link>
+          return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>{link.label}</Link>
         })}
       </div>
     </nav>}

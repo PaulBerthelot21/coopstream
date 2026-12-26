@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function StingerPage() {
   return (
     <Suspense
-      fallback={<div className="min-h-dvh animate-pulse bg-zinc-950" aria-label="Chargement" />}
+      fallback={<div className="min-h-dvh bg-background" aria-label="Chargement" />}
     >
       <StingerExportShell />
     </Suspense>

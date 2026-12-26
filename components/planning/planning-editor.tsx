@@ -266,9 +266,9 @@ export function PlanningEditor() {
       <Button variant="outline" disabled={!ready || importingImage || mode === "preview" || switching} onClick={() => setResetOpen(true)}>
         <RotateCcw className="mr-2 h-4 w-4" />{isDay ? "Vider la journée" : "Vider la semaine"}
       </Button>
-      <div role="group" aria-label="Format d’export" className="inline-flex rounded-lg border border-border/60 bg-card/60 p-1">
+      <div role="group" aria-label="Format d’export" className="inline-flex rounded-lg border border-border bg-card p-1">
         {([["png", "PNG"], ["jpeg", "JPG"]] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={exportFormat === value} disabled={exporting} onClick={() => setExportFormat(value)} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${exportFormat === value ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted"}`}>{label}</button>
+          <button key={value} type="button" aria-pressed={exportFormat === value} disabled={exporting} onClick={() => setExportFormat(value)} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${exportFormat === value ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted"}`}>{label}</button>
         ))}
       </div>
       <Button disabled={exporting || importingImage || !ready || switching || invalidDays.length > 0 || Boolean(previewError)} onClick={() => void download(exportFormat)}>
@@ -279,7 +279,7 @@ export function PlanningEditor() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <StudioModeSwitch value={mode} onChange={setMode} />
-        <div role="group" aria-label="Portée du planning" className="inline-flex rounded-lg border border-border/60 bg-card/60 p-1">
+        <div role="group" aria-label="Portée du planning" className="inline-flex rounded-lg border border-border bg-card p-1">
           {([["week", "Semaine", CalendarRange], ["day", "Journée", CalendarDays]] as const).map(([value, label, Icon]) => (
             <button
               key={value}
@@ -287,7 +287,7 @@ export function PlanningEditor() {
               aria-pressed={state.scope === value}
               disabled={!ready || switching}
               onClick={() => void switchScope(value)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${state.scope === value ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted"}`}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition ${state.scope === value ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted"}`}
             >
               <Icon className="h-3.5 w-3.5" />{label}
             </button>
@@ -300,10 +300,10 @@ export function PlanningEditor() {
     {invalidDays.length > 0 && <p role="alert" className="text-sm text-destructive">Corrige l’heure de fin : {invalidDays.join(", ")}.</p>}
 
     <div className={`grid items-start gap-3 ${mode === "edit" ? "xl:grid-cols-[220px_minmax(0,1fr)_300px]" : "mx-auto max-w-[1200px]"}`}>
-      <aside className={`overflow-hidden rounded-2xl border border-border/60 bg-card/60 xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`} aria-label="Navigation du planning">
-        <div className="grid grid-cols-2 border-b border-border/60 p-2">
+      <aside className={`overflow-hidden rounded-xl border border-border bg-card xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`} aria-label="Navigation du planning">
+        <div className="grid grid-cols-2 border-b border-border p-2">
           {([["programme", isDay ? "Journée" : "Semaine", CalendarDays], ["design", "Design", Palette]] as const).map(([id, label, Icon]) => (
-            <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)} className={`flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium ${panel === id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted"}`}>
+            <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)} className={`flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium ${panel === id ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted"}`}>
               <Icon className="h-3.5 w-3.5" />{label}
             </button>
           ))}
@@ -314,7 +314,7 @@ export function PlanningEditor() {
               type="button"
               aria-pressed={selectedDay < 0}
               onClick={() => setSelectedDay(-1)}
-              className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${selectedDay < 0 ? "border-primary/50 bg-primary/10" : "border-border/50 hover:bg-muted/60"}`}
+              className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${selectedDay < 0 ? "border-border bg-muted" : "border-border/50 hover:bg-muted/60"}`}
             >
               <CalendarDays className="h-4 w-4 text-primary" />
               <span>
@@ -328,7 +328,7 @@ export function PlanningEditor() {
                   type="button"
                   aria-pressed={selectedDay === 0}
                   onClick={() => setSelectedDay(0)}
-                  className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedDay === 0 ? "border-primary/50 bg-primary/10" : "border-transparent hover:bg-muted/60"}`}
+                  className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedDay === 0 ? "border-border bg-muted" : "border-transparent hover:bg-muted/60"}`}
                 >
                   <Radio className="h-4 w-4 shrink-0 text-primary" />
                   <span className="min-w-0">
@@ -349,7 +349,7 @@ export function PlanningEditor() {
                       type="button"
                       aria-pressed={selectedDay === index}
                       onClick={() => setSelectedDay(index)}
-                      className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedDay === index ? "border-primary/50 bg-primary/10" : "border-transparent hover:bg-muted/60"}`}
+                      className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${selectedDay === index ? "border-border bg-muted" : "border-transparent hover:bg-muted/60"}`}
                     >
                       <Icon className={`h-4 w-4 shrink-0 ${entry.status === "live" ? "text-primary" : "text-muted-foreground"}`} />
                       <span className="min-w-0">
@@ -418,8 +418,8 @@ export function PlanningEditor() {
               </div>
             )}
             {!isDay && (
-              <button type="button" role="switch" aria-checked={state.hideOff} aria-label="Masquer les jours de repos" onClick={() => patch({ hideOff: !state.hideOff })} className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${state.hideOff ? "border-primary/50 bg-primary/10" : "border-border/60 bg-background/30 hover:bg-muted/50"}`}>
-                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${state.hideOff ? "bg-primary/15 text-primary" : "bg-muted/60 text-muted-foreground"}`}>{state.hideOff ? <EyeOff className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</span>
+              <button type="button" role="switch" aria-checked={state.hideOff} aria-label="Masquer les jours de repos" onClick={() => patch({ hideOff: !state.hideOff })} className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${state.hideOff ? "border-border bg-muted" : "border-border bg-background/30 hover:bg-muted/50"}`}>
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${state.hideOff ? "bg-muted text-foreground" : "bg-muted/60 text-muted-foreground"}`}>{state.hideOff ? <EyeOff className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] font-medium">Masquer les jours de repos</span>
                   <span className="mt-1 block text-[10px] text-muted-foreground">{state.hideOff ? "Les jours de repos sont masqués." : "Tous les jours restent visibles."}</span>
@@ -435,9 +435,9 @@ export function PlanningEditor() {
               aria-checked={state.showChannel !== false}
               aria-label="Afficher la chaîne sur les cartes"
               onClick={() => patch({ showChannel: state.showChannel === false })}
-              className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${state.showChannel !== false ? "border-primary/50 bg-primary/10" : "border-border/60 bg-background/30 hover:bg-muted/50"}`}
+              className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${state.showChannel !== false ? "border-border bg-muted" : "border-border bg-background/30 hover:bg-muted/50"}`}
             >
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${state.showChannel !== false ? "bg-primary/15 text-primary" : "bg-muted/60 text-muted-foreground"}`}>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${state.showChannel !== false ? "bg-muted text-foreground" : "bg-muted/60 text-muted-foreground"}`}>
                 <AtSign className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">
@@ -454,8 +454,8 @@ export function PlanningEditor() {
         )}
       </aside>
 
-      <section className="min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card/40">
-        <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
+      <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-card/40">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h2 className="inline-flex items-center gap-2 text-xs text-muted-foreground">
             {mode === "preview" ? <Eye className="h-3.5 w-3.5 text-primary" /> : <MousePointer2 className="h-3.5 w-3.5 text-primary" />}
             {mode === "preview" ? "Aperçu du rendu final" : isDay ? "Composition de la journée" : "Composition de la semaine"}
@@ -473,15 +473,15 @@ export function PlanningEditor() {
           />
         </div>
         {previewError && <p role="alert" className="px-4 pb-4 text-sm text-destructive">{previewError}</p>}
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-4 py-3 text-[10px] text-muted-foreground">
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-[10px] text-muted-foreground">
           <span>{dimensions.width} × {dimensions.height} px · PNG / JPG</span>
           <span>{mode === "preview" ? "Rendu final sans outils d’édition" : "La mise en page s’adapte à tes rendez-vous"}</span>
         </footer>
       </section>
 
-      <aside className={`min-w-0 overflow-hidden rounded-2xl border border-border/60 bg-card/60 xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`} aria-label="Propriétés du planning">
-        <header className="border-b border-border/60 px-4 py-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground">Propriétés</p>
+      <aside className={`min-w-0 overflow-hidden rounded-xl border border-border bg-card xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`} aria-label="Propriétés du planning">
+        <header className="border-b border-border px-4 py-3">
+          <p className="text-xs text-muted-foreground">Propriétés</p>
           <h2 className="mt-1 text-sm font-medium">
             {activeDay && activeDayIndex >= 0
               ? (isDay ? "Créneaux" : DAY_NAMES[activeDayIndex])
@@ -647,9 +647,9 @@ export function PlanningEditor() {
               aria-checked={state.showChannel !== false}
               aria-label="Afficher @pseudo sur les cartes"
               onClick={() => patch({ showChannel: state.showChannel === false })}
-              className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${state.showChannel !== false ? "border-primary/50 bg-primary/10" : "border-border/60 bg-background/30 hover:bg-muted/50"}`}
+              className={`flex w-full items-center gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${state.showChannel !== false ? "border-border bg-muted" : "border-border bg-background/30 hover:bg-muted/50"}`}
             >
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${state.showChannel !== false ? "bg-primary/15 text-primary" : "bg-muted/60 text-muted-foreground"}`}>
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${state.showChannel !== false ? "bg-muted text-foreground" : "bg-muted/60 text-muted-foreground"}`}>
                 <AtSign className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">

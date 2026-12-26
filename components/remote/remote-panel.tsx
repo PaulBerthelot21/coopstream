@@ -8,8 +8,7 @@ import {
   Flame,
   Heart,
   Images,
-  Megaphone,
-  Sparkles,
+  Star,
   Volume2,
   Zap,
 } from "lucide-react"
@@ -38,7 +37,7 @@ const ACTIONS: {
   id: OverlayTestKind
   label: string
   hint: string
-  icon: React.ComponentType<{ className?: string }>
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
   className: string
 }[] = [
   {
@@ -46,35 +45,35 @@ const ACTIONS: {
     label: "Follow",
     hint: "Toast follower",
     icon: Heart,
-    className: "from-pink-500/30 to-rose-600/20 border-pink-400/40",
+    className: "border-border bg-card hover:bg-muted/60",
   },
   {
     id: "sub",
     label: "Sub",
     hint: "Toast abonnement",
-    icon: Sparkles,
-    className: "from-violet-500/30 to-indigo-600/20 border-violet-400/40",
+    icon: Star,
+    className: "border-border bg-card hover:bg-muted/60",
   },
   {
     id: "raid",
     label: "Raid",
     hint: "Toast raid",
     icon: Zap,
-    className: "from-amber-500/30 to-orange-600/20 border-amber-400/40",
+    className: "border-border bg-card hover:bg-muted/60",
   },
   {
     id: "gage",
     label: "Gage",
     hint: "Toast gage live",
     icon: Flame,
-    className: "from-red-500/35 to-orange-700/25 border-red-400/45",
+    className: "border-border bg-card hover:bg-muted/60",
   },
   {
     id: "sound",
     label: "Son",
     hint: "Cue audio OBS",
     icon: Volume2,
-    className: "from-cyan-500/30 to-teal-600/20 border-cyan-400/40",
+    className: "border-border bg-card hover:bg-muted/60",
   },
 ]
 
@@ -244,19 +243,16 @@ export function RemotePanel({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-4 py-6 pb-10">
       <header className="space-y-2">
-        <div className="inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          <Megaphone className="h-3.5 w-3.5 text-primary" />
-          Télécommande potes
-        </div>
-        <h1 className="text-2xl font-semibold tracking-tight">Contrôle live</h1>
-        <p className="text-sm text-muted-foreground">
-          Touche un bouton pour balancer un toast, un gage ou un son sur les overlays OBS.
+        <p className="text-xs text-muted-foreground">Télécommande potes</p>
+        <h1 className="text-[32px] font-medium leading-[1.15] tracking-tight">Contrôle live</h1>
+        <p className="text-sm leading-5 text-muted-foreground">
+          Un bouton envoie un toast, un gage ou un son sur les overlays OBS
         </p>
       </header>
 
-      <section className="space-y-3 rounded-2xl border border-border/60 bg-card/40 p-4">
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          <span className="text-sm text-muted-foreground">
             Pseudo affiché
           </span>
           <Input
@@ -268,8 +264,8 @@ export function RemotePanel({
           />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            coopstreamKey
+          <span className="text-sm text-muted-foreground">
+            Clé de la room
           </span>
           <Input
             value={coopstreamKey}
@@ -303,14 +299,14 @@ export function RemotePanel({
               disabled={Boolean(busy)}
               onClick={() => void fire(action.id)}
               className={[
-                "relative flex min-h-[118px] flex-col items-start justify-between rounded-2xl border bg-gradient-to-br p-4 text-left transition",
+                "relative flex min-h-[120px] flex-col items-start justify-between rounded-xl border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
                 "active:scale-[0.98] disabled:opacity-60",
                 action.className,
               ].join(" ")}
             >
-              <Icon className="h-6 w-6 text-foreground/90" />
+              <Icon className="size-4 text-muted-foreground" strokeWidth={1.5} />
               <div>
-                <div className="text-lg font-semibold tracking-tight">
+                <div className="text-base font-medium tracking-tight">
                   {isBusy ? "…" : action.label}
                 </div>
                 <div className="text-[11px] text-muted-foreground">{action.hint}</div>
@@ -322,11 +318,11 @@ export function RemotePanel({
           type="button"
           disabled={Boolean(busy)}
           onClick={() => void fireWheel()}
-          className="relative flex min-h-[118px] flex-col items-start justify-between rounded-2xl border border-fuchsia-400/40 bg-gradient-to-br from-fuchsia-500/30 to-purple-700/20 p-4 text-left transition active:scale-[0.98] disabled:opacity-60"
+          className="relative flex min-h-[120px] flex-col items-start justify-between rounded-xl border border-border bg-card p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-muted/60 active:scale-[0.98] disabled:opacity-60"
         >
-          <Disc3 className="h-6 w-6 text-foreground/90" />
+          <Disc3 className="size-4 text-muted-foreground" strokeWidth={1.5} />
           <div>
-            <div className="text-lg font-semibold tracking-tight">
+            <div className="text-base font-medium tracking-tight">
               {busy === "wheel" ? "…" : "Roue"}
             </div>
             <div className="text-[11px] text-muted-foreground">Lance un tirage</div>
@@ -336,9 +332,9 @@ export function RemotePanel({
 
       <GageControls coopstreamKey={coopstreamKey} />
 
-      <section className="space-y-3 rounded-2xl border border-border/60 bg-card/40 p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Images className="h-4 w-4 text-primary" />
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <Images className="size-4 text-muted-foreground" strokeWidth={1.5} />
           Wall de clips
         </div>
         <Input
@@ -359,7 +355,7 @@ export function RemotePanel({
       </section>
 
       {lastFired ? (
-        <p className="rounded-xl border border-border/50 bg-background/50 px-3 py-2 text-center text-xs text-muted-foreground">
+        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-center text-xs text-muted-foreground">
           Dernier envoi : <span className="text-foreground">{lastFired}</span>
         </p>
       ) : null}

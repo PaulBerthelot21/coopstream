@@ -20,7 +20,6 @@ import {
   Palette,
   Plus,
   Scissors,
-  Sparkles,
   Trash2,
   Type,
   User,
@@ -79,7 +78,7 @@ function FileOrDemo({ label, icon, demos, currentUrl, onUrl, extra }: {
   const inputRef = React.useRef<HTMLInputElement>(null)
   return <section className="space-y-3" aria-label={label}>
     <h3 className="flex items-center gap-2 text-sm font-medium">{icon}{label}</h3>
-    <div className="overflow-hidden rounded-xl border border-border/60 bg-background/30">
+    <div className="overflow-hidden rounded-xl border border-border bg-background/30">
       {currentUrl && <div className="relative h-28 bg-muted/30"><Image src={currentUrl} alt={`Visuel : ${label}`} fill unoptimized className="object-contain p-2" /></div>}
       <div className="flex items-center gap-1 bg-muted/20 p-2"><Button type="button" size="sm" variant="ghost" className="min-w-0 flex-1" onClick={() => inputRef.current?.click()}><ImagePlus className="mr-1.5 h-3.5 w-3.5" />{currentUrl ? "Changer" : "Importer une image"}</Button>{currentUrl && <Button type="button" size="sm" variant="ghost" className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-destructive" aria-label={`Retirer ${label}`} title={`Retirer ${label}`} onClick={() => onUrl(null)}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>
       <input ref={inputRef} type="file" accept="image/*" aria-label={`Importer ${label}`} className="hidden" onChange={e => {
@@ -133,13 +132,13 @@ function TextControls({
       <label className="block space-y-2 text-xs font-medium">Ton texte<textarea aria-label="Contenu du texte" value={item.text} onChange={e => patch({ text: e.target.value })} rows={3} placeholder="Écris ton titre…" className="w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm leading-relaxed focus-visible:outline-2 focus-visible:outline-primary" /></label>
       <TextSpacingControls item={item} onChange={onChange} />
 
-      <details className="group rounded-xl border border-border/60 bg-background/30">
+      <details className="group rounded-xl border border-border bg-background/30">
         <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden"><Settings2 className="h-3.5 w-3.5" />Réglages avancés<ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-open:rotate-180" /></summary>
         <div className="space-y-4 border-t border-border/50 p-3">
       <label className="block text-xs text-muted-foreground">Ombre du texte ({Math.round((item.shadow ?? .75) * 100)}%)<input type="range" min={0} max={1} step={.05} value={item.shadow ?? .75} onChange={e => patch({ shadow: Number(e.target.value) })} className="mt-2 w-full" /></label>
       <>
           <div className="space-y-2">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               Police · {getThumbnailFont(item.fontId).label}
             </div>
             <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1">
@@ -558,8 +557,8 @@ export function ThumbnailEditor() {
 
       {/* Workspace */}
       <div className={`grid min-h-0 flex-1 items-start gap-3 ${mode === "edit" ? "xl:grid-cols-[220px_minmax(0,1fr)_300px]" : "mx-auto w-full max-w-[1200px]"}`}>
-      <section aria-label="Modèles prêts à personnaliser" className={`space-y-3 rounded-2xl border border-border/60 bg-card/60 p-3 xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`}>
-        <div className="px-1 py-1"><h2 className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted-foreground"><LayoutTemplate className="mr-2 inline h-4 w-4 text-primary" />Compositions</h2><p className="mt-1 text-[11px] text-muted-foreground">Tes images et tes titres suivent le modèle.</p></div>
+      <section aria-label="Modèles prêts à personnaliser" className={`space-y-3 rounded-xl border border-border bg-card p-3 xl:sticky xl:top-20 ${mode === "preview" ? "hidden" : ""}`}>
+        <div className="px-1 py-1"><h2 className="text-xs text-muted-foreground"><LayoutTemplate className="mr-2 inline size-4" strokeWidth={1.5} />Compositions</h2><p className="mt-1 text-[11px] text-muted-foreground">Tes images et tes titres suivent le modèle.</p></div>
         <div className="grid grid-cols-2 gap-2 xl:grid-cols-1 xl:max-h-[calc(100dvh-20rem)] xl:overflow-y-auto xl:pr-1">
           <TemplateCard id="blank" label="Vierge" description="Un fond vide, sans texte, image ni effet. À toi de composer." active={state.templateId === "blank"} onClick={() => setBlankOpen(true)} />
           {THUMBNAIL_TEMPLATES.filter(t => t.studio).map(t => (
@@ -574,8 +573,8 @@ export function ThumbnailEditor() {
 
 
         {/* Canvas zone */}
-        <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/40">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
+        <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card/40">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="text-xs text-muted-foreground">
               {mode === "preview" ? "Aperçu du rendu final" : "Sélectionne · déplace · redimensionne"}
             </div>
@@ -595,7 +594,7 @@ export function ThumbnailEditor() {
               />
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
             <div className="flex flex-wrap gap-2">{mode === "edit" && <><ImageImport setState={setState} onSelect={selectItem} /><Button size="sm" variant="secondary" onClick={() => setPanel("layers")}><Tag className="mr-1.5 h-4 w-4" />Badge</Button></>}<Button size="sm" variant="secondary" disabled={mode === "preview"} onClick={addText}><Plus className="mr-1 h-3 w-3" />Texte</Button><Button size="sm" variant="ghost" onClick={() => setMobilePreview(v => !v)}><Smartphone className="mr-1.5 h-4 w-4" />{mobilePreview ? "Masquer le mobile" : "Aperçu mobile"}</Button></div>
             <span className="text-[11px] text-muted-foreground">1280 × 720 · 16:9</span>
           </div>
@@ -603,8 +602,8 @@ export function ThumbnailEditor() {
         </section>
 
         {/* Side panel */}
-        <aside className={`flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-border/60 bg-card/60 xl:sticky xl:top-20 xl:max-h-[calc(100vh-7rem)] ${mode === "preview" ? "hidden" : ""}`}>
-          <div className="grid grid-cols-4 gap-1 border-b border-border/60 p-2">
+        <aside className={`flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-border bg-card xl:sticky xl:top-20 xl:max-h-[calc(100vh-7rem)] ${mode === "preview" ? "hidden" : ""}`}>
+          <div className="grid grid-cols-4 gap-1 border-b border-border p-2">
             {PANEL_TABS.map((tab) => {
               const active = panel === tab.id
               return (
@@ -615,7 +614,7 @@ export function ThumbnailEditor() {
                   className={[
                     "flex flex-col items-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium transition",
                     active
-                      ? "bg-primary/15 text-primary"
+                      ? "bg-muted text-foreground"
                       : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                   ].join(" ")}
                 >
@@ -627,11 +626,11 @@ export function ThumbnailEditor() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4">
-            <div className="mb-5 rounded-xl border border-border/60 bg-background/40 p-3"><LayerTools state={state} setState={setState} selected={selected} onSelect={selectItem} /></div>
+            <div className="mb-5 rounded-xl border border-border bg-background/40 p-3"><LayerTools state={state} setState={setState} selected={selected} onSelect={selectItem} /></div>
             {panel === "layers" && <div className="mb-5"><CompositionLayers state={state} selected={selected} onSelect={setSelected} /></div>}
             {panel === "layers" && <div className="space-y-4">
-              <button type="button" onClick={() => setSelected("background")} className="flex w-full items-center gap-2 rounded-xl border border-border/60 px-3 py-2.5 text-left text-xs"><ImageIcon className="h-4 w-4" />Fond de la composition</button>
-              <div className="space-y-3 border-t border-border/50 pt-4"><div className="flex items-center gap-2"><Tag className="h-4 w-4 text-primary" /><p className="text-xs font-semibold">Ajouter un badge</p></div><p className="text-[11px] leading-relaxed text-muted-foreground">Choisis un point de départ, puis personnalise sa forme et ses couleurs.</p><div className="grid grid-cols-2 gap-2">{BADGE_PRESETS.map(b => <button key={b.id} type="button" onClick={() => addBadge(b.id)} className="group space-y-3 rounded-xl border border-border/60 bg-background/40 p-3 text-left transition hover:border-primary/50 hover:bg-primary/5"><span className="flex items-center gap-2 rounded-md border border-white/10 bg-[#120e20] px-2 py-2 text-[10px] font-bold text-white"><span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: b.bg }} />{b.label}</span><span className="flex items-center justify-between text-[11px] text-muted-foreground">{b.label}<Plus className="h-3.5 w-3.5 text-primary" /></span></button>)}</div></div>
+              <button type="button" onClick={() => setSelected("background")} className="flex w-full items-center gap-2 rounded-xl border border-border px-3 py-2.5 text-left text-xs"><ImageIcon className="h-4 w-4" />Fond de la composition</button>
+              <div className="space-y-3 border-t border-border/50 pt-4"><div className="flex items-center gap-2"><Tag className="h-4 w-4 text-primary" /><p className="text-xs font-semibold">Ajouter un badge</p></div><p className="text-[11px] leading-relaxed text-muted-foreground">Choisis un point de départ, puis personnalise sa forme et ses couleurs.</p><div className="grid grid-cols-2 gap-2">{BADGE_PRESETS.map(b => <button key={b.id} type="button" onClick={() => addBadge(b.id)} className="group space-y-3 rounded-xl border border-border bg-background/40 p-3 text-left transition hover:border-primary/50 hover:bg-primary/5"><span className="flex items-center gap-2 rounded-md border border-white/10 bg-[#120e20] px-2 py-2 text-[10px] font-bold text-white"><span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: b.bg }} />{b.label}</span><span className="flex items-center justify-between text-[11px] text-muted-foreground">{b.label}<Plus className="h-3.5 w-3.5 text-primary" /></span></button>)}</div></div>
             </div>}
 
             {panel === "edit" ? (
@@ -692,7 +691,7 @@ export function ThumbnailEditor() {
                 <div className="space-y-3 border-t border-border/50 pt-4"><h3 className="text-sm font-medium">Ton titre</h3>{state.texts.filter(t => t.kind === "text").map((t, i) => <label key={t.id} className="block space-y-1 text-xs text-muted-foreground">Ligne {i + 1}<Input className="mt-1" value={t.text} onChange={e => updateText(t.id, { ...t, text: e.target.value })} /></label>)}{!state.texts.some(t => t.kind === "text") && <Button size="sm" onClick={addText}>Ajouter un titre</Button>}</div>
                 <FileOrDemo
                   label="Élément"
-                  icon={<Sparkles className="h-4 w-4" />}
+                  icon={<ImagePlus className="h-4 w-4" />}
                   demos={THUMBNAIL_DEMO_PROPS}
                   currentUrl={state.propUrl}
                   onUrl={(url) => {
@@ -823,7 +822,7 @@ export function ThumbnailEditor() {
 
 function TemplateCard({ id, label, description, active, onClick }: { id: string; label: string; description: string; active: boolean; onClick: () => void }) {
   const preview = React.useMemo(() => id === "blank" ? createBlankState() : createStudioState(id), [id])
-  return <button type="button" onClick={onClick} aria-label={label} title={description} aria-pressed={active} className={`group min-w-0 overflow-hidden rounded-xl border text-left transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-primary ${active ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-card hover:border-primary/50"}`}>
+  return <button type="button" onClick={onClick} aria-label={label} title={description} aria-pressed={active} className={`group min-w-0 overflow-hidden rounded-xl border text-left transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "border-primary bg-primary/10" : "border-border bg-card hover:border-primary/50"}`}>
     <div className="relative overflow-hidden"><StudioPreview state={preview} />{id === "blank" && <span className="pointer-events-none absolute inset-0 flex items-center justify-center"><FilePlus2 className="h-8 w-8 text-white/40" /></span>}{active && <span className="absolute right-2 top-2 rounded-full bg-primary p-1 text-primary-foreground"><Check className="h-3 w-3" /></span>}</div>
     <div className="p-2"><p className="truncate text-xs font-semibold">{label}</p><p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">{description}</p></div>
   </button>

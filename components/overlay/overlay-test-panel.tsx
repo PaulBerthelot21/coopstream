@@ -77,19 +77,19 @@ export function OverlayTestPanel() {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Test overlays</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Déclenche un toast sur tes sources OBS (même origine) — follow, sub, raid.
-          Les overlays écoutent en live via API + BroadcastChannel.
+        <p className="text-xs text-muted-foreground">Overlays</p>
+        <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">Test des alertes</h1>
+        <p className="mt-3 max-w-xl text-sm leading-5 text-muted-foreground">
+          Déclenche un toast follow, sub ou raid sur les sources OBS de la même origine
         </p>
       </div>
 
-      <div className="rounded-2xl border border-border/60 bg-background/60 p-5 shadow-sm backdrop-blur-xl">
+      <div className="rounded-xl border border-border bg-card p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               Pseudo affiché
             </span>
             <Input
@@ -99,8 +99,8 @@ export function OverlayTestPanel() {
             />
           </label>
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              coopstreamKey (optionnel)
+            <span className="text-sm text-muted-foreground">
+              Clé de la room (optionnel)
             </span>
             <Input
               value={coopstreamKey}
@@ -124,7 +124,7 @@ export function OverlayTestPanel() {
             return (
               <div
                 key={kind.id}
-                className="flex flex-col gap-2 rounded-xl border border-border/60 bg-background/40 p-3"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3"
               >
                 <div className="text-sm font-semibold">{kind.label}</div>
                 <div className="text-[11px] text-muted-foreground">{kind.description}</div>

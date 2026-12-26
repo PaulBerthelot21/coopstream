@@ -413,15 +413,15 @@ export function AdminPanel() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-7">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 text-[32px] font-medium tracking-tight">
             <Target className="h-4 w-4 text-primary" />
-            <span>Panneau de contrôle</span>
+            <span>Défis</span>
           </h1>
           <p className="text-sm text-muted-foreground">
-            Gère les défis, la progression et les rewards de ta session en temps réel.
+            Défis, progression et rewards de la session
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
@@ -472,7 +472,7 @@ export function AdminPanel() {
 
       {hydrating && !isKeyReady ? (
         <div
-          className="space-y-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
+          className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm"
           role="status"
           aria-label="Chargement du gage"
         >
@@ -482,11 +482,11 @@ export function AdminPanel() {
       ) : (
         <GageControls
           coopstreamKey={coopstreamKey}
-          className="space-y-3 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
+          className="space-y-3 rounded-xl border border-border bg-card p-4 shadow-sm"
         />
       )}
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Nouveau défi</CardTitle>
           <CardDescription className="text-xs">
@@ -528,7 +528,7 @@ export function AdminPanel() {
             onChange={(e) => setSkinImageUrl(e.target.value)}
           />
           {skinImageUrl && (
-            <div className="flex items-center gap-3 rounded-xl border border-dashed border-border/60 bg-muted/40 p-3">
+            <div className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-muted/40 p-3">
               <div className="relative h-16 w-32 overflow-hidden rounded-lg bg-black/40 ring-1 ring-border/60">
                 <Image
                   src={skinImageUrl}
@@ -543,7 +543,7 @@ export function AdminPanel() {
             </div>
           )}
         </CardContent>
-        <CardFooter className="justify-end border-t border-border/60 bg-muted/40">
+        <CardFooter className="justify-end border-t border-border bg-muted/40">
           <Button
             size="sm"
             onClick={createChallenge}

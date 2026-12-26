@@ -74,15 +74,15 @@ export default function ProfilePage() {
 
   if (!isAuthed) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-10">
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-10">
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-            <div className="text-xl font-semibold tracking-tight">Connexion requise</div>
+            <div className="text-xl font-medium tracking-tight">Connexion requise</div>
             <div className="text-sm text-muted-foreground">
-              Connecte-toi avec Twitch pour voir ton profil.
+              Connecte-toi avec Twitch pour voir ton profil
             </div>
             <Button size="sm" onClick={() => void signInWithTwitch()}>
-              Se connecter Twitch
+              Connexion Twitch
             </Button>
           </CardContent>
         </Card>
@@ -91,16 +91,17 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
-      <section>
-        <h1 className="text-2xl font-semibold tracking-tight">Mon profil</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Informations de connexion (via Twitch).
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+      <section className="max-w-2xl">
+        <p className="text-xs text-muted-foreground">Compte</p>
+        <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">Profil</h1>
+        <p className="mt-3 text-sm leading-5 text-muted-foreground">
+          Connexion Twitch et clé de la room
         </p>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2">
-        <Card className="bg-background/60">
+      <section className="grid max-w-3xl gap-4">
+        <Card>
           <CardContent className="flex flex-col gap-4 p-6">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16">
@@ -111,12 +112,12 @@ export default function ProfilePage() {
                     referrerPolicy="no-referrer"
                   />
                 ) : null}
-                <AvatarFallback className="bg-primary/10 text-primary">
+                <AvatarFallback className="bg-muted text-foreground">
                   {initial}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold">{displayName}</div>
+                <div className="truncate text-sm font-medium">{displayName}</div>
                 <div className="truncate text-xs text-muted-foreground">
                   {user?.email ?? "—"}
                 </div>
@@ -128,8 +129,8 @@ export default function ProfilePage() {
             </div>
 
             <div className="mt-3">
-              <div className="text-xs font-semibold text-muted-foreground">
-                coopstreamKey (défis)
+              <div className="text-xs text-muted-foreground">
+                Clé de la room
               </div>
               <div className="mt-1 break-all font-mono text-[12px] text-foreground/80">
                 {coopstreamKeyStatus === "loading"
@@ -152,11 +153,11 @@ export default function ProfilePage() {
           </CardContent>
         </Card>
 
-        <Card className="bg-background/60">
+        <Card>
           <CardContent className="p-6">
-            <div className="text-sm font-semibold">À venir</div>
+            <div className="text-sm font-medium">À venir</div>
             <div className="mt-1 text-sm text-muted-foreground">
-              On peut enrichir ce profil (rôles, préférences, etc.).
+              Rôles et préférences pourront s’ajouter ici
             </div>
           </CardContent>
         </Card>

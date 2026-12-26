@@ -132,15 +132,15 @@ export function StreamdeckChallengesPanel() {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-7">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
       <div className="space-y-1">
-        <h1 className="text-[22px] font-semibold tracking-tight">Streamdeck (défis)</h1>
+        <h1 className="text-[32px] font-medium tracking-tight">Streamdeck</h1>
         <p className="text-sm text-muted-foreground">
-          Touchez +1 pour incrémenter le défi en cours.
+          +1 pour incrémenter le défi en cours
         </p>
       </div>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Défis</CardTitle>
           <CardDescription className="text-xs">
@@ -159,8 +159,8 @@ export function StreamdeckChallengesPanel() {
                 return (
                   <div
                     key={c.id}
-                    className={`flex flex-col gap-2 rounded-xl border border-border/60 px-3 py-2 ${
-                      isSelected ? "bg-primary/10" : "bg-background/60"
+                    className={`flex flex-col gap-2 rounded-xl border border-border px-3 py-2 ${
+                      isSelected ? "bg-primary/10" : "bg-card"
                     }`}
                   >
                     <div className="flex items-start gap-2">
@@ -220,7 +220,7 @@ function StreamdeckSkeleton() {
       {Array.from({ length: 8 }, (_, index) => (
         <div
           key={index}
-          className="flex flex-col gap-2 rounded-xl border border-border/60 bg-background/60 px-3 py-2"
+          className="flex flex-col gap-2 rounded-xl border border-border bg-card px-3 py-2"
         >
           <div className="flex items-start gap-2">
             <Skeleton className="h-8 w-8 shrink-0 rounded-md" />

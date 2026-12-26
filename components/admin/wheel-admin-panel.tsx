@@ -167,13 +167,13 @@ export function WheelAdminPanel() {
   }, [editingId, editingText, postEvent, refresh])
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-7">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
       <div className="space-y-1">
-        <h1 className="text-[22px] font-semibold tracking-tight flex items-center gap-2">
-          <span>Roue - Défis texte</span>
+        <h1 className="text-[32px] font-medium tracking-tight flex items-center gap-2">
+          <span>Roue des défis</span>
         </h1>
         <p className="text-sm text-muted-foreground">
-          Ajoute des textes, puis recharge l&apos;overlay pour lancer un tirage.
+          Ajoute des textes, puis recharge l’overlay pour lancer un tirage
         </p>
         <div className="text-xs text-muted-foreground">
           coopstreamKey (wheel) :
@@ -187,7 +187,7 @@ export function WheelAdminPanel() {
         </div>
       </div>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Nouveau texte</CardTitle>
           <CardDescription className="text-xs">
@@ -216,7 +216,7 @@ export function WheelAdminPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Liste des textes</CardTitle>
           <CardDescription className="text-xs">
@@ -237,7 +237,7 @@ export function WheelAdminPanel() {
               {items.map((i) => (
                 <div
                   key={i.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/60 px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2"
                 >
                   {editingId === i.id ? (
                     <div className="min-w-0 flex-1 flex flex-col gap-2">
@@ -271,11 +271,11 @@ export function WheelAdminPanel() {
                         <div className="flex items-center gap-2">
                           <div className="truncate text-sm font-semibold">{i.text}</div>
                           {i.status === "PENDING" ? (
-                            <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-500">
+                            <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-500">
                               À faire
                             </span>
                           ) : i.status === "DONE" ? (
-                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500">
                               Fait
                             </span>
                           ) : null}
@@ -325,7 +325,7 @@ function WheelListSkeleton() {
       {Array.from({ length: 4 }, (_, index) => (
         <div
           key={index}
-          className="flex items-center justify-between gap-3 rounded-xl border border-border/60 px-3 py-3"
+          className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-3"
         >
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-2/3" />

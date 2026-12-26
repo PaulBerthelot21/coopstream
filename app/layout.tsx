@@ -37,10 +37,10 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
+      className={`${geistSans.variable} ${geistMono.variable}`}
       suppressHydrationWarning
     >
-      <body 
-      className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-dvh bg-background text-foreground`}>
+      <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider>
           <PrimaryColorProvider>
             <TooltipProvider>

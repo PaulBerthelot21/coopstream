@@ -129,8 +129,13 @@ export function FollowerGoalAdminPanel() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-7">
-      <Card className="border-border/60 shadow-sm">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">Live</p>
+        <h1 className="text-[32px] font-medium tracking-tight">Objectifs</h1>
+        <p className="text-sm text-muted-foreground">Palier de followers et affichage overlay</p>
+      </div>
+      <Card className="border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
             <Trophy className="h-4 w-4 text-primary" />
@@ -179,7 +184,7 @@ export function FollowerGoalAdminPanel() {
             </>
           )}
         </CardContent>
-        <CardFooter className="justify-end border-t border-border/60 bg-muted/40">
+        <CardFooter className="justify-end border-t border-border bg-muted/40">
           <Button
             size="sm"
             className="gap-1.5"

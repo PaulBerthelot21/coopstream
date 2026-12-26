@@ -4,11 +4,12 @@ import { SocialLinksAdminPanel } from "@/components/admin/social-links-admin-pan
 export default function AdminSocialPage() {
   return (
     <AdminProtected>
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8">
-        <section className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Infos à l’écran</h1>
+      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+        <section className="max-w-2xl space-y-1">
+          <p className="text-xs text-muted-foreground">Live</p>
+          <h1 className="text-[32px] font-medium tracking-tight">Infos à l’écran</h1>
           <p className="text-sm text-muted-foreground">
-            Tes comptes YouTube, TikTok et Instagram affichés sur l’intro rebrand.
+            Comptes YouTube, TikTok et Instagram affichés sur l’intro
           </p>
         </section>
         <SocialLinksAdminPanel />

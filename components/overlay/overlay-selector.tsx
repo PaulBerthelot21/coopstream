@@ -513,16 +513,17 @@ export function OverlaySelector({
   }, [])
 
   return (
-    <div className="min-h-[360px] w-full bg-transparent flex items-center justify-center px-0">
+    <div className="min-h-[360px] w-full bg-background">
       {pngJob ? (
         <SocialCardPngExport cards={pngJob.cards} preset={preset} onDone={finishSocialPng} onError={failSocialPng} />
       ) : null}
-      <div className="w-full max-w-5xl py-8 px-4">
-        <div className="rounded-2xl border border-border/60 bg-background/60 p-6 shadow-sm backdrop-blur-xl">
+      <div className="mx-auto w-full max-w-[1440px] px-6 py-8">
+        <div className="rounded-xl border border-border bg-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+              <p className="text-xs text-muted-foreground">Overlays</p>
+              <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">{title}</h1>
+              <p className="mt-3 text-sm leading-5 text-muted-foreground">{description}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button asChild size="sm" variant="secondary">
@@ -564,7 +565,7 @@ export function OverlaySelector({
               <div
                 role="tablist"
                 aria-label="Catégories overlays"
-                className="inline-flex flex-wrap gap-1 rounded-xl border border-border/60 bg-muted/30 p-1"
+                className="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-muted/40 p-1"
               >
                 {OVERLAY_GROUPS.map((group) => {
                   const selected = overlayGroup === group.id
@@ -582,7 +583,7 @@ export function OverlaySelector({
                       className={[
                         "rounded-lg px-3 py-1.5 text-xs font-medium transition",
                         selected
-                          ? "bg-background text-foreground shadow-sm"
+                          ? "bg-background text-foreground"
                           : "text-muted-foreground hover:text-foreground",
                       ].join(" ")}
                     >
@@ -601,9 +602,9 @@ export function OverlaySelector({
             </div>
 
             {showSharedChannel ? (
-              <div className="flex flex-col gap-1.5 rounded-xl border border-border/60 bg-background/40 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
-                <div className="shrink-0 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  Channel
+              <div className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-2 sm:flex-row sm:items-center sm:gap-3">
+                <div className="shrink-0 text-sm text-muted-foreground">
+                  Canal
                 </div>
                 <Input
                   value={channel}
@@ -625,7 +626,7 @@ export function OverlaySelector({
 
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {visibleOverlays.map((o) => (
-              <Card key={o.href} className="bg-background/40">
+              <Card key={o.href}>
                 <CardHeader>
                   <CardTitle>{o.title}</CardTitle>
                   <CardDescription>{o.description}</CardDescription>

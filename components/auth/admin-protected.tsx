@@ -19,13 +19,13 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
 
   if (!session?.user) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-        <h1 className="text-xl font-semibold tracking-tight">Connexion requise</h1>
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
+        <h1 className="text-xl font-medium tracking-tight">Connexion requise</h1>
         <p className="text-sm text-muted-foreground">
-          Connecte-toi avec Twitch pour accéder à l’admin.
+          Connecte-toi avec Twitch pour accéder à l’admin
         </p>
         <Button size="sm" onClick={() => void signInWithTwitch()}>
-          Se connecter Twitch
+          Connexion Twitch
         </Button>
       </div>
     )
@@ -37,7 +37,7 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
 function AdminSessionSkeleton() {
   return (
     <div
-      className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-7"
+      className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8"
       role="status"
       aria-label="Chargement"
     >
@@ -45,12 +45,12 @@ function AdminSessionSkeleton() {
         <Skeleton className="h-6 w-56" />
         <Skeleton className="h-4 w-full max-w-md" />
       </div>
-      <div className="space-y-4 rounded-xl border border-border/60 bg-card p-6 shadow-sm">
+      <div className="space-y-4 rounded-xl border border-border bg-card p-6">
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-3 w-64 max-w-full" />
         <Skeleton className="h-9 w-full" />
         <Skeleton className="h-9 w-full" />
-        <div className="flex justify-end border-t border-border/60 pt-4">
+        <div className="flex justify-end border-t border-border pt-4">
           <Skeleton className="h-8 w-28" />
         </div>
       </div>

@@ -43,7 +43,7 @@ export function OverlayStatusBadge({ coopstreamKey }: { coopstreamKey: string })
 
   return (
     <div
-      className="space-y-1 rounded-xl border border-border/50 bg-background/50 px-3 py-2 text-xs"
+      className="space-y-1 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
       data-testid="overlay-status"
     >
       <OverlayLine
@@ -57,7 +57,7 @@ export function OverlayStatusBadge({ coopstreamKey }: { coopstreamKey: string })
           className={
             status.wheel.status === "subscribed"
               ? "text-muted-foreground"
-              : "text-amber-400"
+              : "text-muted-foreground"
           }
         >
           {WHEEL_LABELS[status.wheel.status]}
@@ -80,8 +80,8 @@ function OverlayLine({
 }) {
   if (!reachable) {
     return (
-      <p className="flex items-center gap-2 text-amber-400">
-        <Dot className="bg-amber-400" />
+      <p className="flex items-center gap-2 text-muted-foreground">
+        <Dot className="bg-primary" />
         Statut indisponible (serveur injoignable)
       </p>
     )
@@ -96,8 +96,8 @@ function OverlayLine({
   }
   if (status.lastPingAt == null) {
     return (
-      <p className="flex items-center gap-2 text-red-400">
-        <Dot className="bg-red-400" />
+      <p className="flex items-center gap-2 text-destructive">
+        <Dot className="bg-destructive" />
         Overlay non connecté · aucun ping reçu
       </p>
     )
@@ -106,13 +106,13 @@ function OverlayLine({
     status.serverTime - status.lastPingAt + Math.max(0, now - receivedAt),
   )
   return status.connected ? (
-    <p className="flex items-center gap-2 text-emerald-400">
-      <Dot className="bg-emerald-400" />
+    <p className="flex items-center gap-2 text-foreground">
+      <Dot className="bg-emerald-600 dark:bg-emerald-400" />
       Overlay connecté · dernier ping {age}
     </p>
   ) : (
-    <p className="flex items-center gap-2 text-red-400">
-      <Dot className="bg-red-400" />
+    <p className="flex items-center gap-2 text-destructive">
+      <Dot className="bg-destructive" />
       Overlay hors ligne · dernier ping {age}
     </p>
   )

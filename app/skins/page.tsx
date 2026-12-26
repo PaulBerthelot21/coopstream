@@ -125,14 +125,14 @@ export default function SkinsPage() {
   }, [skins, query, weaponFilter, wearFilter]);
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-6 py-7">
+    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-6 py-8">
       <section className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight">
-          Skins CS2 (API ByMykel)
+        <p className="text-xs text-muted-foreground">Outils</p>
+        <h1 className="text-[32px] font-medium leading-[1.15] tracking-tight">
+          Skins CS2
         </h1>
         <p className="text-sm text-muted-foreground">
-          Aperçu des skins récupérés depuis l&apos;API JSON non officielle CS2
-          (id, nom, arme, image).
+          Catalogue ByMykel : id, nom, arme, image
         </p>
       </section>
 
@@ -142,7 +142,7 @@ export default function SkinsPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher par nom, arme ou id..."
+            placeholder="Nom, arme ou id"
             className="h-8 w-full rounded-lg border border-input bg-background px-2 text-sm"
           />
         </div>
@@ -193,9 +193,9 @@ export default function SkinsPage() {
       )}
 
       {!loading && !error && (
-        <div className="overflow-x-auto rounded-xl border border-border/60 bg-background/60">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="min-w-full text-left text-xs">
-            <thead className="border-b border-border/60 bg-muted/60 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
+            <thead className="border-b border-border bg-muted/60 text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Image</th>
                 <th className="px-3 py-2">Nom</th>

@@ -79,11 +79,11 @@ export function HypeSwitch() {
       variant={shown ? "default" : "outline"}
       disabled={busy}
       onClick={() => void toggle()}
-      className={shown ? "gap-1.5 bg-orange-500 text-black hover:bg-orange-400" : "gap-1.5"}
+      className={shown ? "gap-2" : "gap-2"}
       title="Switch intensité des overlays OBS"
     >
-      <Flame className="h-3.5 w-3.5" />
-      {shown ? "Hype ON" : "Hype"}
+      <Flame className="size-4" strokeWidth={1.5} />
+      {shown ? "Hype actif" : "Hype"}
     </Button>
   )
 }

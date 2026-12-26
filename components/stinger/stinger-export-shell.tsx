@@ -50,34 +50,34 @@ export function StingerExportShell() {
       className={
         hideChrome
           ? "fixed inset-0 z-[100] flex flex-col bg-[#00ff00]"
-          : "flex min-h-dvh flex-col bg-zinc-950 text-zinc-100"
+          : "flex min-h-dvh flex-col bg-background text-foreground"
       }
     >
       {!hideChrome ? (
-        <header className="border-b border-white/10 px-4 py-3 sm:px-6">
+        <header className="border-b border-border px-4 py-3 sm:px-6">
           <div className="mx-auto flex max-w-4xl flex-col gap-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h1 className="text-lg font-semibold tracking-tight">Stinger OBS</h1>
-                <p className="mt-1 text-sm text-zinc-400">
+                <h1 className="text-lg font-medium tracking-tight">Stinger OBS</h1>
+                <p className="mt-1 text-sm text-muted-foreground">
                   Scène 1920×1080, fond vert{" "}
-                  <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-violet-200">
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
                     #00ff00
                   </code>{" "}
-                  pour incrustation chromatique dans OBS.
+                  pour incrustation chromatique dans OBS
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
+                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                   onClick={() => setReplay((n) => n + 1)}
                 >
                   Rejouer
                 </button>
                 <button
                   type="button"
-                  className="rounded-lg border border-white/20 bg-white/5 px-4 py-2 text-sm font-medium hover:bg-white/10"
+                  className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"
                   onClick={() => setHideChrome(true)}
                 >
                   Mode capture
@@ -86,13 +86,13 @@ export function StingerExportShell() {
             </div>
 
             <div className="flex flex-col gap-2 sm:max-w-md">
-              <label htmlFor="stinger-variant" className="text-xs font-medium text-zinc-500">
+              <label htmlFor="stinger-variant" className="text-xs font-medium text-muted-foreground">
                 Variante
               </label>
               <Select value={variant} onValueChange={(v) => setVariantAndUrl(v as StingerVariantId)}>
                 <SelectTrigger
                   id="stinger-variant"
-                  className="w-full border-white/15 bg-white/5 text-zinc-100 hover:bg-white/10"
+                  className="w-full border-border bg-card text-foreground hover:bg-muted"
                   size="default"
                 >
                   <SelectValue />
@@ -105,8 +105,8 @@ export function StingerExportShell() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs leading-relaxed text-zinc-500">{meta.description}</p>
-              <p className="text-xs text-zinc-600">
+              <p className="text-xs leading-relaxed text-muted-foreground">{meta.description}</p>
+              <p className="text-xs text-muted-foreground">
                 OBS — durée ~{meta.durationMs / 1000}s · point de transition ~{meta.transitionMs / 1000}s
               </p>
             </div>
@@ -133,23 +133,23 @@ export function StingerExportShell() {
 
       <main className={hideChrome ? "flex flex-1 items-center justify-center" : "flex flex-1 flex-col"}>
         {!hideChrome ? (
-          <div className="mx-auto w-full max-w-4xl px-4 py-4 text-sm text-zinc-400 sm:px-6">
+          <div className="mx-auto w-full max-w-4xl px-4 py-4 text-sm text-muted-foreground sm:px-6">
             <ol className="list-decimal space-y-2 pl-5">
               <li>
-                Choisis une <strong className="text-zinc-200">variante</strong> ci-dessus (lien partageable :{" "}
-                <code className="text-violet-200">?v={variant}</code>).
+                Choisis une <strong className="text-foreground">variante</strong> ci-dessus (lien partageable :{" "}
+                <code className="font-mono text-foreground">?v={variant}</code>)
               </li>
               <li>
-                Clique sur <strong className="text-zinc-200">Mode capture</strong> puis{" "}
-                <kbd className="rounded bg-white/10 px-1">F11</kbd> si besoin — le pourtour est vert.
+                Clique sur <strong className="text-foreground">Mode capture</strong> puis{" "}
+                <kbd className="rounded bg-muted px-1">F11</kbd> si besoin, le pourtour est vert
               </li>
               <li>
-                Enregistre en <strong className="text-zinc-200">1920×1080</strong>, une lecture de
-                l’animation.
+                Enregistre en <strong className="text-foreground">1920×1080</strong>, une lecture de
+                l’animation
               </li>
               <li>
                 Transition Stinger : durée ~{meta.durationMs / 1000}s, point ~{meta.transitionMs / 1000}s,
-                chrominance <code className="text-violet-200">#00ff00</code>, similarité ~100–250.
+                chrominance <code className="font-mono text-foreground">#00ff00</code>, similarité ~100–250
               </li>
               <li>
                 WebM alpha : post-traitement (DaVinci / FFmpeg) — pas d’export alpha fiable depuis le

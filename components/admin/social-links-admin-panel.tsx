@@ -114,7 +114,7 @@ export function SocialLinksAdminPanel() {
   }, [coopstreamKey, youtube, tiktok, instagram, website])
 
   return (
-    <Card className="bg-background/60">
+    <Card className="bg-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Share2 className="h-4 w-4 text-primary" />
