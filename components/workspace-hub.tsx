@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ArrowUpRight, type LucideIcon } from "lucide-react"
+import { DeskIdentity } from "@/components/desk-identity"
 
 type Tool = { title: string; description: string; href?: string; icon: LucideIcon; soon?: boolean }
 
@@ -12,13 +13,14 @@ export function WorkspaceHub({ eyebrow, title, description, tools }: {
         <p className="text-xs text-muted-foreground">{eyebrow}</p>
         <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">{title}</h1>
         <p className="mt-3 max-w-xl text-sm leading-5 text-muted-foreground">{description}</p>
+        <DeskIdentity className="mt-4" />
       </header>
       <section aria-label="Les outils de cet espace" className="mt-8 overflow-hidden rounded-xl border border-border bg-card">
         {tools.map((tool, index) => {
           const Icon = tool.icon
           const row = (
             <>
-              <span className="flex size-8 shrink-0 items-center justify-center text-muted-foreground">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <Icon className="size-4" strokeWidth={1.5} />
               </span>
               <span className="min-w-0 flex-1">

@@ -12,8 +12,11 @@ import {
 } from "lucide-react"
 
 import { workspaces, workspaceForPath } from "@/lib/workspaces"
+import { CHANNEL_STORAGE_KEY, normalizeChannel, writeStoredChannel } from "@/lib/appearance"
+import { useDeskIdentity } from "@/lib/use-desk-identity"
 import { PresetSwitch } from "@/components/overlay/preset-switch"
 import { HypeSwitch } from "@/components/overlay/hype-switch"
+import { DeskTally } from "@/components/desk-identity"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -76,8 +79,6 @@ const OVERLAY_ONLY_PATHS = [
   "/overlay-clips-wall",
 ]
 
-const TWITCH_CHANNEL_STORAGE = "coopstream-twitch-channel"
-
 export function SiteNav() {
   const pathname = usePathname()
   const [open, setOpen] = React.useState(false)
@@ -86,14 +87,7 @@ export function SiteNav() {
   const isAuthed = Boolean(user)
   const displayName = user?.name ?? user?.email ?? "Twitch"
   const avatarUrl = user?.image ?? null
-
-  function normalizeChannel(input: string) {
-    let ch = input.trim()
-    ch = ch.replace(/^@/, "")
-    ch = ch.replace(/^https?:\/\/(www\.)?twitch\.tv\//i, "")
-    ch = ch.split("/")[0] ?? ""
-    return ch.toLowerCase()
-  }
+  const { channel } = useDeskIdentity()
 
   // Pré-remplit automatiquement le canal Twitch utilisé par les overlays.
   // Si l'utilisateur a déjà une valeur en localStorage, on ne l'écrase pas.
@@ -101,9 +95,7 @@ export function SiteNav() {
     if (!isAuthed) return
 
     try {
-      const existing = window.localStorage.getItem(
-        TWITCH_CHANNEL_STORAGE,
-      )
+      const existing = window.localStorage.getItem(CHANNEL_STORAGE_KEY)
       if (existing && existing.trim()) return
 
       const candidate = (user?.name ?? user?.email ?? "").toString()
@@ -112,7 +104,7 @@ export function SiteNav() {
       const normalized = normalizeChannel(candidate)
       if (!normalized) return
 
-      window.localStorage.setItem(TWITCH_CHANNEL_STORAGE, normalized)
+      writeStoredChannel(normalized)
     } catch {
       // ignore
     }
@@ -133,8 +125,10 @@ export function SiteNav() {
     <header className="sticky top-0 z-30 w-full border-b border-border bg-background" suppressHydrationWarning>
       <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between px-6">
         <div className="flex items-center gap-6">
-          <Link href="/" className="text-[17px] font-medium tracking-tight text-foreground">
-            CoopStream
+          <Link href="/" className="inline-flex items-center gap-2 text-[17px] font-medium tracking-tight text-foreground">
+            <DeskTally />
+            <span>CoopStream</span>
+            {channel ? <span className="hidden text-sm font-normal text-foreground/70 sm:inline">@{channel}</span> : null}
           </Link>
           <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
             {links.map((link) => {
@@ -145,7 +139,7 @@ export function SiteNav() {
                   key={link.href}
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}
+                  className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}
                 >
                   <Icon className="size-4" strokeWidth={1.5} />
                   <span>{link.label}</span>
@@ -236,7 +230,7 @@ export function SiteNav() {
                     href={link.href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
-                    className={`inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm ${active ? "bg-muted text-foreground" : "text-muted-foreground"}`}
+                    className={`inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm ${active ? "bg-primary/10 text-foreground" : "text-muted-foreground"}`}
                   >
                     <Icon className="size-4" strokeWidth={1.5} />
                     <span>{link.label}</span>
@@ -252,7 +246,7 @@ export function SiteNav() {
         <span className="mr-3 shrink-0 border-r border-border pr-4 text-xs text-muted-foreground">{space.label}</span>
         {space.links.map(link => {
           const active = pathname === link.href
-          return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>{link.label}</Link>
+          return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>{link.label}</Link>
         })}
       </div>
     </nav>}

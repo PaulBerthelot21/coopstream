@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AppearanceProvider } from "@/components/appearance-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteNav } from "@/components/site-nav";
 import { PrimaryColorProvider } from "@/components/primary-color-provider";
@@ -37,23 +38,25 @@ export default function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable} look-bureau`}
       suppressHydrationWarning
     >
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider>
-          <PrimaryColorProvider>
-            <TooltipProvider>
-            <OverlaySettingsProvider>
-              <OverlayPresetProvider>
-              <SiteNav />
-              <OverlayHeartbeat />
-              {children}
-              <Toaster />
-              </OverlayPresetProvider>
-            </OverlaySettingsProvider>
-            </TooltipProvider>
-          </PrimaryColorProvider>
+          <AppearanceProvider>
+            <PrimaryColorProvider>
+              <TooltipProvider>
+                <OverlaySettingsProvider>
+                  <OverlayPresetProvider>
+                    <SiteNav />
+                    <OverlayHeartbeat />
+                    {children}
+                    <Toaster />
+                  </OverlayPresetProvider>
+                </OverlaySettingsProvider>
+              </TooltipProvider>
+            </PrimaryColorProvider>
+          </AppearanceProvider>
         </ThemeProvider>
       </body>
     </html>
