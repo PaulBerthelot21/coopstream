@@ -43,7 +43,7 @@ const SPACES = [
 export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-[1440px] flex-col px-6 pb-12 pt-8">
-      <section className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,420px)] lg:gap-12">
+      <section className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(340px,520px)] lg:gap-12">
         <div className="max-w-xl">
           <p className="text-xs text-muted-foreground">CoopStream</p>
           <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight sm:text-[40px]">

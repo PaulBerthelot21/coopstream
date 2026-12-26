@@ -1,127 +1,20 @@
 .scene {
-  position: relative;
-  width: min(100%, 460px);
+  display: flex;
+  justify-content: center;
+  width: min(100%, 520px);
   margin-inline: auto;
 }
 
-.svg {
+.canvas {
   display: block;
-  width: 100%;
+  width: min(100%, 512px);
   height: auto;
-  overflow: visible;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
-.bird {
-  transform-origin: 226px 140px;
-  animation: bob 3.6s var(--ease-ui, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
-}
-
-.head {
-  transform-origin: 276px 98px;
-  animation: look 7.2s var(--ease-ui, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
-}
-
-.tail {
-  transform-origin: 162px 136px;
-  animation: flick 4.8s var(--ease-ui, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
-}
-
-.wing {
-  transform-origin: 198px 132px;
-  animation: breathe 3.6s var(--ease-ui, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
-}
-
-.eye {
-  transform-origin: 284px 90px;
-  animation: blink 5.4s steps(1, end) infinite;
-}
-
-.shadow {
-  transform-origin: 226px 206px;
-  animation: shadow 3.6s var(--ease-ui, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
-}
-
-@keyframes bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
-@keyframes look {
-  0%,
-  18%,
-  100% {
-    transform: rotate(0deg);
-  }
-  28%,
-  42% {
-    transform: rotate(-8deg);
-  }
-  58%,
-  70% {
-    transform: rotate(6deg);
-  }
-}
-
-@keyframes flick {
-  0%,
-  70%,
-  100% {
-    transform: rotate(0deg);
-  }
-  78% {
-    transform: rotate(-10deg);
-  }
-  86% {
-    transform: rotate(4deg);
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: rotate(0deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
-}
-
-@keyframes blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  94%,
-  96% {
-    transform: scaleY(0.08);
-  }
-}
-
-@keyframes shadow {
-  0%,
-  100% {
-    transform: scaleX(1);
-    opacity: 0.18;
-  }
-  50% {
-    transform: scaleX(0.92);
-    opacity: 0.12;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bird,
-  .head,
-  .tail,
-  .wing,
-  .eye,
-  .shadow {
-    animation: none;
+@media (max-width: 640px) {
+  .canvas {
+    width: min(100%, 320px);
   }
 }
