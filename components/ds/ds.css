@@ -1247,6 +1247,27 @@ html.cs-app:not(.overlay-body) body {
   font-family: var(--cs-font-ui), "Segoe UI", sans-serif;
 }
 
+html.cs-app:not(.overlay-body),
+html.cs-app:not(.overlay-body) body {
+  min-height: 100dvh;
+}
+
+.cs-app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.cs-app-shell > .cs-app-header,
+.cs-app-shell > .cs-subnav,
+.cs-app-shell > .cs-footer-cles {
+  flex-shrink: 0;
+}
+
+.cs-app-shell > main {
+  flex: 1 0 auto;
+}
+
 html.cs-app:not(.overlay-body) h1,
 html.cs-app:not(.overlay-body) h2 {
   font-family: var(--cs-font-display);
@@ -1388,31 +1409,92 @@ html.cs-capture .cs-footer-cles {
   box-shadow: inset 0 0 0 2px var(--cs-ember);
 }
 
-.cs-account-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.cs-account-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 6px;
-  color: var(--cs-mute);
-  text-decoration: none;
-  font: 600 13px/1 var(--cs-font-ui);
-}
-
-.cs-account-nav a[aria-current="true"] {
-  background: var(--cs-sheet);
-  color: var(--cs-ink);
-  box-shadow: inset 0 0 0 1px var(--cs-line), inset 0 -2px 0 var(--cs-ember);
-}
-
 .cs-account-section {
   scroll-margin-top: 88px;
+}
+
+.cs-espace {
+  display: grid;
+  gap: 20px;
+}
+
+.cs-espace-profile,
+.cs-espace-panel,
+.cs-espace-tools {
+  background: var(--cs-sheet);
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  padding: 20px;
+}
+
+.cs-espace-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .cs-espace-identity {
+    align-items: flex-start;
+  }
+}
+
+.cs-espace-split,
+.cs-espace-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.cs-espace-signout-btn {
+  --btn-bg: #b42318;
+  --btn-fg: #fff6ea;
+  --btn-bd: #8a1c16;
+  --btn-shadow: 0 1px 0 rgb(138 28 22 / 35%), 0 2px 0 #6f1511;
+}
+
+.cs-espace-signout-btn:hover,
+.cs-espace-signout-btn.is-hover {
+  --btn-bg: #9b1d14;
+}
+
+.cs-espace-theme,
+.cs-espace-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.cs-espace-fields {
+  display: grid;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.cs-espace-key {
+  margin: 8px 0 12px;
+  word-break: break-all;
+}
+
+.cs-espace-save {
+  justify-content: space-between;
+}
+
+.cs-espace-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+@media (min-width: 900px) {
+  .cs-espace-split {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
 }
 
 .cs-broadcast-desk {

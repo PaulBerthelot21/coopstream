@@ -6,14 +6,13 @@ import {
   DEFAULT_LOOK,
   LOOK_STORAGE_KEY,
   applyLookClass,
-  isLookId,
-  readStoredLook,
+  normalizeStoredAppearance,
   type LookId,
 } from "@/lib/appearance"
 
 type AppearanceContextValue = {
   look: LookId
-  setLook: (look: LookId) => void
+  setLook: () => void
 }
 
 const AppearanceContext = React.createContext<AppearanceContextValue | undefined>(undefined)
@@ -22,25 +21,16 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   const [look, setLookState] = React.useState<LookId>(DEFAULT_LOOK)
 
   React.useEffect(() => {
-    const next = readStoredLook()
+    const next = normalizeStoredAppearance()
     setLookState(next)
     applyLookClass(next)
-
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== LOOK_STORAGE_KEY && event.key !== null) return
-      const stored = isLookId(event.newValue) ? event.newValue : DEFAULT_LOOK
-      setLookState(stored)
-      applyLookClass(stored)
-    }
-    window.addEventListener("storage", onStorage)
-    return () => window.removeEventListener("storage", onStorage)
   }, [])
 
-  const setLook = React.useCallback((next: LookId) => {
-    setLookState(next)
-    applyLookClass(next)
+  const setLook = React.useCallback(() => {
+    setLookState(DEFAULT_LOOK)
+    applyLookClass(DEFAULT_LOOK)
     try {
-      window.localStorage.setItem(LOOK_STORAGE_KEY, next)
+      window.localStorage.setItem(LOOK_STORAGE_KEY, DEFAULT_LOOK)
     } catch {
       // ignore
     }

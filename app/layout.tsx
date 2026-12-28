@@ -6,6 +6,7 @@ import { AppearanceProvider } from "@/components/appearance-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteNav } from "@/components/site-nav";
 import { AppFooter } from "@/components/ds/app-footer";
+import { AppShell } from "@/components/ds/app-shell";
 import { PrimaryColorProvider } from "@/components/primary-color-provider";
 import { OverlaySettingsProvider } from "@/components/overlay/overlay-settings-provider";
 import localFont from "next/font/local";
@@ -78,10 +79,12 @@ export default function RootLayout({
               <TooltipProvider>
                 <OverlaySettingsProvider>
                   <OverlayPresetProvider>
-                    <SiteNav />
-                    <OverlayHeartbeat />
-                    {children}
-                    <AppFooter />
+                    <AppShell>
+                      <SiteNav />
+                      <OverlayHeartbeat />
+                      {children}
+                      <AppFooter />
+                    </AppShell>
                     <Toaster />
                   </OverlayPresetProvider>
                 </OverlaySettingsProvider>

@@ -1,4 +1,5 @@
 export const LOOK_STORAGE_KEY = "coopstream-look"
+export const PRIMARY_COLOR_STORAGE_KEY = "coopstream-primary-color"
 export const CHANNEL_STORAGE_KEY = "coopstream-twitch-channel"
 export const CHANNEL_EVENT = "coopstream-channel"
 export const COOPSTREAM_KEY_STORAGE = "coopstream-last-coopstreamKey"
@@ -34,12 +35,18 @@ export function applyLookClass(look: LookId) {
 }
 
 export function readStoredLook(): LookId {
+  return DEFAULT_LOOK
+}
+
+export function normalizeStoredAppearance() {
   try {
-    const stored = window.localStorage.getItem(LOOK_STORAGE_KEY)
-    return isLookId(stored) ? stored : DEFAULT_LOOK
+    window.localStorage.setItem(LOOK_STORAGE_KEY, DEFAULT_LOOK)
+    window.localStorage.removeItem(PRIMARY_COLOR_STORAGE_KEY)
   } catch {
-    return DEFAULT_LOOK
+    // Storage is optional.
   }
+  applyLookClass(DEFAULT_LOOK)
+  return DEFAULT_LOOK
 }
 
 export function normalizeChannel(input: string) {
