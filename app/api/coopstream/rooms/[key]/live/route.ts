@@ -11,6 +11,7 @@ import {
   scheduleEvent,
   setEventSubStatus,
   setTemplateEnabled,
+  previewTemplateNow,
   startSimulation,
   stopSimulation,
   triggerEventNow,
@@ -173,6 +174,14 @@ export async function POST(
         }
         const event = await triggerEventNow(roomKey, templateId)
         return NextResponse.json({ ok: true, event })
+      }
+      case "preview": {
+        const templateId = sanitizeTemplateId(body.templateId)
+        if (!templateId) {
+          return NextResponse.json({ error: "templateId requis" }, { status: 400 })
+        }
+        const cue = await previewTemplateNow(roomKey, templateId)
+        return NextResponse.json({ ok: true, cue })
       }
       case "cancel": {
         const templateId = sanitizeTemplateId(body.templateId)

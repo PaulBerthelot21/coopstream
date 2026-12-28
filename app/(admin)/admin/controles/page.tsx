@@ -7,7 +7,7 @@ export default function AdminControlesPage() {
       <CsPageHeader
         kicker="Live"
         title="Contrôles"
-        description="Tests d’alertes et actions ponctuelles pendant le stream."
+        description="Tests d’alertes, messages et actions ponctuelles pendant le stream."
       />
       <ControlesPanel />
     </CsPage>

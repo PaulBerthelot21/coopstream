@@ -32,6 +32,7 @@ import {
   getPendingOverlayCue,
   getPendingToast,
   getRegieSnapshot,
+  previewTemplateNow,
   scheduleEvent,
   setTemplateEnabled,
   startSimulation,
@@ -212,6 +213,113 @@ describe("programmation live", () => {
     await setTemplateEnabled("room-a", "off", false, "twitch", t0 + 10)
     await tickRoom("room-a", t0 + 5_000, { reconcile: false })
     expect(await getPendingToast("room-a", t0 + 5_000)).toBeNull()
+  })
+
+  it("teste un message hors live sans toucher à la programmation", async () => {
+    const t0 = 1_700_700_000_000
+    await scheduleEvent(
+      "room-a",
+      {
+        templateId: "hello",
+        offsetMs: 10 * 60_000,
+        title: "Hello",
+        message: "Détail",
+        durationMs: 5_000,
+        source: "twitch",
+        enabled: false,
+      },
+      t0,
+    )
+    await scheduleEvent(
+      "room-a",
+      {
+        templateId: "promo-1",
+        offsetMs: 0,
+        kind: "promo",
+        title: "Promo",
+        message: "abonne-toi\nrediffs",
+        durationMs: 8_000,
+        intervalMs: 30_000,
+        source: "twitch",
+      },
+      t0,
+    )
+
+    const toastCue = await previewTemplateNow("room-a", "hello", t0 + 10)
+    expect(toastCue.title).toBe("Hello")
+    expect(toastCue.message).toBe("Détail")
+    expect(toastCue.durationMs).toBe(5_000)
+    expect(toastCue.kind).toBe("toast")
+    expect(await getPendingOverlayCue("room-a", "toast", t0 + 20)).toMatchObject({
+      id: toastCue.id,
+      title: "Hello",
+      remainingMs: 5_000,
+    })
+    expect(await getPendingOverlayCue("room-a", "promo", t0 + 20)).toBeNull()
+    expect(await getPendingToast("room-a", t0 + 20)).toBeNull()
+
+    await ackToast("room-a", toastCue.id, t0 + 40)
+    const afterAck = await getPendingOverlayCue("room-a", "toast", t0 + 1_040)
+    expect(afterAck?.remainingMs).toBe(4_000)
+
+    const promoCue = await previewTemplateNow("room-a", "promo-1", t0 + 50)
+    expect(promoCue.kind).toBe("promo")
+    expect(promoCue.message).toBe("abonne-toi")
+    expect(promoCue.durationMs).toBe(8_000)
+    expect(await getPendingOverlayCue("room-a", "promo", t0 + 60)).toMatchObject({
+      id: promoCue.id,
+      message: "abonne-toi",
+    })
+
+    const snap = await getRegieSnapshot("room-a", t0 + 70)
+    expect(snap.session).toBeNull()
+    expect(snap.program.find((item) => item.templateId === "hello")).toMatchObject({
+      enabled: false,
+      offsetMs: 10 * 60_000,
+    })
+    expect(snap.program.find((item) => item.templateId === "promo-1")).toMatchObject({
+      enabled: true,
+      intervalMs: 30_000,
+    })
+    expect(snap.events).toHaveLength(0)
+  })
+
+  it("teste un message en live sans consommer la prochaine occurrence", async () => {
+    const t0 = 1_700_800_000_000
+    await applyStreamOnline(
+      "room-a",
+      { twitchStreamId: "live-preview", startedAt: t0 },
+      t0,
+    )
+    await scheduleEvent(
+      "room-a",
+      {
+        templateId: "later",
+        offsetMs: 60_000,
+        title: "Plus tard",
+        message: "Suite",
+        durationMs: 5_000,
+        source: "twitch",
+      },
+      t0,
+    )
+    const before = await getRegieSnapshot("room-a", t0 + 10)
+    const scheduled = before.events.find((event) => event.templateId === "later")
+    expect(scheduled?.status).toBe("scheduled")
+
+    const cue = await previewTemplateNow("room-a", "later", t0 + 20)
+    expect(cue.title).toBe("Plus tard")
+    expect(await getPendingOverlayCue("room-a", "toast", t0 + 30)).toMatchObject({
+      id: cue.id,
+      title: "Plus tard",
+    })
+
+    const after = await getRegieSnapshot("room-a", t0 + 40)
+    expect(after.events.find((event) => event.templateId === "later")).toMatchObject({
+      status: "scheduled",
+      dueAt: scheduled?.dueAt,
+    })
+    expect(after.program[0]?.enabled).toBe(true)
   })
 
   it("la simulation ne sort pas sur l’overlay de production", async () => {

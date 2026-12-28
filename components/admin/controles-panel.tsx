@@ -3,10 +3,16 @@
 import * as React from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { Copy, Flame, Heart, Images, Star, Volume2, Zap } from "lucide-react"
+import { Copy, Flame, Heart, Images, MessageSquare, Star, Volume2, Zap } from "lucide-react"
 
+import {
+  MessageKindChoices,
+  messageKindLabel,
+  resolveMessageKind,
+  type MessageKind,
+} from "@/components/admin/message-kind"
 import { CsButton } from "@/components/ds/button"
-import { CsField, CsInput } from "@/components/ds/forms"
+import { CsField, CsInput, CsSelect } from "@/components/ds/forms"
 import { CsLoading } from "@/components/ds/loading"
 import { CsMenu } from "@/components/ds/overlays"
 import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
@@ -17,7 +23,9 @@ import {
   publishOverlayTestEvent,
   type OverlayTestKind,
 } from "@/lib/overlay/test-events"
+import { parsePromoMessages } from "@/lib/overlay/promo"
 import { useOverlayStatus } from "@/lib/overlay/use-overlay-status"
+import type { RegieTemplate } from "@/lib/regie/types"
 import { useAuthSession } from "@/lib/useAuthSession"
 
 const PREVIEW_HREFS: Record<OverlayTestKind, string> = {
@@ -49,6 +57,14 @@ function readStoredChannel() {
   }
 }
 
+function messageLabel(template: RegieTemplate) {
+  if (template.kind === "promo") {
+    const lines = parsePromoMessages(template.message)
+    return lines[0] || template.title || "Promotion"
+  }
+  return template.title.trim() || template.message.trim() || "Notification"
+}
+
 export function ControlesPanel() {
   const session = useAuthSession()
   const { preset } = useOverlayPreset()
@@ -59,6 +75,9 @@ export function ControlesPanel() {
   const [busy, setBusy] = React.useState<string | null>(null)
   const [origin, setOrigin] = React.useState("")
   const [lastFired, setLastFired] = React.useState("")
+  const [messages, setMessages] = React.useState<RegieTemplate[]>([])
+  const [selectedMessageId, setSelectedMessageId] = React.useState("")
+  const [testKind, setTestKind] = React.useState<MessageKind>("toast")
   const nameTouched = React.useRef(false)
   const { status, reachable } = useOverlayStatus(coopstreamKey)
 
@@ -93,6 +112,28 @@ export function ControlesPanel() {
           } catch {
             // ignore
           }
+          try {
+            const liveRes = await fetch(
+              `/api/coopstream/rooms/${encodeURIComponent(key)}/live`,
+              { cache: "no-store" },
+            )
+            if (liveRes.ok && alive) {
+              const live = (await liveRes.json()) as {
+                program?: RegieTemplate[]
+                templates?: RegieTemplate[]
+              }
+              const program =
+                live.program ??
+                live.templates?.filter((item) => item.source === "twitch") ??
+                []
+              setMessages(program)
+              const nextSelected = program[0] ?? null
+              setSelectedMessageId(nextSelected?.templateId ?? "")
+              if (nextSelected) setTestKind(resolveMessageKind(nextSelected.kind))
+            }
+          } catch {
+            if (alive) toast.error("Impossible de charger les messages.")
+          }
         }
       } catch {
         if (alive) toast.error("Impossible de charger la room.")
@@ -105,6 +146,39 @@ export function ControlesPanel() {
       alive = false
     }
   }, [])
+
+  React.useEffect(() => {
+    if (!coopstreamKey) return
+    const refreshMessages = async () => {
+      try {
+        const liveRes = await fetch(
+          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/live`,
+          { cache: "no-store" },
+        )
+        if (!liveRes.ok) return
+        const live = (await liveRes.json()) as {
+          program?: RegieTemplate[]
+          templates?: RegieTemplate[]
+        }
+        const program =
+          live.program ??
+          live.templates?.filter((item) => item.source === "twitch") ??
+          []
+        setMessages(program)
+        setSelectedMessageId((current) =>
+          program.some((item) => item.templateId === current)
+            ? current
+            : (program[0]?.templateId ?? ""),
+        )
+      } catch {
+        // le test reste possible avec la dernière liste connue
+      }
+    }
+    const id = window.setInterval(() => {
+      void refreshMessages()
+    }, 4000)
+    return () => window.clearInterval(id)
+  }, [coopstreamKey])
 
   const previewHref = React.useCallback(
     (kind: OverlayTestKind) => {
@@ -164,6 +238,51 @@ export function ControlesPanel() {
     },
     [coopstreamKey, displayName],
   )
+
+  const kindMessages = messages.filter(
+    (item) => resolveMessageKind(item.kind) === testKind,
+  )
+  const selectedMessage =
+    kindMessages.find((item) => item.templateId === selectedMessageId) ??
+    kindMessages[0] ??
+    null
+
+  const fireMessage = async () => {
+    if (!selectedMessage) {
+      toast.error("Choisis un message à tester.")
+      return
+    }
+    if (!coopstreamKey) {
+      toast.error("Room introuvable.")
+      return
+    }
+    setBusy("message")
+    try {
+      const res = await fetch(
+        `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/live`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "preview",
+            templateId: selectedMessage.templateId,
+          }),
+        },
+      )
+      const data = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        toast.error(data.error || "Le message n’a pas pu être testé.")
+        return
+      }
+      const kind = messageKindLabel(selectedMessage.kind)
+      setLastFired(`${kind} · ${messageLabel(selectedMessage)}`)
+      toast.success(`Test envoyé à la source ${kind}.`)
+    } catch {
+      toast.error("Impossible de tester ce message.")
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const fireClip = React.useCallback(async () => {
     const url = clipUrl.trim()
@@ -289,6 +408,72 @@ export function ControlesPanel() {
       </section>
 
       <aside className="cs-controles-side">
+        <section className="cs-controles-message" aria-labelledby="controles-messages">
+          <h2 id="controles-messages">
+            <MessageSquare className="size-4" strokeWidth={1.5} />
+            Tester un message
+          </h2>
+          {messages.length === 0 ? (
+            <p className="cs-mute">
+              Aucun message. Crée-en dans{" "}
+              <Link href="/admin/regie">Live → Messages</Link>.
+            </p>
+          ) : (
+            <>
+              <MessageKindChoices
+                value={testKind}
+                disabled={Boolean(busy) || !coopstreamKey}
+                onChange={(kind) => {
+                  setTestKind(kind)
+                  const next = messages.find(
+                    (item) => resolveMessageKind(item.kind) === kind,
+                  )
+                  setSelectedMessageId(next?.templateId ?? "")
+                }}
+              />
+              {kindMessages.length === 0 ? (
+                <p className="cs-mute">
+                  {testKind === "promo"
+                    ? "Aucune promotion à tester."
+                    : "Aucune notification à tester."}
+                </p>
+              ) : (
+                <CsField
+                  label="Message"
+                  hint={`Source OBS : ${messageKindLabel(testKind)}.`}
+                >
+                  <CsSelect
+                    value={selectedMessage?.templateId ?? ""}
+                    onChange={(event) => setSelectedMessageId(event.target.value)}
+                    disabled={Boolean(busy) || !coopstreamKey}
+                  >
+                    {kindMessages
+                      .slice()
+                      .sort(
+                        (a, b) =>
+                          a.offsetMs - b.offsetMs ||
+                          a.templateId.localeCompare(b.templateId),
+                      )
+                      .map((template) => (
+                        <option key={template.templateId} value={template.templateId}>
+                          {messageLabel(template)}
+                          {template.enabled === false ? " · Désactivé" : ""}
+                        </option>
+                      ))}
+                  </CsSelect>
+                </CsField>
+              )}
+              <CsButton
+                size="sm"
+                disabled={Boolean(busy) || !coopstreamKey || !selectedMessage}
+                onClick={() => void fireMessage()}
+              >
+                {busy === "message" ? "Envoi…" : "Tester"}
+              </CsButton>
+            </>
+          )}
+        </section>
+
         <section className="cs-controles-clip" aria-labelledby="controles-clips">
           <h2 id="controles-clips">
             <Images className="size-4" strokeWidth={1.5} />

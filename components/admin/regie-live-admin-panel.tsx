@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 
+import { MessageKindBadge, MessageKindChoices } from "@/components/admin/message-kind"
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput, CsTextarea, CsToggle } from "@/components/ds/forms"
 import { CsMenu, CsModal } from "@/components/ds/overlays"
@@ -295,7 +296,7 @@ export function RegieLiveAdminPanel() {
                         <strong>{text.primary}</strong>
                         {text.secondary ? <p>{text.secondary}</p> : null}
                         <p className="cs-message-meta">
-                          <span>{template.kind === "promo" ? "Promotion" : "Notification"}</span>
+                          <MessageKindBadge kind={template.kind} />
                           <span>{formatFrenchCue(template.offsetMs, template.intervalMs)}</span>
                           <span>{enabled ? "Actif" : "Désactivé"}</span>
                         </p>
@@ -349,22 +350,10 @@ export function RegieLiveAdminPanel() {
           >
             {draft ? (
               <div className="cs-program-form">
-                <div className="cs-row" style={{ gap: 8 }}>
-                  <CsButton
-                    size="sm"
-                    variant={draft.kind === "toast" ? "primary" : "secondary"}
-                    onClick={() => setDraft({ ...draft, kind: "toast" })}
-                  >
-                    Notification
-                  </CsButton>
-                  <CsButton
-                    size="sm"
-                    variant={draft.kind === "promo" ? "primary" : "secondary"}
-                    onClick={() => setDraft({ ...draft, kind: "promo" })}
-                  >
-                    Promotion
-                  </CsButton>
-                </div>
+                <MessageKindChoices
+                  value={draft.kind}
+                  onChange={(kind) => setDraft({ ...draft, kind })}
+                />
                 {draft.kind === "toast" ? (
                   <>
                     <CsField label="Message">

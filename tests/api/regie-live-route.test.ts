@@ -38,6 +38,7 @@ import {
   GET as getToast,
   POST as postToast,
 } from "@/app/api/overlay/regie-toast/route"
+import { GET as getPromo } from "@/app/api/overlay/regie-promo/route"
 import { resetMemoryRegieStore } from "@/lib/regie/store"
 
 const getSession = vi.mocked(auth.api.getSession)
@@ -171,6 +172,96 @@ describe("API régie live", () => {
     )
     const bodyB = (await toastB.json()) as { toast: { title: string } | null }
     expect(bodyB.toast).toBeNull()
+  })
+
+  it("prévisualise un message hors live sur l’overlay correspondant", async () => {
+    const scheduled = await livePost("room-a", {
+      action: "schedule",
+      offset: "00:10:00",
+      title: "Hello",
+      message: "Détail",
+      templateId: "hello",
+      durationMs: 5000,
+      enabled: false,
+    })
+    expect(scheduled.status).toBe(200)
+
+    const preview = await livePost("room-a", {
+      action: "preview",
+      templateId: "hello",
+    })
+    expect(preview.status).toBe(200)
+    const previewBody = (await preview.json()) as {
+      cue: { id: string; title: string; durationMs: number }
+    }
+    expect(previewBody.cue.title).toBe("Hello")
+    expect(previewBody.cue.durationMs).toBe(5000)
+
+    const toastRes = await getToast(
+      new NextRequest(
+        "http://localhost/api/overlay/regie-toast?coopstreamKey=room-a",
+      ),
+    )
+    const toastBody = (await toastRes.json()) as {
+      toast: { id: string; title: string } | null
+    }
+    expect(toastBody.toast?.id).toBe(previewBody.cue.id)
+    expect(toastBody.toast?.title).toBe("Hello")
+
+    const snapRes = await GET(
+      new NextRequest("http://localhost/api/coopstream/rooms/room-a/live"),
+      { params: Promise.resolve({ key: "room-a" }) },
+    )
+    const snap = (await snapRes.json()) as {
+      session: unknown
+      program: { templateId: string; enabled: boolean }[]
+      events: unknown[]
+    }
+    expect(snap.session).toBeNull()
+    expect(snap.program.find((item) => item.templateId === "hello")?.enabled).toBe(
+      false,
+    )
+    expect(snap.events).toHaveLength(0)
+  })
+
+  it("prévisualise une promotion sur la source promo", async () => {
+    const scheduled = await livePost("room-a", {
+      action: "schedule",
+      offset: "00:00:00",
+      kind: "promo",
+      title: "Promo",
+      message: "abonne-toi\nrediffs",
+      templateId: "promo-1",
+      durationMs: 8000,
+    })
+    expect(scheduled.status).toBe(200)
+
+    const preview = await livePost("room-a", {
+      action: "preview",
+      templateId: "promo-1",
+    })
+    expect(preview.status).toBe(200)
+
+    const promoRes = await getPromo(
+      new NextRequest(
+        "http://localhost/api/overlay/regie-promo?coopstreamKey=room-a",
+      ),
+    )
+    const promoBody = (await promoRes.json()) as {
+      promo: { message: string; durationMs: number } | null
+      programOwned: boolean
+    }
+    expect(promoBody.programOwned).toBe(true)
+    expect(promoBody.promo?.message).toBe("abonne-toi")
+    expect(promoBody.promo?.durationMs).toBe(8000)
+
+    const toastRes = await getToast(
+      new NextRequest(
+        "http://localhost/api/overlay/regie-toast?coopstreamKey=room-a",
+      ),
+    )
+    const toastBody = (await toastRes.json()) as { toast: unknown }
+    expect(toastBody.toast).toBeNull()
   })
 
   it("enregistre le lien et le CTA d’affichage promo", async () => {

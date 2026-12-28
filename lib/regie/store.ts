@@ -37,11 +37,24 @@ export type RuntimeRow = {
   lastTwitchEventAt: number | null
 }
 
+export type PreviewCue = {
+  id: string
+  templateId: string
+  kind: RegieEventKind
+  toastType: string
+  title: string
+  message: string
+  durationMs: number
+  firedAt: number
+  displayedAt: number | null
+}
+
 type MemoryRoom = {
   sessions: RegieSession[]
   templates: Map<string, RegieTemplate>
   events: Map<string, RegieEvent>
   runtime: RuntimeRow
+  previewCue: PreviewCue | null
   twitchMessages: Map<string, { type: string; eventAt: number }>
   journal: JournalEvent[]
 }
@@ -140,6 +153,7 @@ function memoryRoom(roomKey: string): MemoryRoom {
     templates: new Map(),
     events: new Map(),
     runtime: emptyRuntime(),
+    previewCue: null,
     twitchMessages: new Map(),
     journal: [],
   }
@@ -149,6 +163,16 @@ function memoryRoom(roomKey: string): MemoryRoom {
 
 function prismaRegieReady(): boolean {
   return hasPrismaRegieDelegates(prisma)
+}
+
+function prismaPreviewReady(): boolean {
+  if (!prismaRegieReady()) return false
+  const preview = (
+    prisma as unknown as {
+      liveRegiePreview?: { findUnique?: unknown }
+    }
+  ).liveRegiePreview
+  return typeof preview?.findUnique === "function"
 }
 
 async function prismaOrThrow<T>(op: () => Promise<T>): Promise<T> {
@@ -262,6 +286,7 @@ function cloneMemoryRoom(room: MemoryRoom): MemoryRoom {
       [...room.events.entries()].map(([key, value]) => [key, { ...value }]),
     ),
     runtime: { ...room.runtime },
+    previewCue: room.previewCue ? { ...room.previewCue } : null,
     twitchMessages: new Map(room.twitchMessages),
     journal: room.journal.map((event) => ({
       ...event,
@@ -1353,6 +1378,122 @@ export async function listJournalEvents(
       orderBy: [{ at: "asc" }, { id: "asc" }],
     })
     return rows.map(toJournal)
+  })
+}
+
+function toPreviewCue(row: {
+  eventId: string
+  templateId: string
+  kind: string
+  toastType: string
+  title: string
+  message: string
+  durationMs: number
+  firedAt: Date
+  displayedAt: Date | null
+}): PreviewCue {
+  return {
+    id: row.eventId,
+    templateId: row.templateId,
+    kind: sanitizeEventKind(row.kind),
+    toastType: row.toastType,
+    title: row.title,
+    message: row.message,
+    durationMs: row.durationMs,
+    firedAt: toMs(row.firedAt),
+    displayedAt: row.displayedAt ? toMs(row.displayedAt) : null,
+  }
+}
+
+export async function getPreviewCue(roomKey: string): Promise<PreviewCue | null> {
+  if (!prismaPreviewReady()) {
+    const cue = memoryRoom(roomKey).previewCue
+    return cue ? { ...cue } : null
+  }
+  return prismaOrThrow(async () => {
+    const row = await db().liveRegiePreview.findUnique({ where: { roomKey } })
+    return row ? toPreviewCue(row) : null
+  })
+}
+
+export async function setPreviewCue(
+  roomKey: string,
+  cue: PreviewCue,
+): Promise<void> {
+  if (!prismaPreviewReady()) {
+    memoryRoom(roomKey).previewCue = { ...cue }
+    return
+  }
+  await prismaOrThrow(async () => {
+    await db().liveRegiePreview.upsert({
+      where: { roomKey },
+      create: {
+        roomKey,
+        eventId: cue.id,
+        templateId: cue.templateId,
+        kind: cue.kind,
+        toastType: cue.toastType,
+        title: cue.title,
+        message: cue.message,
+        durationMs: cue.durationMs,
+        firedAt: fromMs(cue.firedAt),
+        displayedAt: cue.displayedAt ? fromMs(cue.displayedAt) : null,
+      },
+      update: {
+        eventId: cue.id,
+        templateId: cue.templateId,
+        kind: cue.kind,
+        toastType: cue.toastType,
+        title: cue.title,
+        message: cue.message,
+        durationMs: cue.durationMs,
+        firedAt: fromMs(cue.firedAt),
+        displayedAt: cue.displayedAt ? fromMs(cue.displayedAt) : null,
+      },
+    })
+  })
+}
+
+export async function markPreviewDisplayed(
+  roomKey: string,
+  eventId: string,
+  now: number,
+): Promise<boolean> {
+  if (!prismaPreviewReady()) {
+    const cue = memoryRoom(roomKey).previewCue
+    if (!cue || cue.id !== eventId) return false
+    if (cue.displayedAt == null) cue.displayedAt = now
+    return true
+  }
+  return prismaOrThrow(async () => {
+    const current = await db().liveRegiePreview.findUnique({
+      where: { roomKey },
+    })
+    if (!current || current.eventId !== eventId) return false
+    if (current.displayedAt) return true
+    const result = await db().liveRegiePreview.updateMany({
+      where: { roomKey, eventId, displayedAt: null },
+      data: { displayedAt: fromMs(now) },
+    })
+    return result.count === 1
+  })
+}
+
+export async function clearPreviewCue(
+  roomKey: string,
+  eventId?: string,
+): Promise<void> {
+  if (!prismaPreviewReady()) {
+    const room = memoryRoom(roomKey)
+    if (!room.previewCue) return
+    if (eventId && room.previewCue.id !== eventId) return
+    room.previewCue = null
+    return
+  }
+  await prismaOrThrow(async () => {
+    await db().liveRegiePreview.deleteMany({
+      where: { roomKey, ...(eventId ? { eventId } : {}) },
+    })
   })
 }
 

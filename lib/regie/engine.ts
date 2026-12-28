@@ -16,6 +16,7 @@ import {
 import {
   belongsToTemplate,
   listTemplateOccurrences,
+  messageForOccurrence,
 } from "@/lib/regie/occurrences"
 import {
   clampPromoTiming,
@@ -26,6 +27,7 @@ import { recordJournalEvent, listJournalForAdmin } from "@/lib/regie/journal"
 import {
   claimPlaying,
   claimQueue,
+  clearPreviewCue,
   closeExtraLiveSessions,
   consumeRegieFailAfterDedupe,
   createEventIfAbsent,
@@ -37,18 +39,22 @@ import {
   getLiveSession,
   getPlayingEvent,
   getPlayingEventForRoom,
+  getPreviewCue,
   getRuntime,
   isRegieTxActive,
   listSessionEvents,
   listTemplates,
   markDisplayed,
+  markPreviewDisplayed,
   markStatus,
   patchRuntime,
   rememberTwitchMessage,
+  setPreviewCue,
   updateScheduledEvent,
   updateSession,
   upsertTemplate,
   withRegieRoomLock,
+  type PreviewCue,
 } from "@/lib/regie/store"
 import {
   clampDurationMs,
@@ -769,6 +775,123 @@ export async function triggerEventNow(
   })
 }
 
+const PREVIEW_PICKUP_MS = 30_000
+
+function previewWindowMs(cue: PreviewCue) {
+  return cue.displayedAt != null
+    ? cue.durationMs + REGIE_STALE_GRACE_MS
+    : cue.durationMs + PREVIEW_PICKUP_MS
+}
+
+function previewRemainingMs(cue: PreviewCue, now: number) {
+  if (cue.displayedAt == null) return cue.durationMs
+  return Math.max(0, cue.displayedAt + cue.durationMs - now)
+}
+
+function previewPayload(cue: PreviewCue, now: number): RegieToastPayload {
+  return {
+    id: cue.id,
+    sessionId: "preview",
+    templateId: cue.templateId,
+    toastType: cue.toastType,
+    title: cue.title,
+    message: cue.message,
+    durationMs: cue.durationMs,
+    kind: sanitizeEventKind(cue.kind),
+    source: "twitch",
+    firedAt: cue.firedAt,
+    playingAt: cue.firedAt,
+    displayedAt: cue.displayedAt,
+    remainingMs: previewRemainingMs(cue, now),
+  }
+}
+
+async function readActivePreviewCue(
+  roomKey: string,
+  now: number,
+): Promise<PreviewCue | null> {
+  const cue = await getPreviewCue(roomKey)
+  if (!cue) return null
+  const start = cue.displayedAt ?? cue.firedAt
+  if (now >= start + previewWindowMs(cue)) {
+    await clearPreviewCue(roomKey, cue.id)
+    return null
+  }
+  return cue
+}
+
+async function previewContentForTemplate(
+  roomKey: string,
+  template: RegieTemplate,
+): Promise<{
+  title: string
+  message: string
+  durationMs: number
+  toastType: string
+  kind: RegieTemplate["kind"]
+}> {
+  const normalized = normalizeTemplate(template)
+  const session = await getLiveSession(roomKey)
+  if (session) {
+    const events = await listSessionEvents(session.id)
+    const upcoming = events
+      .filter(
+        (event) =>
+          belongsToTemplate(event.templateId, normalized.templateId) &&
+          (event.status === "scheduled" || event.status === "queued"),
+      )
+      .sort(
+        (a, b) =>
+          a.dueAt - b.dueAt || a.id.localeCompare(b.id),
+      )[0]
+    if (upcoming) {
+      return {
+        title: upcoming.title,
+        message: upcoming.message,
+        durationMs: upcoming.durationMs,
+        toastType: upcoming.toastType,
+        kind: sanitizeEventKind(upcoming.kind),
+      }
+    }
+  }
+  return {
+    title: normalized.title,
+    message: messageForOccurrence(normalized, 0) || normalized.message,
+    durationMs: normalized.durationMs,
+    toastType: normalized.toastType,
+    kind: normalized.kind,
+  }
+}
+
+/** Affiche un message existant sur sa source OBS, sans toucher à la programmation. */
+export async function previewTemplateNow(
+  roomKey: string,
+  templateId: string,
+  now = Date.now(),
+): Promise<RegieToastPayload> {
+  const { migrateLegacyRoomPromo } = await import("@/lib/regie/legacy-promo")
+  await migrateLegacyRoomPromo(roomKey)
+  return withRegieRoomLock(roomKey, async () => {
+    const templates = await listTemplates(roomKey, "twitch")
+    const template = templates.find((item) => item.templateId === templateId)
+    if (!template) throw new Error("Événement introuvable.")
+    const content = await previewContentForTemplate(roomKey, template)
+    const cue: PreviewCue = {
+      id: `preview-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      templateId: template.templateId,
+      kind: content.kind,
+      toastType: content.toastType,
+      title: content.title,
+      message: content.message,
+      durationMs: content.durationMs,
+      firedAt: now,
+      displayedAt: null,
+    }
+    await setPreviewCue(roomKey, cue)
+    return previewPayload(cue, now)
+  })
+}
+
 export async function addManualMarker(
   roomKey: string,
   input: { text?: string; id?: string },
@@ -1032,6 +1155,16 @@ export async function getPendingOverlayCue(
   kind: "toast" | "promo",
   now = Date.now(),
 ): Promise<RegieToastPayload | null> {
+  try {
+    const preview = await withRegieRoomLock(roomKey, () =>
+      readActivePreviewCue(roomKey, now),
+    )
+    if (preview && sanitizeEventKind(preview.kind) === kind) {
+      return previewPayload(preview, now)
+    }
+  } catch {
+    // Un test indisponible ne doit pas couper l’overlay programmé.
+  }
   const pending = await getPendingToast(roomKey, now)
   if (!pending) return null
   if (pending.source === "simulation") return null
@@ -1045,6 +1178,18 @@ export async function ackToast(
   now = Date.now(),
 ): Promise<{ ok: boolean; already?: boolean }> {
   return withRegieRoomLock(roomKey, async () => {
+    try {
+      const preview = await getPreviewCue(roomKey)
+      if (preview?.id === eventId) {
+        const displayed = await markPreviewDisplayed(roomKey, eventId, now)
+        return displayed ? { ok: true } : { ok: false }
+      }
+      if (eventId.startsWith("preview-")) {
+        return { ok: true, already: true }
+      }
+    } catch {
+      if (eventId.startsWith("preview-")) return { ok: false }
+    }
     const event = await getEvent(eventId)
     if (!event) return { ok: false }
     const session = await getLiveSession(roomKey)

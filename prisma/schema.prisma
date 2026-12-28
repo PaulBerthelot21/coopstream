@@ -68,6 +68,7 @@ model CoopStreamRoom {
   liveRegieTemplates LiveRegieTemplate[]
   liveRegieEvents    LiveRegieEvent[]
   liveRegieRuntime   LiveRegieRuntime?
+  liveRegiePreview   LiveRegiePreview?
   liveTwitchMessages LiveTwitchMessage[]
   liveJournalEvents  LiveJournalEvent[]
 }
@@ -262,6 +263,21 @@ model LiveRegieEvent {
   @@unique([sessionId, templateId])
   @@index([roomKey, status])
   @@index([sessionId, status])
+}
+
+/// Test ponctuel d’un message existant, hors file programmée.
+model LiveRegiePreview {
+  roomKey     String         @id
+  room        CoopStreamRoom @relation(fields: [roomKey], references: [key], onDelete: Cascade)
+  eventId     String
+  templateId  String
+  kind        String
+  toastType   String
+  title       String
+  message     String
+  durationMs  Int
+  firedAt     DateTime
+  displayedAt DateTime?
 }
 
 /// Runtime régie par room : EventSub, throttle Helix.

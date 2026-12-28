@@ -124,3 +124,28 @@ export const IconSpace = icon(
     <rect x="4" y="10" width="8" height="4" fill="currentColor" />
   </>,
 )
+
+export const IconBell = icon(
+  <>
+    <rect x="7" y="1" width="2" height="2" fill="currentColor" />
+    <rect x="5" y="3" width="6" height="2" fill="currentColor" />
+    <rect x="4" y="5" width="8" height="2" fill="currentColor" />
+    <rect x="3" y="7" width="10" height="2" fill="currentColor" />
+    <rect x="3" y="9" width="10" height="2" fill="currentColor" />
+    <rect x="2" y="11" width="12" height="2" fill="currentColor" />
+    <rect x="7" y="13" width="2" height="2" fill="currentColor" />
+  </>,
+)
+
+export const IconMegaphone = icon(
+  <>
+    <rect x="1" y="6" width="2" height="4" fill="currentColor" />
+    <rect x="3" y="5" width="2" height="6" fill="currentColor" />
+    <rect x="5" y="4" width="2" height="8" fill="currentColor" />
+    <rect x="7" y="3" width="3" height="10" fill="currentColor" />
+    <rect x="10" y="2" width="3" height="12" fill="currentColor" />
+    <rect x="13" y="4" width="2" height="2" fill="currentColor" />
+    <rect x="13" y="10" width="2" height="2" fill="currentColor" />
+    <rect x="4" y="11" width="2" height="3" fill="currentColor" />
+  </>,
+)
