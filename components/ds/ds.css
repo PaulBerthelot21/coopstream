@@ -2082,6 +2082,48 @@ html.cs-capture .cs-footer-cles {
   }
 }
 
+.cs-studio-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.cs-studio-tile {
+  grid-column: span 2;
+  min-height: 360px;
+}
+
+.cs-studio-tile:nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+.cs-studio-note,
+.cs-studio-glow {
+  opacity: 0;
+  transition: opacity 180ms var(--cs-ease);
+}
+
+.cs-studio-tile:is(:hover, :focus-visible) .cs-studio-note,
+.cs-studio-tile:is(:hover, :focus-visible) .cs-studio-glow {
+  opacity: 1;
+}
+
+@media (max-width: 1080px) {
+  .cs-studio-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cs-studio-tile,
+  .cs-studio-tile:nth-child(n + 4) {
+    grid-column: auto;
+  }
+
+  .cs-studio-tile:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .cs-regie-banner {
   display: flex;
   flex-wrap: wrap;
@@ -2697,14 +2739,22 @@ html.cs-app .hidden.cs-btn {
 
   .cs-home-tiles,
   .cs-live-tiles,
+  .cs-studio-tiles,
   .cs-status-grid,
   .cs-app-header-bar {
     grid-template-columns: 1fr;
   }
 
   .cs-home-tile,
-  .cs-live-tile {
+  .cs-live-tile,
+  .cs-studio-tile {
     min-height: 280px;
+  }
+
+  .cs-studio-tile,
+  .cs-studio-tile:nth-child(n + 4),
+  .cs-studio-tile:last-child {
+    grid-column: auto;
   }
 
   .cs-app-header-bar {

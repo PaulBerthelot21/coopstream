@@ -393,6 +393,223 @@ export function animationsScene(): Grid {
   return g
 }
 
+function studioDesk(grid: Grid) {
+  rect(grid, 0, 64, SCENE_W, 4, SCENE.wood)
+  rect(grid, 0, 68, SCENE_W, 28, SCENE.walnut)
+  rect(grid, 0, 67, SCENE_W, 1, SCENE.sand)
+}
+
+export function musicStudioScene(): Grid {
+  const g = blank("#2c1c14")
+  wall(g, "#332116")
+
+  rect(g, 8, 12, 28, 40, SCENE.shadow)
+  frame(g, 8, 12, 28, 40, SCENE.bark)
+  rect(g, 10, 14, 24, 36, "#1c140e")
+  disc(g, 22, 28, 9, SCENE.walnut)
+  disc(g, 22, 28, 6, SCENE.wood)
+  disc(g, 22, 28, 2, SCENE.ember)
+  rect(g, 14, 42, 16, 2, SCENE.mute)
+  rect(g, 16, 46, 12, 2, SCENE.sand)
+
+  rect(g, 42, 10, 46, 46, SCENE.shadow)
+  frame(g, 42, 10, 46, 46, SCENE.bark)
+  rect(g, 44, 12, 42, 42, "#1a120e")
+  disc(g, 65, 33, 16, SCENE.walnut)
+  disc(g, 65, 33, 14, SCENE.ink)
+  disc(g, 65, 33, 11, SCENE.wood)
+  disc(g, 65, 33, 5, SCENE.cream)
+  disc(g, 65, 33, 2, SCENE.ember)
+  rect(g, 78, 16, 6, 3, SCENE.beak)
+  rect(g, 80, 18, 2, 10, SCENE.sand)
+
+  studioDesk(g)
+  rect(g, 8, 74, 34, 16, SCENE.shadow)
+  frame(g, 8, 74, 34, 16, SCENE.bark)
+  rect(g, 10, 76, 30, 12, SCENE.paper)
+  rect(g, 12, 78, 18, 2, SCENE.walnut)
+  rect(g, 12, 82, 22, 2, SCENE.sand)
+  rect(g, 12, 86, 14, 2, SCENE.ember)
+
+  rect(g, 50, 74, 38, 16, SCENE.shadow)
+  frame(g, 50, 74, 38, 16, SCENE.bark)
+  rect(g, 52, 76, 34, 12, "#1c140e")
+  rect(g, 56, 80, 4, 6, SCENE.glow)
+  rect(g, 62, 78, 4, 8, SCENE.beak)
+  rect(g, 68, 81, 4, 5, SCENE.ember)
+  rect(g, 74, 79, 4, 7, SCENE.glow)
+  rect(g, 80, 82, 4, 4, SCENE.sand)
+
+  return g
+}
+
+export function thumbnailsStudioScene(): Grid {
+  const g = blank("#2c1c14")
+  wall(g, "#332116")
+
+  rect(g, 8, 12, 80, 46, SCENE.shadow)
+  frame(g, 8, 12, 80, 46, SCENE.bark)
+  rect(g, 10, 14, 76, 42, SCENE.cream)
+  rect(g, 12, 16, 72, 38, SCENE.paper)
+  disc(g, 68, 24, 5, SCENE.ember)
+  rect(g, 14, 36, 28, 12, SCENE.leaf)
+  rect(g, 36, 38, 32, 10, "#4d5c34")
+  rect(g, 12, 46, 72, 8, "#c4a06a")
+  disc(g, 28, 30, 7, SCENE.wood)
+  disc(g, 28, 30, 5, SCENE.sand)
+  rect(g, 24, 36, 8, 8, SCENE.bark)
+  rect(g, 14, 40, 40, 8, SCENE.ink)
+  rect(g, 14, 40, 3, 8, SCENE.ember)
+  rect(g, 20, 43, 26, 2, SCENE.cream)
+
+  studioDesk(g)
+  rect(g, 8, 74, 28, 16, SCENE.shadow)
+  frame(g, 8, 74, 28, 16, SCENE.bark)
+  const swatches = [SCENE.ember, SCENE.beak, SCENE.glow, SCENE.cream, SCENE.leaf, SCENE.sand]
+  swatches.forEach((color, i) => {
+    rect(g, 11 + (i % 3) * 8, 77 + Math.floor(i / 3) * 6, 6, 4, color)
+  })
+
+  rect(g, 44, 74, 44, 16, SCENE.shadow)
+  frame(g, 44, 74, 44, 16, SCENE.bark)
+  rect(g, 46, 76, 40, 12, SCENE.paper)
+  rect(g, 48, 78, 16, 8, SCENE.leaf)
+  rect(g, 66, 79, 16, 2, SCENE.walnut)
+  rect(g, 66, 83, 12, 2, SCENE.sand)
+
+  return g
+}
+
+export function planningStudioScene(): Grid {
+  const g = blank("#241710")
+  wall(g, "#2a1b13")
+
+  rect(g, 8, 10, 80, 50, SCENE.shadow)
+  frame(g, 8, 10, 80, 50, SCENE.bark)
+  rect(g, 10, 12, 76, 46, SCENE.paper)
+  rect(g, 10, 12, 76, 8, SCENE.walnut)
+  rect(g, 14, 14, 22, 3, SCENE.sand)
+  rect(g, 70, 14, 12, 3, SCENE.ember)
+
+  for (let i = 0; i < 7; i += 1) {
+    const x = 13 + i * 10
+    rect(g, x, 23, 8, 3, i === 2 ? SCENE.ember : SCENE.walnut)
+  }
+
+  const bars = [
+    { day: 0, y: 30, h: 8, color: SCENE.beak },
+    { day: 1, y: 34, h: 10, color: SCENE.glow },
+    { day: 2, y: 28, h: 16, color: SCENE.ember },
+    { day: 3, y: 32, h: 8, color: SCENE.leaf },
+    { day: 4, y: 30, h: 12, color: SCENE.sand },
+    { day: 5, y: 36, h: 8, color: SCENE.beak },
+    { day: 6, y: 33, h: 10, color: SCENE.glow },
+  ]
+  bars.forEach((bar) => {
+    rect(g, 14 + bar.day * 10, bar.y, 6, bar.h, bar.color)
+  })
+
+  studioDesk(g)
+  rect(g, 8, 74, 38, 16, SCENE.shadow)
+  frame(g, 8, 74, 38, 16, SCENE.bark)
+  rect(g, 10, 76, 34, 12, "#1c140e")
+  rect(g, 12, 78, 20, 2, SCENE.cream)
+  rect(g, 12, 82, 14, 2, SCENE.sand)
+  rect(g, 12, 86, 8, 2, SCENE.ember)
+
+  rect(g, 54, 74, 34, 16, SCENE.shadow)
+  frame(g, 54, 74, 34, 16, SCENE.bark)
+  rect(g, 56, 76, 30, 12, SCENE.cream)
+  rect(g, 58, 79, 8, 6, SCENE.beak)
+  rect(g, 68, 80, 14, 2, SCENE.walnut)
+  rect(g, 68, 84, 10, 2, SCENE.sand)
+
+  return g
+}
+
+export function bannersStudioScene(): Grid {
+  const g = blank("#2c1c14")
+  wall(g, "#332116")
+
+  rect(g, 6, 12, 84, 28, SCENE.shadow)
+  frame(g, 6, 12, 84, 28, SCENE.bark)
+  rect(g, 8, 14, 80, 24, SCENE.paper)
+  rect(g, 8, 14, 80, 8, "#3d2a1c")
+  disc(g, 72, 18, 3, SCENE.beak)
+  disc(g, 20, 28, 7, SCENE.wood)
+  disc(g, 20, 28, 5, SCENE.sand)
+  rect(g, 30, 24, 28, 3, SCENE.walnut)
+  rect(g, 30, 29, 20, 2, SCENE.sand)
+  rect(g, 8, 34, 80, 4, SCENE.ember)
+
+  rect(g, 10, 44, 50, 16, SCENE.shadow)
+  frame(g, 10, 44, 50, 16, SCENE.bark)
+  rect(g, 12, 46, 46, 12, SCENE.cream)
+  rect(g, 14, 48, 10, 8, SCENE.beak)
+  rect(g, 26, 50, 24, 2, SCENE.walnut)
+  rect(g, 26, 54, 16, 2, SCENE.sand)
+
+  rect(g, 66, 44, 22, 16, SCENE.shadow)
+  frame(g, 66, 44, 22, 16, SCENE.bark)
+  rect(g, 68, 46, 18, 12, SCENE.paper)
+  disc(g, 77, 52, 4, SCENE.ember)
+
+  studioDesk(g)
+  rect(g, 8, 74, 36, 16, SCENE.shadow)
+  frame(g, 8, 74, 36, 16, SCENE.bark)
+  rect(g, 10, 76, 32, 12, "#1c140e")
+  rect(g, 12, 79, 22, 2, SCENE.cream)
+  rect(g, 12, 83, 14, 2, SCENE.glow)
+
+  rect(g, 52, 74, 36, 16, SCENE.shadow)
+  frame(g, 52, 74, 36, 16, SCENE.bark)
+  rect(g, 54, 76, 32, 12, SCENE.paper)
+  rect(g, 56, 79, 12, 3, SCENE.ember)
+  rect(g, 70, 79, 12, 3, SCENE.beak)
+  rect(g, 56, 84, 26, 2, SCENE.mute)
+
+  return g
+}
+
+export function avatarStudioScene(): Grid {
+  const g = blank("#2c1c14")
+  wall(g, "#332116")
+
+  disc(g, 48, 34, 24, SCENE.shadow)
+  disc(g, 48, 34, 22, SCENE.bark)
+  disc(g, 48, 34, 20, SCENE.cream)
+  disc(g, 48, 34, 18, "#3d2a1c")
+  disc(g, 48, 30, 8, SCENE.sand)
+  disc(g, 48, 28, 6, SCENE.wood)
+  rect(g, 38, 38, 20, 10, SCENE.bark)
+  rect(g, 42, 40, 12, 4, SCENE.walnut)
+  frame(g, 26, 12, 44, 44, SCENE.ember)
+  rect(g, 26, 12, 6, 2, SCENE.glow)
+  rect(g, 26, 12, 2, 6, SCENE.glow)
+  rect(g, 64, 12, 6, 2, SCENE.glow)
+  rect(g, 68, 12, 2, 6, SCENE.glow)
+  rect(g, 26, 54, 6, 2, SCENE.glow)
+  rect(g, 26, 50, 2, 6, SCENE.glow)
+  rect(g, 64, 54, 6, 2, SCENE.glow)
+  rect(g, 68, 50, 2, 6, SCENE.glow)
+
+  studioDesk(g)
+  rect(g, 8, 74, 28, 16, SCENE.shadow)
+  frame(g, 8, 74, 28, 16, SCENE.bark)
+  rect(g, 10, 76, 24, 12, SCENE.paper)
+  disc(g, 22, 82, 5, SCENE.beak)
+  disc(g, 22, 82, 2, SCENE.glow)
+
+  rect(g, 44, 74, 44, 16, SCENE.shadow)
+  frame(g, 44, 74, 44, 16, SCENE.bark)
+  rect(g, 46, 76, 40, 12, "#1c140e")
+  rect(g, 50, 80, 14, 3, SCENE.cream)
+  rect(g, 50, 85, 22, 2, SCENE.sand)
+  rect(g, 74, 80, 10, 8, SCENE.ember)
+
+  return g
+}
+
 export function sceneToRects(grid: Grid) {
   const rects: { x: number; y: number; w: number; color: string }[] = []
   for (let y = 0; y < grid.length; y += 1) {
