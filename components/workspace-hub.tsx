@@ -1,18 +1,20 @@
 import Link from "next/link"
 import { ArrowUpRight, type LucideIcon } from "lucide-react"
 
+import { BroadcastDesk } from "@/components/broadcast-desk"
 import { DeskIdentity } from "@/components/desk-identity"
 import { CsPage, CsPageHeader } from "@/components/ds/page"
 
 type Tool = { title: string; description: string; href?: string; icon: LucideIcon; soon?: boolean }
 
-export function WorkspaceHub({ eyebrow, title, description, tools }: {
-  eyebrow: string; title: string; description: string; tools: Tool[]
+export function WorkspaceHub({ eyebrow, title, description, tools, broadcast = false }: {
+  eyebrow: string; title: string; description: string; tools: Tool[]; broadcast?: boolean
 }) {
   return (
     <CsPage>
       <CsPageHeader kicker={eyebrow} title={title} description={description} />
       <DeskIdentity />
+      {broadcast ? <BroadcastDesk /> : null}
       <section aria-label="Les outils de cet espace" className="cs-hub-list">
         {tools.map((tool) => {
           const Icon = tool.icon

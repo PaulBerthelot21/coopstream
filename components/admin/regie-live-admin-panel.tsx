@@ -4,6 +4,7 @@ import * as React from "react"
 import { toast } from "sonner"
 import { BookMarked, Clapperboard, Timer } from "lucide-react"
 
+import { BroadcastDesk } from "@/components/broadcast-desk"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -182,6 +183,7 @@ export function RegieLiveAdminPanel() {
           </p>
         </div>
       </header>
+      <BroadcastDesk />
       <section className="cs-panel">
         <div className="cs-row" style={{ justifyContent: "space-between" }}>
           <span className={snapshot?.twitchLive ? "cs-badge cs-badge-live" : "cs-badge cs-badge-off"}>

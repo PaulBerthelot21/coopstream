@@ -324,7 +324,7 @@ html.cs-app:not(.overlay-body) :focus-visible {
 .cs-nav button[aria-current="page"] {
   background: var(--cs-sheet);
   color: var(--cs-ink);
-  box-shadow: inset 0 0 0 1px var(--cs-line);
+  box-shadow: inset 0 0 0 1px var(--cs-line), inset 0 -2px 0 var(--cs-ember);
 }
 
 .cs-nav a:hover,
@@ -1355,6 +1355,68 @@ html.cs-capture .cs-footer-cles {
   font-weight: 650;
   letter-spacing: -0.04em;
   line-height: 1;
+}
+
+.cs-nav svg,
+.cs-nav-mobile svg {
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
+
+.cs-nav-mobile {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.cs-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.cs-account:hover,
+.cs-account:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--cs-line);
+}
+
+.cs-account[aria-current="page"] {
+  box-shadow: inset 0 0 0 2px var(--cs-ember);
+}
+
+.cs-account-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cs-account-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--cs-mute);
+  text-decoration: none;
+  font: 600 13px/1 var(--cs-font-ui);
+}
+
+.cs-account-nav a[aria-current="true"] {
+  background: var(--cs-sheet);
+  color: var(--cs-ink);
+  box-shadow: inset 0 0 0 1px var(--cs-line), inset 0 -2px 0 var(--cs-ember);
+}
+
+.cs-account-section {
+  scroll-margin-top: 88px;
+}
+
+.cs-broadcast-desk {
+  gap: 0;
 }
 
 .cs-app-brand small {

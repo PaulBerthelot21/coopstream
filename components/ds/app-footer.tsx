@@ -10,7 +10,7 @@ const APP_FOOTER_LINKS = [
   { href: "/admin", label: "Live" },
   { href: "/studio", label: "Studio" },
   { href: "/overlay", label: "Overlays" },
-  { href: "/settings", label: "Réglages" },
+  { href: "/espace", label: "Mon espace" },
 ]
 
 export function AppFooter() {

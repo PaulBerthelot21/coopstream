@@ -185,7 +185,7 @@ export function OverlayTwitchChat({
     }
 
     applyFromLocalStorage()
-    // Allow live updates from the /settings page without needing to reload OBS.
+    // Allow live updates from Mon espace without needing to reload OBS.
     const id = window.setInterval(applyFromLocalStorage, 2000)
     return () => window.clearInterval(id)
   }, [channel])

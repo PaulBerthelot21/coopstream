@@ -87,3 +87,32 @@ export const IconMenu = icon(
 export const IconChevron = icon(
   <path d="M5 3l6 5-6 5" stroke="currentColor" strokeWidth="1.7" />,
 )
+
+export const IconLive = icon(
+  <>
+    <rect x="7" y="2" width="2" height="2" fill="currentColor" />
+    <rect x="5" y="4" width="6" height="2" fill="currentColor" />
+    <rect x="3" y="6" width="10" height="2" fill="currentColor" />
+    <rect x="7" y="8" width="2" height="6" fill="currentColor" />
+  </>,
+)
+
+export const IconStudio = icon(
+  <>
+    <rect x="2" y="3" width="12" height="10" fill="currentColor" opacity="0.28" />
+    <rect x="2" y="3" width="12" height="2" fill="currentColor" />
+    <rect x="2" y="11" width="12" height="2" fill="currentColor" />
+    <rect x="2" y="3" width="2" height="10" fill="currentColor" />
+    <rect x="12" y="3" width="2" height="10" fill="currentColor" />
+    <rect x="5" y="6" width="3" height="3" fill="currentColor" />
+    <rect x="8" y="8" width="4" height="2" fill="currentColor" />
+  </>,
+)
+
+export const IconOverlay = icon(
+  <>
+    <rect x="2" y="5" width="9" height="7" fill="currentColor" opacity="0.35" />
+    <rect x="5" y="3" width="9" height="7" fill="currentColor" opacity="0.55" />
+    <rect x="4" y="4" width="9" height="8" stroke="currentColor" strokeWidth="1.5" />
+  </>,
+)

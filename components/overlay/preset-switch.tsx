@@ -12,7 +12,7 @@ export function PresetSwitch() {
       const label = id === "default" ? "Par défaut" : "Bryan / LeCalme"
       return <button key={id} type="button" aria-pressed={selected} aria-label={label} title={label} onClick={() => selectPreset(id)} className={`flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium ${selected ? "bg-[var(--cs-sheet)] text-[var(--cs-ink)]" : "text-[var(--cs-mute)]"}`}>
         {id === "default" ? <Monitor className="size-4" strokeWidth={1.5} /> : <Image src="/overlays/lecalme-rebrand/chibi-goal.png" width={16} height={16} alt="" className="size-4 object-contain" />}
-        <span className="hidden lg:inline">{label}</span>
+        <span>{label}</span>
       </button>
     })}
   </div>

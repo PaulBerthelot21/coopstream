@@ -7,42 +7,22 @@ import { Menu, X } from "lucide-react"
 
 import { workspaces, workspaceForPath } from "@/lib/workspaces"
 import { CHANNEL_STORAGE_KEY, normalizeChannel, writeStoredChannel } from "@/lib/appearance"
+import { ACCOUNT_PATH } from "@/lib/account-sections"
 import { isBareChromePath } from "@/lib/chrome-paths"
 import { useDeskIdentity } from "@/lib/use-desk-identity"
-import { PresetSwitch } from "@/components/overlay/preset-switch"
-import { HypeSwitch } from "@/components/overlay/hype-switch"
-import { DeskTally } from "@/components/desk-identity"
 import { DsBird } from "@/components/ds/ds-bird"
+import { IconLive, IconOverlay, IconStudio } from "@/components/ds/icons"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Button } from "@/components/ui/button"
 import { useAuthSession } from "@/lib/useAuthSession"
-import { signInWithTwitch } from "@/lib/auth.client"
-import { authClient } from "@/lib/auth.client"
-
-function TwitchLogo({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M4 3h16v10.2c0 .4-.2.8-.5 1.1l-3.2 3.2c-.3.3-.7.5-1.1.5H10.5c-.4 0-.8-.2-1.1-.5l-.9-.9H6.5c-.9 0-1.5-.6-1.5-1.5V3zm4.5 3.5v7h2v-7h-2zm6 0v7h2v-7h-2z" />
-      <path d="M10.5 16.5l-2-2V6.5h2v10zm5 0l-2-2V6.5h2v10z" opacity="0.18" />
-    </svg>
-  )
-}
 
 const links = workspaces
+
+const SPACE_ICONS = {
+  "/admin": IconLive,
+  "/studio": IconStudio,
+  "/overlay": IconOverlay,
+} as const
 
 export function SiteNav() {
   const pathname = usePathname()
@@ -52,7 +32,12 @@ export function SiteNav() {
   const isAuthed = Boolean(user)
   const displayName = user?.name ?? user?.email ?? "Twitch"
   const avatarUrl = user?.image ?? null
-  const { channel, overlayConnected } = useDeskIdentity()
+  const { overlayConnected } = useDeskIdentity()
+  const accountActive = pathname === ACCOUNT_PATH || pathname === "/profile" || pathname === "/settings"
+
+  React.useEffect(() => {
+    setOpen(false)
+  }, [pathname])
 
   React.useEffect(() => {
     if (!isAuthed) return
@@ -85,20 +70,20 @@ export function SiteNav() {
             <Link href="/" className="cs-app-brand">
               <DsBird pixel={2} mood={overlayConnected ? "listen" : "sleep"} title="Perchoir CoopStream" />
               <span>
-                <span className="cs-kicker">Régie</span>
                 <strong>CoopStream</strong>
-                {channel ? <small>@{channel}</small> : null}
               </span>
             </Link>
             <nav aria-label="Navigation principale" className="cs-nav hidden md:flex">
               {links.map((link) => {
                 const active = space?.href === link.href
+                const Icon = SPACE_ICONS[link.href]
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
                     aria-current={active ? "page" : undefined}
                   >
+                    <Icon />
                     {link.label}
                   </Link>
                 )
@@ -106,63 +91,25 @@ export function SiteNav() {
             </nav>
           </div>
           <div className="cs-app-tools">
-            <DeskTally />
-            <HypeSwitch />
-            <PresetSwitch />
-            {isAuthed ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label="Ouvrir le menu utilisateur"
-                  >
-                    <Avatar className="h-7 w-7">
-                      {avatarUrl ? (
-                        <AvatarImage
-                          src={avatarUrl}
-                          alt={displayName}
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : null}
-                      <AvatarFallback className="bg-muted text-foreground">
-                        {displayName?.[0]?.toUpperCase?.() ?? "T"}
-                      </AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  <DropdownMenuLabel>Compte</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/profile">Mon profil</Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/settings">Paramètres</Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={(e) => {
-                      e.preventDefault()
-                      void authClient.signOut()
-                    }}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    Se déconnecter
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Connexion Twitch"
-                onClick={() => void signInWithTwitch()}
-              >
-                <TwitchLogo className="h-4 w-4" />
-                <span className="hidden sm:inline">Connexion</span>
-              </Button>
-            )}
+            <Link
+              href={ACCOUNT_PATH}
+              className="cs-account"
+              aria-label="Mon espace"
+              aria-current={accountActive ? "page" : undefined}
+            >
+              <Avatar className="h-8 w-8">
+                {avatarUrl ? (
+                  <AvatarImage
+                    src={avatarUrl}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                  />
+                ) : null}
+                <AvatarFallback className="bg-muted text-foreground">
+                  {isAuthed ? displayName?.[0]?.toUpperCase?.() ?? "T" : "C"}
+                </AvatarFallback>
+              </Avatar>
+            </Link>
             <button
               type="button"
               className="cs-btn cs-btn-icon cs-btn-sm md:hidden"
@@ -177,9 +124,10 @@ export function SiteNav() {
         </div>
         {open ? (
           <nav id="mobile-navigation" aria-label="Navigation mobile" className="cs-wrap" style={{ paddingBottom: 12 }}>
-            <div className="cs-nav" style={{ flexDirection: "column", alignItems: "stretch" }}>
+            <div className="cs-nav cs-nav-mobile">
               {links.map((link) => {
                 const active = space?.href === link.href
+                const Icon = SPACE_ICONS[link.href]
                 return (
                   <Link
                     key={link.href}
@@ -187,6 +135,7 @@ export function SiteNav() {
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
                   >
+                    <Icon />
                     {link.label}
                   </Link>
                 )
