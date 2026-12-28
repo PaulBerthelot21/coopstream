@@ -76,9 +76,13 @@ export function CsModal({
 export function CsMenu({
   label,
   items,
+  compact,
+  disabled,
 }: {
   label: string
   items: { id: string; label: string; hint?: string; onSelect: () => void }[]
+  compact?: boolean
+  disabled?: boolean
 }) {
   const [open, setOpen] = React.useState(false)
   const rootRef = React.useRef<HTMLDivElement>(null)
@@ -101,11 +105,19 @@ export function CsMenu({
 
   return (
     <div className="cs-menu" ref={rootRef}>
-      <CsButton variant="secondary" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((v) => !v)}>
-        {label}
+      <CsButton
+        variant={compact ? "icon" : "secondary"}
+        size={compact ? "sm" : "md"}
+        aria-label={compact ? label : undefined}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {compact ? "⋯" : label}
       </CsButton>
       {open ? (
-        <ul className="cs-menu-list" role="menu">
+        <ul className={compact ? "cs-menu-list cs-menu-list-end cs-menu-list-compact" : "cs-menu-list"} role="menu">
           {items.map((item) => (
             <li key={item.id} role="none">
               <button

@@ -53,12 +53,14 @@ export function CsSelect(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
 
 export function CsToggle({
   label,
+  hideLabel,
   checked,
   defaultChecked,
   disabled,
   onChange,
 }: {
   label: string
+  hideLabel?: boolean
   checked?: boolean
   defaultChecked?: boolean
   disabled?: boolean
@@ -76,7 +78,7 @@ export function CsToggle({
         onChange={(event) => onChange?.(event.target.checked)}
       />
       <span className="cs-switch" aria-hidden="true" />
-      <span>{label}</span>
+      <span className={hideLabel ? "cs-sr-only" : undefined}>{label}</span>
     </label>
   )
 }

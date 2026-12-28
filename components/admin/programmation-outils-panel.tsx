@@ -84,14 +84,14 @@ export function ProgrammationOutilsPanel() {
         <div>
           <p className="cs-kicker">Live</p>
           <h1 className="cs-display" style={{ fontSize: "clamp(28px, 4vw, 38px)", margin: "8px 0" }}>
-            Journal et outils
+            Historique
           </h1>
           <p className="cs-mute">
-            Export, simulation et réconciliation. La simulation n’envoie rien sur les overlays de production.
+            Journal du live, export, simulation et réconciliation. La simulation n’envoie rien sur les overlays de production.
           </p>
         </div>
         <Link className="cs-btn cs-btn-secondary cs-btn-sm" href="/admin/regie">
-          Retour à la programmation
+          Retour aux messages
         </Link>
       </header>
 
