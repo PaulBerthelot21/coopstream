@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput, CsSelect, CsTextarea } from "@/components/ds/forms"
 import { CsModal } from "@/components/ds/overlays"
-import { CsRegieSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { useRegieEventSub } from "@/lib/overlay/use-regie-eventsub"
 import { parsePromoMessages } from "@/lib/overlay/promo"
 import { formatElapsedMs, formatOffsetMs } from "@/lib/regie/time"
@@ -251,7 +251,7 @@ export function RegieLiveAdminPanel() {
       </header>
 
       {loading ? (
-        <CsRegieSkeleton />
+        <CsLoading label="Chargement de la programmation" variant="page" bird />
       ) : (
         <>
       <section className="cs-regie-banner" aria-label="État du direct">

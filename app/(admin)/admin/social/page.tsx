@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
 
 export default function AdminSocialPage() {
-  redirect("/overlay/social")
+  redirect("/admin/animations/reseaux")
 }

@@ -1,5 +1,3 @@
-import { AdminProtected } from "@/components/auth/admin-protected"
-import { AnimationsEntry } from "@/components/admin/animations-entry"
 import { AnimationsShell } from "@/components/admin/animations-shell"
 
 export default function AnimationsLayout({
@@ -7,11 +5,5 @@ export default function AnimationsLayout({
 }: {
   children: React.ReactNode
 }) {
-  return (
-    <AnimationsEntry>
-      <AdminProtected>
-        <AnimationsShell>{children}</AnimationsShell>
-      </AdminProtected>
-    </AnimationsEntry>
-  )
+  return <AnimationsShell>{children}</AnimationsShell>
 }

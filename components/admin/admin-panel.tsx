@@ -13,7 +13,7 @@ import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput } from "@/components/ds/forms"
 import { CsModal } from "@/components/ds/overlays"
-import { CsDefisSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 
 function newId() {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID()
@@ -326,7 +326,7 @@ export function AdminPanel() {
       </div>
 
       {hydrating && list.length === 0 ? (
-        <CsDefisSkeleton />
+        <CsLoading label="Chargement des défis" variant="block" />
       ) : list.length === 0 ? (
         <p className="cs-mute">Aucun défi. Crée-en un pour le live.</p>
       ) : (

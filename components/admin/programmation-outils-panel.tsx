@@ -6,7 +6,7 @@ import { toast } from "sonner"
 
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput } from "@/components/ds/forms"
-import { CsOutilsSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { formatOffsetMs } from "@/lib/regie/time"
 import type { JournalEvent } from "@/lib/regie/types"
 
@@ -96,7 +96,7 @@ export function ProgrammationOutilsPanel() {
       </header>
 
       {loading ? (
-        <CsOutilsSkeleton />
+        <CsLoading label="Chargement du journal" variant="block" />
       ) : (
         <>
       <section className="cs-program-tools">

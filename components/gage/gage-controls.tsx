@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { Check, Flame, Undo2 } from "lucide-react"
 
 import { CsButton } from "@/components/ds/button"
-import { CsGageSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { postGageAction, useGageSnapshot } from "@/lib/overlay/use-gage"
 
 /** Gage en cours + boutons « Fait » / « Annuler » (tirage de la roue). */
@@ -49,7 +49,13 @@ export function GageControls({
 
   if (!loaded) {
     if (hideWhenIdle) return null
-    return <CsGageSkeleton className={className ?? "cs-gage-live"} />
+    return (
+      <CsLoading
+        label="Chargement du gage"
+        variant="block"
+        className={className ?? "cs-gage-live"}
+      />
+    )
   }
 
   const pending = snapshot?.pending ?? null

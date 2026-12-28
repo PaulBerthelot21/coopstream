@@ -86,6 +86,7 @@ export function OverlayIntroRebrand({
   subtitle = "",
   coopstreamKey,
   channel,
+  socials: socialsOverride,
   variant = "intro",
   format = "landscape",
 }: {
@@ -94,6 +95,11 @@ export function OverlayIntroRebrand({
   subtitle?: string
   coopstreamKey?: string
   channel?: string
+  socials?: {
+    youtube?: string | null
+    tiktok?: string | null
+    instagram?: string | null
+  }
   /** `outro` = planning à la place du minuteur ; `pause` = sans minuteur ni planning */
   variant?: "intro" | "outro" | "pause"
 }) {
@@ -190,6 +196,15 @@ export function OverlayIntroRebrand({
   }, [channelNormalized, coopstreamKey])
 
   React.useEffect(() => {
+    if (!socialsOverride) return
+    setSocials({
+      youtube: socialsOverride.youtube?.trim() || null,
+      tiktok: socialsOverride.tiktok?.trim() || null,
+      instagram: socialsOverride.instagram?.trim() || null,
+    })
+  }, [socialsOverride])
+
+  React.useEffect(() => {
     const key = coopstreamKey?.trim()
     if (!key) return
     let alive = true
@@ -207,11 +222,13 @@ export function OverlayIntroRebrand({
           followerGoalUnit?: string | null
         }
         if (!alive) return
-        setSocials({
-          youtube: data.socialYoutube?.trim() || null,
-          tiktok: data.socialTiktok?.trim() || null,
-          instagram: data.socialInstagram?.trim() || null,
-        })
+        if (!socialsOverride) {
+          setSocials({
+            youtube: data.socialYoutube?.trim() || null,
+            tiktok: data.socialTiktok?.trim() || null,
+            instagram: data.socialInstagram?.trim() || null,
+          })
+        }
         setGoalTarget(
           typeof data.followerGoalTarget === "number" && Number.isFinite(data.followerGoalTarget)
             ? data.followerGoalTarget
@@ -228,7 +245,7 @@ export function OverlayIntroRebrand({
       alive = false
       window.clearInterval(id)
     }
-  }, [coopstreamKey])
+  }, [coopstreamKey, socialsOverride])
 
   const total = Math.max(1, startSeconds)
   const progress = Math.min(100, Math.max(0, ((total - remaining) / total) * 100))
@@ -447,7 +464,7 @@ export function OverlayIntroRebrand({
               animate={{ opacity: 0.45 }}
               className="rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-xs text-white/45"
             >
-              Configure les réseaux dans /overlay/social
+              Configure les réseaux dans Animations → Réseaux sociaux
             </motion.div>
           )}
         </div>

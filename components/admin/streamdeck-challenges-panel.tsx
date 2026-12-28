@@ -10,7 +10,7 @@ import type { CoopStreamEvent } from "@/lib/types/events"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { CsBone, CsStreamdeckSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 
 type RoomResponse = {
   challenges?: Challenge[]
@@ -150,12 +150,12 @@ export function StreamdeckChallengesPanel({ embedded = false }: { embedded?: boo
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Défis</CardTitle>
           <CardDescription className="text-xs">
-            {loading ? <CsBone className="h-3 w-24" /> : `${challenges.length} défi(s).`}
+            {loading ? "…" : `${challenges.length} défi(s).`}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <CsStreamdeckSkeleton />
+            <CsLoading label="Chargement des défis" variant="block" />
           ) : challenges.length === 0 ? (
             <div className="p-4 text-sm text-muted-foreground">Aucun défi.</div>
           ) : (

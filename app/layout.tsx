@@ -79,11 +79,16 @@ export default function RootLayout({
               <TooltipProvider>
                 <OverlaySettingsProvider>
                   <OverlayPresetProvider>
-                    <AppShell>
-                      <SiteNav />
-                      <OverlayHeartbeat />
+                    <AppShell
+                      nav={
+                        <>
+                          <SiteNav />
+                          <OverlayHeartbeat />
+                        </>
+                      }
+                      footer={<AppFooter />}
+                    >
                       {children}
-                      <AppFooter />
                     </AppShell>
                     <Toaster />
                   </OverlayPresetProvider>

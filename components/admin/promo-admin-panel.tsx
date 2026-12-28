@@ -14,7 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { CsPromoSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import {
   PROMO_DEFAULT_DURATION_MS,
   PROMO_DEFAULT_INTERVAL_MS,
@@ -170,7 +170,7 @@ export function PromoAdminPanel() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {loading ? (
-            <CsPromoSkeleton />
+            <CsLoading label="Chargement de la promo" variant="block" />
           ) : (
           <>
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2">

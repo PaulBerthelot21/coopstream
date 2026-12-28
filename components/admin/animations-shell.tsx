@@ -2,12 +2,12 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Disc3, Swords, Target } from "lucide-react"
+import { Disc3, Share2, Target } from "lucide-react"
 
 const TABS = [
   { href: "/admin/animations/objectifs", label: "Objectifs", icon: Target },
-  { href: "/admin/animations/defis", label: "Défis", icon: Swords },
   { href: "/admin/animations/roue", label: "Roue", icon: Disc3 },
+  { href: "/admin/animations/reseaux", label: "Réseaux sociaux", icon: Share2 },
 ] as const
 
 export function AnimationsShell({ children }: { children: React.ReactNode }) {

@@ -54,6 +54,7 @@ export function HomeLanding() {
             key={tile.href}
             href={tile.href}
             className="cs-home-tile"
+            data-space={tile.space}
             aria-label={`Ouvrir ${tile.title}`}
           >
             <HomeTileArt space={tile.space} />

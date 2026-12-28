@@ -8,7 +8,7 @@ import { toast } from "sonner"
 
 import { CsPage, CsPageHeader } from "@/components/ds/page"
 import { DsBird } from "@/components/ds/ds-bird"
-import { CsAccountSkeleton, CsKeySkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { resolveAccountSection } from "@/lib/account-sections"
@@ -132,7 +132,7 @@ export function AccountSpace() {
           title="Mon espace"
           description="Profil, thème et paramètres techniques"
         />
-        <CsAccountSkeleton />
+        <CsLoading label="Chargement de l’espace" variant="page" bird />
       </CsPage>
     )
   }
@@ -228,7 +228,7 @@ export function AccountSpace() {
                 {isAuthed ? (
                   <>
                     {coopstreamKeyStatus === "loading" ? (
-                      <CsKeySkeleton />
+                      <CsLoading label="Chargement de la clé" variant="inline" />
                     ) : (
                       <p className="cs-mono cs-espace-key">
                         {coopstreamKeyStatus === "error"

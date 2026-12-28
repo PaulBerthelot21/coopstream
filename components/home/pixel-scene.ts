@@ -21,6 +21,28 @@ export const SCENE = {
 
 type Grid = string[][]
 
+export type SceneLayer = "all" | "base"
+
+export type Pixel = { x: number; y: number; color: string }
+
+export const LIVE_VU_FLOOR = 30
+export const LIVE_VU_BARS = Array.from({ length: 7 }, (_, i) => {
+  const h = 4 + ((i * 5) % 12)
+  return {
+    i,
+    x: 11 + i * 5,
+    y: LIVE_VU_FLOOR - h,
+    w: 3,
+    h,
+    color: i > 4 ? SCENE.ember : SCENE.glow,
+  }
+})
+
+export const LIVE_TALLY = { cx: 80, cy: 37, outer: 4, inner: 2 } as const
+
+export const STUDIO_LAMP = { cx: 72, cy: 16, outer: 6, inner: 3 } as const
+export const STUDIO_SUN = { cx: 34, cy: 32, r: 4 } as const
+
 function blank(fill: string): Grid {
   return Array.from({ length: SCENE_H }, () => Array.from({ length: SCENE_W }, () => fill))
 }
@@ -54,22 +76,49 @@ function disc(grid: Grid, cx: number, cy: number, r: number, color: string) {
   }
 }
 
+export function discPixels(cx: number, cy: number, r: number, color: string): Pixel[] {
+  const pixels: Pixel[] = []
+  for (let y = cy - r; y <= cy + r; y += 1) {
+    for (let x = cx - r; x <= cx + r; x += 1) {
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r && inBounds(x, y)) {
+        pixels.push({ x, y, color })
+      }
+    }
+  }
+  return pixels
+}
+
+export function ringPixels(cx: number, cy: number, inner: number, outer: number, color: string): Pixel[] {
+  const pixels: Pixel[] = []
+  const inner2 = inner * inner
+  const outer2 = outer * outer
+  for (let y = cy - outer; y <= cy + outer; y += 1) {
+    for (let x = cx - outer; x <= cx + outer; x += 1) {
+      const d = (x - cx) * (x - cx) + (y - cy) * (y - cy)
+      if (d > inner2 && d <= outer2 && inBounds(x, y)) pixels.push({ x, y, color })
+    }
+  }
+  return pixels
+}
+
 function wall(grid: Grid, color: string) {
   rect(grid, 0, 0, SCENE_W, SCENE_H, color)
   rect(grid, 0, 0, SCENE_W, 5, SCENE.shadow)
   rect(grid, 0, 5, SCENE_W, 1, SCENE.walnut)
 }
 
-export function liveScene(): Grid {
+export function liveScene(layer: SceneLayer = "all"): Grid {
   const g = blank(SCENE.night)
   wall(g, "#2a1b13")
+  const drawMotion = layer === "all"
 
   rect(g, 6, 10, 40, 26, SCENE.shadow)
   frame(g, 6, 10, 40, 26, SCENE.bark)
   rect(g, 8, 12, 36, 22, "#1a120e")
-  for (let i = 0; i < 7; i += 1) {
-    const h = 4 + ((i * 5) % 12)
-    rect(g, 11 + i * 5, 30 - h, 3, h, i > 4 ? SCENE.ember : SCENE.glow)
+  if (drawMotion) {
+    for (const bar of LIVE_VU_BARS) {
+      rect(g, bar.x, bar.y, bar.w, bar.h, bar.color)
+    }
   }
 
   rect(g, 50, 10, 40, 26, SCENE.shadow)
@@ -82,8 +131,10 @@ export function liveScene(): Grid {
   }
 
   rect(g, 78, 40, 5, 12, SCENE.wood)
-  disc(g, 80, 37, 4, SCENE.tally)
-  disc(g, 80, 37, 2, SCENE.glow)
+  if (drawMotion) {
+    disc(g, LIVE_TALLY.cx, LIVE_TALLY.cy, LIVE_TALLY.outer, SCENE.tally)
+    disc(g, LIVE_TALLY.cx, LIVE_TALLY.cy, LIVE_TALLY.inner, SCENE.glow)
+  }
 
   rect(g, 8, 42, 10, 3, SCENE.mute)
   disc(g, 10, 48, 4, SCENE.walnut)
@@ -114,15 +165,18 @@ export function liveScene(): Grid {
   return g
 }
 
-export function studioScene(): Grid {
+export function studioScene(layer: SceneLayer = "all"): Grid {
   const g = blank("#2c1c14")
   wall(g, "#332116")
+  const drawMotion = layer === "all"
 
   rect(g, 70, 8, 4, 18, SCENE.wood)
   rect(g, 62, 8, 20, 3, SCENE.bark)
-  disc(g, 72, 16, 6, SCENE.beak)
-  disc(g, 72, 16, 3, SCENE.glow)
-  rect(g, 68, 22, 8, 2, SCENE.glow)
+  if (drawMotion) {
+    disc(g, STUDIO_LAMP.cx, STUDIO_LAMP.cy, STUDIO_LAMP.outer, SCENE.beak)
+    disc(g, STUDIO_LAMP.cx, STUDIO_LAMP.cy, STUDIO_LAMP.inner, SCENE.glow)
+    rect(g, 68, 22, 8, 2, SCENE.glow)
+  }
   rect(g, 64, 24, 16, 3, "#4a301f")
   rect(g, 60, 27, 24, 3, "#3f281c")
 
@@ -132,7 +186,7 @@ export function studioScene(): Grid {
   rect(g, 12, 22, 32, 40, SCENE.cream)
   frame(g, 12, 22, 32, 40, SCENE.walnut)
   rect(g, 14, 24, 28, 36, SCENE.paper)
-  disc(g, 34, 32, 4, SCENE.ember)
+  if (drawMotion) disc(g, STUDIO_SUN.cx, STUDIO_SUN.cy, STUDIO_SUN.r, SCENE.ember)
   rect(g, 16, 42, 12, 8, SCENE.leaf)
   rect(g, 26, 44, 14, 6, "#4d5c34")
   rect(g, 14, 50, 28, 10, "#c4a06a")

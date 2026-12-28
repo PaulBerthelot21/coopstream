@@ -8,7 +8,7 @@ import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput } from "@/components/ds/forms"
 import { CsModal } from "@/components/ds/overlays"
-import { CsGoalPreviewSkeleton, CsGoalSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { CHANNEL_STORAGE_KEY } from "@/lib/appearance"
 
 type RoomResponse = {
@@ -166,7 +166,7 @@ export function FollowerGoalAdminPanel() {
     <section className="cs-goal-board" aria-label="Objectif followers">
       <div className="cs-goal-copy">
         {loading ? (
-          <CsGoalSkeleton />
+          <CsLoading label="Chargement de l’objectif" variant="block" />
         ) : title || hasTarget ? (
           <>
             <p className="cs-kicker">Objectif actuel</p>
@@ -205,7 +205,7 @@ export function FollowerGoalAdminPanel() {
 
       <div className="cs-anim-preview" aria-label="Aperçu de l’overlay objectif">
         {(!ready || (loading && !coopstreamKey)) ? (
-          <CsGoalPreviewSkeleton />
+          <CsLoading label="Chargement de l’aperçu" variant="block" />
         ) : (
           <>
             <p className="cs-kicker">Aperçu overlay</p>

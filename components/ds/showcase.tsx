@@ -9,16 +9,6 @@ import { CsField, CsInput, CsSelect, CsSlider, CsTextarea, CsToggle } from "@/co
 import { IconBus, IconCut, IconMark, IconTake, IconTally } from "@/components/ds/icons"
 import { CsCommand, CsMenu, CsModal, CsToastStack, type CsToast } from "@/components/ds/overlays"
 import { CsEmpty, CsErrorState, CsLoading } from "@/components/ds/states"
-import {
-  CsBone,
-  CsDefisSkeleton,
-  CsGageSkeleton,
-  CsGoalSkeleton,
-  CsLoad,
-  CsPromoSkeleton,
-  CsRegieSkeleton,
-  CsWait,
-} from "@/components/ds/skeleton"
 import { DS_MOTION, DS_PALETTE, DS_SPACE, DS_TYPE } from "@/components/ds/tokens"
 
 const TABS = [
@@ -373,45 +363,26 @@ export function DesignSystemShowcase() {
           </div>
 
           <div className="cs-card" style={{ marginTop: 16 }}>
-            <p className="cs-kicker">Chargements signature</p>
-            <h3 className="cs-title" style={{ fontSize: 22, margin: "8px 0 6px" }}>Trame crème, balayage pixel</h3>
+            <p className="cs-kicker">Chargement</p>
+            <h3 className="cs-title" style={{ fontSize: 22, margin: "8px 0 6px" }}>Trois pixels de transmission</h3>
             <p className="cs-mute" style={{ maxWidth: 640 }}>
-              Les blocs reprennent la structure de la page. La trame de régie reste discrète,
-              avec quelques touches braise. Le moineau n’apparaît que sur les attentes longues.
+              Un indicateur discret, le même partout. Le moineau n’accompagne que les chargements de page complète.
+              Le contenu réel apparaît dès qu’il est prêt.
             </p>
 
-            <div className="cs-grid-2" style={{ marginTop: 16 }}>
-              <CsLoad label="Primitives">
-                <p className="cs-label">Ligne, titre, bloc</p>
-                <CsBone style={{ width: "72%", height: 10, marginTop: 12 }} />
-                <CsBone style={{ width: 180, height: 22, marginTop: 10 }} />
-                <CsBone style={{ width: "100%", height: 56, marginTop: 10 }} />
-              </CsLoad>
+            <div className="cs-grid-3" style={{ marginTop: 16 }}>
               <div className="cs-well">
-                <p className="cs-label">Attente longue</p>
-                <CsWait label="Transmission en cours" />
+                <p className="cs-label">Inline</p>
+                <CsLoading label="Chargement de la clé" variant="inline" />
               </div>
-            </div>
-
-            <div className="cs-grid-2" style={{ marginTop: 16 }}>
-              <div className="cs-goal-copy">
-                <CsGoalSkeleton />
+              <div className="cs-well">
+                <p className="cs-label">Bloc</p>
+                <CsLoading label="Chargement de la régie" variant="block" />
               </div>
-              <CsGageSkeleton />
-            </div>
-
-            <div style={{ marginTop: 16 }}>
-              <CsDefisSkeleton />
-            </div>
-
-            <div className="cs-card" style={{ marginTop: 16, padding: 0, overflow: "hidden" }}>
-              <div style={{ padding: 16 }}>
-                <CsPromoSkeleton />
+              <div className="cs-well">
+                <p className="cs-label">Page</p>
+                <CsLoading label="Ouverture du poste" variant="page" bird />
               </div>
-            </div>
-
-            <div style={{ marginTop: 16 }}>
-              <CsRegieSkeleton />
             </div>
           </div>
 

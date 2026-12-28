@@ -5,7 +5,7 @@ import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { DsBird } from "@/components/ds/ds-bird"
 import { CsPage } from "@/components/ds/page"
-import { CsSessionSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { authClient, signInWithTwitch } from "@/lib/auth.client"
 import { extractAuthSession } from "@/lib/auth-session"
 
@@ -17,7 +17,13 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
   const hydrated = React.useSyncExternalStore(subscribeHydration, () => true, () => false)
   const pending = !hydrated || isPending
 
-  if (pending) return <CsSessionSkeleton />
+  if (pending) {
+    return (
+      <CsPage className="cs-app-pending">
+        <CsLoading label="Ouverture du poste" variant="page" bird />
+      </CsPage>
+    )
+  }
 
   if (!session?.user) {
     return (

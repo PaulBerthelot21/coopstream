@@ -20,6 +20,7 @@ export function OverlayIntro({
   format = "landscape",
   coopstreamKey,
   channel,
+  socials,
 }: {
   startSeconds?: number
   subtitle?: string
@@ -28,6 +29,11 @@ export function OverlayIntro({
   preset?: OverlayPreset
   coopstreamKey?: string
   channel?: string
+  socials?: {
+    youtube?: string | null
+    tiktok?: string | null
+    instagram?: string | null
+  }
 }) {
   if (preset === "lecalme-rebrand") {
     return (
@@ -37,6 +43,7 @@ export function OverlayIntro({
         subtitle={subtitle}
         coopstreamKey={coopstreamKey}
         channel={channel}
+        socials={socials}
       />
     )
   }

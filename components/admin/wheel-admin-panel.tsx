@@ -8,7 +8,7 @@ import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput } from "@/components/ds/forms"
 import { CsModal } from "@/components/ds/overlays"
-import { CsWheelSkeleton } from "@/components/ds/skeleton"
+import { CsLoading } from "@/components/ds/loading"
 import { createWheelSpinEvent, publishWheelSpinEvent } from "@/lib/overlay/wheel-spin"
 
 type WheelItem = {
@@ -186,7 +186,7 @@ export function WheelAdminPanel() {
     <section className="cs-wheel-board" aria-label="Roue des gages">
       <div className="cs-wheel-visual" aria-label="Aperçu isolé de la roue">
         {!ready ? (
-          <CsWheelSkeleton />
+          <CsLoading label="Chargement de la roue" variant="block" />
         ) : preset === "lecalme-rebrand" ? (
           <div className="cs-wheel-reel" aria-hidden="true">
             {(items.length ? items : [{ id: "empty", text: "—" }]).slice(0, 3).map((item) => (
@@ -236,7 +236,7 @@ export function WheelAdminPanel() {
         </div>
 
         {loading ? (
-          <CsWheelSkeleton />
+          <CsLoading label="Chargement des gages" variant="block" />
         ) : items.length === 0 ? (
           <p className="cs-mute">Aucun texte pour l’instant.</p>
         ) : (

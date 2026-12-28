@@ -17,7 +17,7 @@ describe("design system tokens", () => {
     expect(DS_TYPE[0]?.spec).toContain("Bricolage Grotesque")
   })
 
-  it("documents the pixel scan used by signature loaders", () => {
-    expect(DS_MOTION.some((motion) => motion.name === "scan")).toBe(true)
+  it("documents the pixel transmission used by loaders", () => {
+    expect(DS_MOTION.some((motion) => motion.name === "load")).toBe(true)
   })
 })
