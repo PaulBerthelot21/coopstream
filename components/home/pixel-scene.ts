@@ -1,0 +1,242 @@
+export const SCENE_W = 96
+export const SCENE_H = 96
+
+export const SCENE = {
+  ink: "#140e0b",
+  walnut: "#3f281c",
+  wood: "#6a4330",
+  bark: "#8a5a3e",
+  sand: "#c4a574",
+  cream: "#fff6ea",
+  paper: "#f3eadc",
+  ember: "#c2410c",
+  beak: "#e07a2f",
+  glow: "#f0c089",
+  night: "#241710",
+  shadow: "#1c140e",
+  mute: "#6b5c4c",
+  leaf: "#3d4a2a",
+  tally: "#d7261e",
+} as const
+
+type Grid = string[][]
+
+function blank(fill: string): Grid {
+  return Array.from({ length: SCENE_H }, () => Array.from({ length: SCENE_W }, () => fill))
+}
+
+function inBounds(x: number, y: number) {
+  return x >= 0 && y >= 0 && x < SCENE_W && y < SCENE_H
+}
+
+function set(grid: Grid, x: number, y: number, color: string) {
+  if (inBounds(x, y)) grid[y][x] = color
+}
+
+function rect(grid: Grid, x: number, y: number, w: number, h: number, color: string) {
+  for (let yy = y; yy < y + h; yy += 1) {
+    for (let xx = x; xx < x + w; xx += 1) set(grid, xx, yy, color)
+  }
+}
+
+function frame(grid: Grid, x: number, y: number, w: number, h: number, color: string) {
+  rect(grid, x, y, w, 1, color)
+  rect(grid, x, y + h - 1, w, 1, color)
+  rect(grid, x, y, 1, h, color)
+  rect(grid, x + w - 1, y, 1, h, color)
+}
+
+function disc(grid: Grid, cx: number, cy: number, r: number, color: string) {
+  for (let y = cy - r; y <= cy + r; y += 1) {
+    for (let x = cx - r; x <= cx + r; x += 1) {
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r) set(grid, x, y, color)
+    }
+  }
+}
+
+function wall(grid: Grid, color: string) {
+  rect(grid, 0, 0, SCENE_W, SCENE_H, color)
+  rect(grid, 0, 0, SCENE_W, 5, SCENE.shadow)
+  rect(grid, 0, 5, SCENE_W, 1, SCENE.walnut)
+}
+
+export function liveScene(): Grid {
+  const g = blank(SCENE.night)
+  wall(g, "#2a1b13")
+
+  rect(g, 6, 10, 40, 26, SCENE.shadow)
+  frame(g, 6, 10, 40, 26, SCENE.bark)
+  rect(g, 8, 12, 36, 22, "#1a120e")
+  for (let i = 0; i < 7; i += 1) {
+    const h = 4 + ((i * 5) % 12)
+    rect(g, 11 + i * 5, 30 - h, 3, h, i > 4 ? SCENE.ember : SCENE.glow)
+  }
+
+  rect(g, 50, 10, 40, 26, SCENE.shadow)
+  frame(g, 50, 10, 40, 26, SCENE.bark)
+  rect(g, 52, 12, 36, 22, "#1a120e")
+  for (let x = 54; x < 86; x += 1) {
+    const y = 22 + Math.round(Math.sin(x / 3.1) * 5 + Math.cos(x / 1.8) * 2)
+    set(g, x, y, SCENE.glow)
+    set(g, x, y + 1, SCENE.beak)
+  }
+
+  rect(g, 78, 40, 5, 12, SCENE.wood)
+  disc(g, 80, 37, 4, SCENE.tally)
+  disc(g, 80, 37, 2, SCENE.glow)
+
+  rect(g, 8, 42, 10, 3, SCENE.mute)
+  disc(g, 10, 48, 4, SCENE.walnut)
+  disc(g, 20, 48, 4, SCENE.walnut)
+  rect(g, 10, 48, 10, 2, SCENE.ink)
+
+  rect(g, 0, 56, SCENE_W, 4, SCENE.wood)
+  rect(g, 0, 60, SCENE_W, 36, SCENE.walnut)
+  rect(g, 0, 59, SCENE_W, 1, SCENE.sand)
+
+  rect(g, 5, 63, 70, 28, SCENE.shadow)
+  frame(g, 5, 63, 70, 28, SCENE.bark)
+  for (let i = 0; i < 9; i += 1) {
+    const x = 9 + i * 7
+    rect(g, x, 67, 3, 18, SCENE.ink)
+    const knob = 69 + ((i * 4) % 12)
+    rect(g, x - 1, knob, 5, 3, i % 2 === 0 ? SCENE.ember : SCENE.beak)
+    rect(g, x, 86, 3, 2, i === 3 ? SCENE.tally : SCENE.mute)
+  }
+
+  rect(g, 78, 64, 13, 26, SCENE.shadow)
+  frame(g, 78, 64, 13, 26, SCENE.bark)
+  for (let i = 0; i < 3; i += 1) {
+    const h = 8 + i * 4
+    rect(g, 81 + i * 3, 86 - h, 2, h, i === 2 ? SCENE.ember : SCENE.glow)
+  }
+
+  return g
+}
+
+export function studioScene(): Grid {
+  const g = blank("#2c1c14")
+  wall(g, "#332116")
+
+  rect(g, 70, 8, 4, 18, SCENE.wood)
+  rect(g, 62, 8, 20, 3, SCENE.bark)
+  disc(g, 72, 16, 6, SCENE.beak)
+  disc(g, 72, 16, 3, SCENE.glow)
+  rect(g, 68, 22, 8, 2, SCENE.glow)
+  rect(g, 64, 24, 16, 3, "#4a301f")
+  rect(g, 60, 27, 24, 3, "#3f281c")
+
+  rect(g, 10, 18, 5, 58, SCENE.wood)
+  rect(g, 41, 18, 5, 58, SCENE.wood)
+  rect(g, 8, 16, 40, 4, SCENE.bark)
+  rect(g, 12, 22, 32, 40, SCENE.cream)
+  frame(g, 12, 22, 32, 40, SCENE.walnut)
+  rect(g, 14, 24, 28, 36, SCENE.paper)
+  disc(g, 34, 32, 4, SCENE.ember)
+  rect(g, 16, 42, 12, 8, SCENE.leaf)
+  rect(g, 26, 44, 14, 6, "#4d5c34")
+  rect(g, 14, 50, 28, 10, "#c4a06a")
+  rect(g, 18, 52, 16, 2, SCENE.wood)
+
+  rect(g, 52, 40, 36, 22, SCENE.shadow)
+  frame(g, 52, 40, 36, 22, SCENE.bark)
+  rect(g, 54, 42, 32, 18, "#1c140e")
+  rect(g, 58, 46, 10, 8, SCENE.beak)
+  rect(g, 70, 48, 12, 8, SCENE.sand)
+  rect(g, 60, 54, 16, 3, SCENE.ember)
+
+  rect(g, 0, 74, SCENE_W, 22, SCENE.walnut)
+  rect(g, 0, 73, SCENE_W, 2, SCENE.wood)
+
+  rect(g, 8, 78, 22, 14, SCENE.shadow)
+  frame(g, 8, 78, 22, 14, SCENE.bark)
+  const swatches = [SCENE.ember, SCENE.beak, SCENE.glow, SCENE.cream, SCENE.leaf, SCENE.sand]
+  swatches.forEach((color, i) => {
+    rect(g, 11 + (i % 3) * 6, 81 + Math.floor(i / 3) * 5, 4, 3, color)
+  })
+
+  rect(g, 36, 80, 10, 12, SCENE.wood)
+  rect(g, 37, 78, 8, 3, SCENE.bark)
+  rect(g, 38, 70, 2, 9, SCENE.ember)
+  rect(g, 41, 68, 2, 11, SCENE.beak)
+  rect(g, 43, 71, 2, 8, SCENE.glow)
+
+  rect(g, 54, 78, 32, 14, SCENE.paper)
+  frame(g, 54, 78, 32, 14, SCENE.walnut)
+  rect(g, 57, 81, 26, 1, SCENE.sand)
+  rect(g, 57, 84, 20, 1, SCENE.sand)
+  rect(g, 57, 87, 24, 1, SCENE.sand)
+
+  return g
+}
+
+export function overlaysScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+
+  rect(g, 6, 8, 84, 52, SCENE.shadow)
+  frame(g, 6, 8, 84, 52, SCENE.bark)
+  rect(g, 9, 11, 78, 46, "#2b1c14")
+  rect(g, 9, 11, 78, 16, "#3d2a1c")
+  disc(g, 74, 18, 5, SCENE.beak)
+  rect(g, 9, 27, 78, 30, "#4a3220")
+  rect(g, 9, 40, 78, 17, SCENE.walnut)
+  rect(g, 16, 32, 14, 10, SCENE.wood)
+  rect(g, 20, 28, 7, 5, SCENE.bark)
+
+  frame(g, 14, 15, 68, 38, SCENE.ember)
+  rect(g, 14, 15, 6, 2, SCENE.glow)
+  rect(g, 14, 15, 2, 6, SCENE.glow)
+  rect(g, 76, 15, 6, 2, SCENE.glow)
+  rect(g, 80, 15, 2, 6, SCENE.glow)
+  rect(g, 14, 51, 6, 2, SCENE.glow)
+  rect(g, 14, 47, 2, 6, SCENE.glow)
+  rect(g, 76, 51, 6, 2, SCENE.glow)
+  rect(g, 80, 47, 2, 6, SCENE.glow)
+
+  rect(g, 16, 42, 40, 9, SCENE.ink)
+  rect(g, 16, 42, 3, 9, SCENE.ember)
+  rect(g, 22, 44, 22, 2, SCENE.cream)
+  rect(g, 22, 47, 14, 2, SCENE.sand)
+
+  rect(g, 60, 18, 18, 7, SCENE.cream)
+  rect(g, 62, 20, 10, 2, SCENE.walnut)
+  rect(g, 64, 28, 16, 7, SCENE.paper)
+  rect(g, 66, 30, 9, 2, SCENE.walnut)
+  rect(g, 58, 37, 18, 6, SCENE.cream)
+  rect(g, 60, 39, 10, 2, SCENE.walnut)
+
+  rect(g, 6, 64, 34, 26, SCENE.shadow)
+  frame(g, 6, 64, 34, 26, SCENE.bark)
+  rect(g, 8, 66, 30, 22, "#2a1c14")
+  disc(g, 23, 75, 5, SCENE.wood)
+  rect(g, 16, 80, 14, 6, SCENE.bark)
+  frame(g, 10, 68, 26, 18, SCENE.beak)
+
+  rect(g, 44, 64, 46, 26, SCENE.shadow)
+  frame(g, 44, 64, 46, 26, SCENE.bark)
+  const buttons = [SCENE.ember, SCENE.beak, SCENE.glow, SCENE.sand, SCENE.leaf, SCENE.cream]
+  buttons.forEach((color, i) => {
+    const x = 48 + (i % 3) * 13
+    const y = 68 + Math.floor(i / 3) * 10
+    rect(g, x, y, 10, 7, color)
+    rect(g, x + 1, y + 1, 8, 2, SCENE.cream)
+  })
+
+  return g
+}
+
+export function sceneToRects(grid: Grid) {
+  const rects: { x: number; y: number; w: number; color: string }[] = []
+  for (let y = 0; y < grid.length; y += 1) {
+    let x = 0
+    while (x < grid[y].length) {
+      const color = grid[y][x]
+      let w = 1
+      while (x + w < grid[y].length && grid[y][x + w] === color) w += 1
+      rects.push({ x, y, w, color })
+      x += w
+    }
+  }
+  return rects
+}
