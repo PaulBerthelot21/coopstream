@@ -42,6 +42,7 @@ const KEY_HREFS = new Set([
   "/overlay-follower-goal",
   "/overlay-promo",
   "/overlay-regie-toast",
+  "/overlay-regie-promo",
   "/overlay-wheel-texte",
   "/overlay-last-follower",
   "/overlay-new-follower",

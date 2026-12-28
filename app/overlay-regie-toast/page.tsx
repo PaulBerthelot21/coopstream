@@ -5,7 +5,7 @@ import { OverlayRegieToast } from "@/components/overlay/overlay-regie-toast"
 import { parseOverlayPreset } from "@/lib/overlay/presets"
 
 export const metadata: Metadata = {
-  title: "Overlay Régie",
+  title: "Overlay Notification",
 }
 
 export default async function OverlayRegieToastPage({
@@ -15,6 +15,7 @@ export default async function OverlayRegieToastPage({
     coopstreamKey?: string
     channel?: string
     preset?: string
+    demo?: string
   }>
 }) {
   const sp = searchParams ? await searchParams : undefined
@@ -27,6 +28,7 @@ export default async function OverlayRegieToastPage({
       ? sp.channel.trim()
       : undefined
   const presetFromQuery = parseOverlayPreset(sp?.preset)
+  const demo = sp?.demo === "1" || sp?.demo === "true"
 
   return (
     <div className="flex h-dvh w-dvw items-end justify-center bg-transparent pointer-events-none pb-4">
@@ -36,6 +38,7 @@ export default async function OverlayRegieToastPage({
           coopstreamKey={coopstreamKeyFromQuery}
           channel={channelFromQuery}
           preset={presetFromQuery}
+          demo={demo}
         />
       </div>
     </div>

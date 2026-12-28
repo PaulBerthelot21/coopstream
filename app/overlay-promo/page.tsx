@@ -4,7 +4,7 @@ import { OverlayBodyMode } from "@/components/overlay/overlay-body-mode"
 import { OverlayPromo } from "@/components/overlay/overlay-promo"
 
 export const metadata: Metadata = {
-  title: "Overlay Promo",
+  title: "Overlay Carrousel Promotion",
 }
 
 export default async function OverlayPromoPage({

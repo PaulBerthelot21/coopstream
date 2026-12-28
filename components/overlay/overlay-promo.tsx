@@ -1,36 +1,36 @@
 "use client"
 
 import * as React from "react"
-import { AnimatePresence, motion } from "framer-motion"
 
+import { OverlayDevTestButton, OverlayPromoCard } from "@/components/overlay/overlay-promo-card"
 import {
   PROMO_DEFAULT_DURATION_MS,
   PROMO_DEFAULT_INTERVAL_MS,
-  promoConfigFromRoom,
-  type PromoConfig,
 } from "@/lib/overlay/promo"
-import type { RegieToastPayload } from "@/lib/regie/types"
+import type { PromoCarouselItem } from "@/lib/overlay/promo-carousel"
 
-type RoomResponse = {
-  promoEnabled?: boolean | null
-  promoMessage?: string | null
-  promoLink?: string | null
-  promoCta?: string | null
-  promoIntervalMs?: number | null
-  promoDurationMs?: number | null
+type CarouselResponse = {
+  items?: PromoCarouselItem[]
+  link?: string | null
+  cta?: string | null
 }
 
-const ROOM_POLL_MS = 4000
-const PROGRAM_POLL_MS = 800
+const POLL_MS = 4000
 
-const DEMO_CONFIG: PromoConfig = {
-  enabled: true,
-  messages: ["abonne-toi", "rediffs sur YouTube"],
-  link: "https://youtube.com",
-  cta: "Voir les rediffs",
-  intervalMs: 12_000,
-  durationMs: 5_000,
-}
+const DEMO_ITEMS: PromoCarouselItem[] = [
+  {
+    id: "demo-0",
+    message: "abonne-toi",
+    durationMs: 5_000,
+    intervalMs: 12_000,
+  },
+  {
+    id: "demo-1",
+    message: "rediffs sur YouTube",
+    durationMs: 5_000,
+    intervalMs: 12_000,
+  },
+]
 
 export function OverlayPromo({
   coopstreamKey,
@@ -39,13 +39,19 @@ export function OverlayPromo({
   coopstreamKey?: string
   demo?: boolean
 }) {
-  const [config, setConfig] = React.useState<PromoConfig | null>(demo ? DEMO_CONFIG : null)
-  const [visible, setVisible] = React.useState(demo)
-  const [messageIndex, setMessageIndex] = React.useState(0)
-  const [programOwned, setProgramOwned] = React.useState(false)
-  const [programPromo, setProgramPromo] = React.useState<RegieToastPayload | null>(null)
-  const cycleRef = React.useRef(0)
+  const [items, setItems] = React.useState<PromoCarouselItem[]>(demo ? DEMO_ITEMS : [])
+  const [link, setLink] = React.useState<string | null>(demo ? "https://youtube.com" : null)
+  const [cta, setCta] = React.useState<string | null>(demo ? "Voir les rediffs" : null)
+  const [visible, setVisible] = React.useState(false)
+  const [index, setIndex] = React.useState(0)
+  const [devTick, setDevTick] = React.useState(0)
   const key = coopstreamKey?.trim() ?? ""
+  const itemsRef = React.useRef(items)
+  const indexRef = React.useRef(0)
+
+  React.useEffect(() => {
+    itemsRef.current = items
+  }, [items])
 
   React.useEffect(() => {
     if (demo || !key) return
@@ -53,154 +59,101 @@ export function OverlayPromo({
 
     const load = async () => {
       try {
-        const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(key)}`,
-          { cache: "no-store" },
-        )
+        const qp = new URLSearchParams({ coopstreamKey: key })
+        const res = await fetch(`/api/overlay/promo-carousel?${qp.toString()}`, {
+          cache: "no-store",
+        })
         if (!res.ok || !alive) return
-        const data = (await res.json()) as RoomResponse
+        const data = (await res.json()) as CarouselResponse
         if (!alive) return
-        setConfig(promoConfigFromRoom(data))
+        setItems(Array.isArray(data.items) ? data.items : [])
+        setLink(data.link?.trim() || null)
+        setCta(data.cta?.trim() || null)
       } catch {
-        // ignore — overlay stays silent
+        // overlay reste silencieux
       }
     }
 
     void load()
-    const id = window.setInterval(() => void load(), ROOM_POLL_MS)
+    const id = window.setInterval(() => void load(), POLL_MS)
     return () => {
       alive = false
       window.clearInterval(id)
     }
   }, [demo, key])
 
-  React.useEffect(() => {
-    if (demo || !key) return
-    let alive = true
-
-    const poll = async () => {
-      try {
-        const qp = new URLSearchParams({ coopstreamKey: key })
-        const res = await fetch(`/api/overlay/regie-promo?${qp.toString()}`, {
-          cache: "no-store",
-        })
-        if (!res.ok || !alive) return
-        const data = (await res.json()) as {
-          promo?: RegieToastPayload | null
-          programOwned?: boolean
-        }
-        if (!alive) return
-        setProgramOwned(Boolean(data.programOwned))
-        setProgramPromo(data.promo ?? null)
-        if (data.promo?.id) {
-          void fetch("/api/overlay/regie-promo", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ coopstreamKey: key, eventId: data.promo.id }),
-          })
-        }
-      } catch {
-        // réseau : on reprend au poll suivant
-      }
-    }
-
-    void poll()
-    const id = window.setInterval(() => void poll(), PROGRAM_POLL_MS)
-    return () => {
-      alive = false
-      window.clearInterval(id)
-    }
-  }, [demo, key])
-
-  const enabled = Boolean(config?.enabled) && !programOwned
-  const messagesKey = config?.messages.join("\n") ?? ""
-  const intervalMs = config?.intervalMs ?? PROMO_DEFAULT_INTERVAL_MS
-  const durationMs = config?.durationMs ?? PROMO_DEFAULT_DURATION_MS
-  const messageCount = config?.messages.length ?? 0
+  const itemsKey = items.map((item) => `${item.id}:${item.message}:${item.durationMs}:${item.intervalMs}`).join("|")
 
   React.useEffect(() => {
-    if (demo || programOwned) return
-    if (!enabled || messageCount === 0) {
+    if (items.length === 0) {
       setVisible(false)
+      indexRef.current = 0
+      setIndex(0)
       return
     }
 
     let hideTimer: number | undefined
+    let waitTimer: number | undefined
+    let cancelled = false
+    indexRef.current = indexRef.current % items.length
 
-    const showOnce = () => {
-      if (hideTimer) window.clearTimeout(hideTimer)
-      const idx = cycleRef.current % messageCount
-      cycleRef.current += 1
-      setMessageIndex(idx)
+    const showAt = (nextIndex: number) => {
+      const list = itemsRef.current
+      if (list.length === 0) return
+      const idx = ((nextIndex % list.length) + list.length) % list.length
+      const item = list[idx]
+      indexRef.current = idx
+      setIndex(idx)
       setVisible(true)
+      if (hideTimer) window.clearTimeout(hideTimer)
       hideTimer = window.setTimeout(() => {
         setVisible(false)
-      }, durationMs)
+      }, item?.durationMs || PROMO_DEFAULT_DURATION_MS)
     }
 
-    showOnce()
-    const showTimer = window.setInterval(showOnce, intervalMs)
+    const scheduleNext = () => {
+      const list = itemsRef.current
+      const item = list[indexRef.current] ?? list[0]
+      const durationMs = item?.durationMs || PROMO_DEFAULT_DURATION_MS
+      const intervalMs = item?.intervalMs || PROMO_DEFAULT_INTERVAL_MS
+      waitTimer = window.setTimeout(() => {
+        if (cancelled) return
+        showAt(indexRef.current + 1)
+        scheduleNext()
+      }, Math.max(intervalMs, durationMs + 500))
+    }
 
+    showAt(indexRef.current)
+    scheduleNext()
     return () => {
+      cancelled = true
       if (hideTimer) window.clearTimeout(hideTimer)
-      window.clearInterval(showTimer)
+      if (waitTimer) window.clearTimeout(waitTimer)
     }
-  }, [demo, durationMs, enabled, intervalMs, messageCount, messagesKey, programOwned])
+  }, [demo, items.length, itemsKey, devTick])
 
-  React.useEffect(() => {
-    if (!programOwned) return
-    if (!programPromo) {
-      setVisible(false)
-      return
-    }
-    setVisible(true)
-    const remaining =
-      typeof programPromo.remainingMs === "number"
-        ? programPromo.remainingMs
-        : programPromo.durationMs
-    const hideTimer = window.setTimeout(() => {
-      setVisible(false)
-    }, Math.max(remaining, 0) || programPromo.durationMs)
-    return () => window.clearTimeout(hideTimer)
-  }, [programOwned, programPromo])
-
-  const message = programOwned
-    ? programPromo?.message || programPromo?.title || ""
-    : (config?.messages[messageIndex] ?? config?.messages[0] ?? "")
-  const showCta = Boolean(config?.cta || config?.link)
+  const current = items[index] ?? items[0] ?? null
 
   return (
-    <div className="pointer-events-none flex h-full w-full items-end justify-center pb-10">
-      <AnimatePresence>
-        {visible && message ? (
-          <motion.div
-            key={programOwned ? programPromo?.id ?? "program" : `${messageIndex}-${message}`}
-            initial={{ opacity: 0, y: 24, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.98 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="flex max-w-[min(720px,92vw)] flex-col items-center gap-3 rounded-2xl bg-black/55 px-8 py-5 text-center text-white shadow-[0_12px_40px_rgba(0,0,0,0.35)] ring-1 ring-white/15 backdrop-blur-md"
-          >
-            <p className="text-balance text-2xl font-semibold tracking-tight sm:text-3xl">
-              {message}
-            </p>
-            {showCta ? (
-              <div className="flex flex-col items-center gap-1">
-                {config?.cta ? (
-                  <span className="rounded-full bg-white/15 px-4 py-1.5 text-sm font-medium tracking-wide text-white">
-                    {config.cta}
-                  </span>
-                ) : null}
-                {config?.link ? (
-                  <span className="max-w-full truncate text-xs text-white/70">
-                    {config.link.replace(/^https?:\/\//i, "")}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </div>
+    <>
+      <OverlayDevTestButton
+        label="Test carrousel"
+        onClick={() => {
+          setItems(DEMO_ITEMS)
+          setLink("https://youtube.com")
+          setCta("Voir les rediffs")
+          indexRef.current = 0
+          setIndex(0)
+          setDevTick((value) => value + 1)
+        }}
+      />
+      <OverlayPromoCard
+        visible={visible}
+        cardKey={current?.id ?? "carousel"}
+        message={current?.message ?? ""}
+        cta={cta}
+        link={link}
+      />
+    </>
   )
 }

@@ -275,8 +275,12 @@ export function ControlesPanel() {
         return
       }
       const kind = messageKindLabel(selectedMessage.kind)
+      const source =
+        resolveMessageKind(selectedMessage.kind) === "promo"
+          ? "/overlay-regie-promo"
+          : "/overlay-regie-toast"
       setLastFired(`${kind} · ${messageLabel(selectedMessage)}`)
-      toast.success(`Test envoyé à la source ${kind}.`)
+      toast.success(`Test envoyé à la source ${kind} (${source}).`)
     } catch {
       toast.error("Impossible de tester ce message.")
     } finally {
@@ -440,7 +444,11 @@ export function ControlesPanel() {
               ) : (
                 <CsField
                   label="Message"
-                  hint={`Source OBS : ${messageKindLabel(testKind)}.`}
+                  hint={
+                    testKind === "promo"
+                      ? "Source OBS : Promotion · /overlay-regie-promo"
+                      : "Source OBS : Notification · /overlay-regie-toast"
+                  }
                 >
                   <CsSelect
                     value={selectedMessage?.templateId ?? ""}

@@ -380,7 +380,7 @@ export function RegieLiveAdminPanel() {
                         onChange={(e) => setDraft({ ...draft, message: e.target.value })}
                       />
                     </CsField>
-                    <CsField label="Lien" hint="Facultatif, affiché sous le message sur /overlay-promo.">
+                    <CsField label="Lien" hint="Facultatif, affiché sous la carte Promotion et le carrousel.">
                       <CsInput
                         value={draft.link}
                         onChange={(e) => setDraft({ ...draft, link: e.target.value })}

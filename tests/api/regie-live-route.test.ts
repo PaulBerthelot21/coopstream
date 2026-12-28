@@ -39,6 +39,7 @@ import {
   POST as postToast,
 } from "@/app/api/overlay/regie-toast/route"
 import { GET as getPromo } from "@/app/api/overlay/regie-promo/route"
+import { GET as getCarousel } from "@/app/api/overlay/promo-carousel/route"
 import { resetMemoryRegieStore } from "@/lib/regie/store"
 
 const getSession = vi.mocked(auth.api.getSession)
@@ -262,6 +263,21 @@ describe("API régie live", () => {
     )
     const toastBody = (await toastRes.json()) as { toast: unknown }
     expect(toastBody.toast).toBeNull()
+
+    const carouselRes = await getCarousel(
+      new NextRequest(
+        "http://localhost/api/overlay/promo-carousel?coopstreamKey=room-a",
+      ),
+    )
+    const carouselBody = (await carouselRes.json()) as {
+      items: Array<{ message: string }>
+      promo?: unknown
+    }
+    expect(carouselBody.items.map((item) => item.message)).toEqual([
+      "abonne-toi",
+      "rediffs",
+    ])
+    expect(carouselBody.promo).toBeUndefined()
   })
 
   it("enregistre le lien et le CTA d’affichage promo", async () => {

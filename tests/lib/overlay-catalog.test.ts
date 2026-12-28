@@ -68,6 +68,10 @@ describe("overlay catalog", () => {
     ])
     expect(overlaysForFamily("visuals", "lecalme-rebrand")).toHaveLength(5)
     expect(overlaysForFamily("alerts", "default").some((overlay) => overlay.href === "/overlay-promo")).toBe(true)
+    expect(overlaysForFamily("alerts", "default").some((overlay) => overlay.href === "/overlay-regie-promo")).toBe(true)
+    expect(OVERLAYS.find((overlay) => overlay.href === "/overlay-promo")?.title).toBe("Carrousel Promotion")
+    expect(OVERLAYS.find((overlay) => overlay.href === "/overlay-regie-promo")?.title).toBe("Promotion")
+    expect(OVERLAYS.find((overlay) => overlay.href === "/overlay-regie-toast")?.title).toBe("Notification")
   })
 })
 
@@ -89,6 +93,9 @@ describe("buildOverlayRelativeHref", () => {
     expect(
       buildOverlayRelativeHref({ ...defaults, href: "/overlay-new-gage" }),
     ).toBe("/overlay-new-gage?coopstreamKey=room-42")
+    expect(
+      buildOverlayRelativeHref({ ...defaults, href: "/overlay-regie-promo" }),
+    ).toBe("/overlay-regie-promo?coopstreamKey=room-42")
   })
 
   it("garde les paramètres d’intro, portrait et titre animé", () => {

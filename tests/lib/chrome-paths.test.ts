@@ -6,6 +6,8 @@ describe("chrome paths", () => {
   it("hides the control chrome on OBS overlay sources", () => {
     expect(isOverlayOnlyPath("/overlay-music")).toBe(true)
     expect(isOverlayOnlyPath("/overlay-promo")).toBe(true)
+    expect(isOverlayOnlyPath("/overlay-regie-promo")).toBe(true)
+    expect(isOverlayOnlyPath("/overlay-regie-toast")).toBe(true)
     expect(isOverlayOnlyPath("/overlay-talk")).toBe(true)
     expect(isOverlayOnlyPath("/overlay-intro-3d")).toBe(true)
     expect(isOverlayOnlyPath("/overlay-intro-cs")).toBe(true)

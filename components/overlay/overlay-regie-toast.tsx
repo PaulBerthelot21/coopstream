@@ -14,22 +14,45 @@ import {
   type RegieToastAckState,
 } from "@/lib/overlay/regie-toast-storage"
 import { HypeFx } from "@/components/overlay/hype-fx"
+import { OverlayDevTestButton } from "@/components/overlay/overlay-promo-card"
 import { useRegieEventSub } from "@/lib/overlay/use-regie-eventsub"
 import type { RegieToastPayload } from "@/lib/regie/types"
 
 const POLL_MS = 800
 const ACK_TIMEOUT_MS = 4_000
 
+const DEMO_TOAST: RegieToastPayload = {
+  id: "demo-toast",
+  sessionId: "demo",
+  templateId: "demo",
+  toastType: "info",
+  title: "Pause dans 2 minutes",
+  message: "Reprise à 21h.",
+  durationMs: 6_000,
+  kind: "toast",
+  source: "twitch",
+  firedAt: 0,
+  playingAt: 0,
+  displayedAt: null,
+  remainingMs: 6_000,
+}
+
 export function OverlayRegieToast({
   coopstreamKey,
   channel,
   preset = "default",
+  demo = false,
 }: {
   coopstreamKey?: string
   channel?: string
   preset?: OverlayPreset
+  demo?: boolean
 }) {
-  const [toast, setToast] = React.useState<RegieToastPayload | null>(null)
+  const [toast, setToast] = React.useState<RegieToastPayload | null>(demo ? DEMO_TOAST : null)
+
+  React.useEffect(() => {
+    if (demo) setToast(DEMO_TOAST)
+  }, [demo])
   const visual = getOverlayPresetTheme(preset)
   const key = coopstreamKey?.trim() ?? ""
   const showingRef = React.useRef<RegieToastPayload | null>(null)
@@ -38,14 +61,14 @@ export function OverlayRegieToast({
   const persistRef = React.useRef<(next: RegieToastAckState) => void>(() => {})
   const stateRef = React.useRef<RegieToastAckState>(readSafeState(key))
 
-  useRegieEventSub({ coopstreamKey: key, channel, enabled: Boolean(key) })
+  useRegieEventSub({ coopstreamKey: key, channel, enabled: Boolean(key) && !demo })
 
   React.useEffect(() => {
     showingRef.current = toast
   }, [toast])
 
   React.useEffect(() => {
-    if (!key) return
+    if (demo || !key) return
     let alive = true
     let ackInFlight = false
     stateRef.current = readRegieToastAckState(key)
@@ -107,7 +130,7 @@ export function OverlayRegieToast({
         })
         if (!res.ok || !alive) return
         const data = (await res.json()) as { toast: RegieToastPayload | null }
-        const next = data.toast
+        const next = data.toast?.kind === "promo" ? null : data.toast
         if (next?.displayedAt) {
           persist(markRegieToastAckConfirmed(stateRef.current, next.id))
         } else if (next && hasSeenRegieToast(stateRef.current, next.id)) {
@@ -138,10 +161,16 @@ export function OverlayRegieToast({
       window.clearInterval(id)
       if (hideTimer.current != null) window.clearTimeout(hideTimer.current)
     }
-  }, [key])
+  }, [demo, key])
 
   return (
     <HypeFx coopstreamKey={coopstreamKey}>
+      <OverlayDevTestButton
+        label="Test toast"
+        onClick={() =>
+          setToast({ ...DEMO_TOAST, id: `demo-toast-${Date.now()}` })
+        }
+      />
       <div className="pointer-events-none relative h-full w-full select-none overflow-hidden">
         <AnimatePresence mode="wait">
           {toast ? (

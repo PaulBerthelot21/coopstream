@@ -22,6 +22,7 @@ export const OVERLAY_ONLY_PATHS = [
   "/overlay-new-raid",
   "/overlay-new-gage",
   "/overlay-regie-toast",
+  "/overlay-regie-promo",
   "/overlay-sound-cue",
   "/overlay-wheel-texte",
   "/overlay-scoreboard",
