@@ -4,6 +4,8 @@ import * as React from "react";
 import Image from "next/image";
 import { Copy } from "lucide-react";
 
+import { CsPage, CsPageHeader } from "@/components/ds/page";
+
 type Cs2Skin = {
   id: string;
   name: string;
@@ -125,16 +127,12 @@ export default function SkinsPage() {
   }, [skins, query, weaponFilter, wearFilter]);
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 px-6 py-8">
-      <section className="flex flex-col gap-1">
-        <p className="text-xs text-muted-foreground">Outils</p>
-        <h1 className="text-[32px] font-medium leading-[1.15] tracking-tight">
-          Skins CS2
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Catalogue ByMykel : id, nom, arme, image
-        </p>
-      </section>
+    <CsPage>
+      <CsPageHeader
+        kicker="Outils"
+        title="Skins CS2"
+        description="Catalogue ByMykel : id, nom, arme, image"
+      />
 
       <section className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-[180px] flex-1 gap-2">
@@ -143,7 +141,7 @@ export default function SkinsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Nom, arme ou id"
-            className="h-8 w-full rounded-lg border border-input bg-background px-2 text-sm"
+            className="cs-input"
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -152,7 +150,7 @@ export default function SkinsPage() {
             <select
               value={weaponFilter}
               onChange={(e) => setWeaponFilter(e.target.value)}
-              className="h-7 rounded border border-input bg-background px-2 text-xs"
+              className="cs-select" style={{ width: "auto", minWidth: 140 }}
             >
               <option value="all">Toutes</option>
               {weaponOptions.map((w) => (
@@ -167,7 +165,7 @@ export default function SkinsPage() {
             <select
               value={wearFilter}
               onChange={(e) => setWearFilter(e.target.value)}
-              className="h-7 rounded border border-input bg-background px-2 text-xs"
+              className="cs-select" style={{ width: "auto", minWidth: 140 }}
             >
               <option value="all">Toutes</option>
               {wearOptions.map((w) => (
@@ -184,7 +182,7 @@ export default function SkinsPage() {
       </section>
 
       {loading && (
-        <div className="text-sm text-muted-foreground">Chargement des skins…</div>
+        <div className="cs-mute" role="status">Chargement des skins…</div>
       )}
       {error && (
         <div className="text-sm text-destructive">
@@ -192,8 +190,15 @@ export default function SkinsPage() {
         </div>
       )}
 
-      {!loading && !error && (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      {!loading && !error && filtered.length === 0 && (
+        <div className="cs-well">
+          <strong>Aucun skin</strong>
+          <p className="cs-mute" style={{ margin: "6px 0 0" }}>Affine la recherche ou change les filtres.</p>
+        </div>
+      )}
+
+      {!loading && !error && filtered.length > 0 && (
+        <div className="cs-card overflow-x-auto" style={{ padding: 0 }}>
           <table className="min-w-full text-left text-xs">
             <thead className="border-b border-border bg-muted/60 text-xs text-muted-foreground">
               <tr>
@@ -263,7 +268,7 @@ export default function SkinsPage() {
           </table>
         </div>
       )}
-    </main>
+    </CsPage>
   );
 }
 

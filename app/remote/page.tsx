@@ -17,7 +17,7 @@ export default async function RemotePage({
     typeof sp?.coopstreamKey === "string" ? sp.coopstreamKey.trim() : ""
 
   return (
-    <main className="min-h-dvh bg-background">
+    <main>
       <RemotePanel initialKey={initialKey} />
     </main>
   )

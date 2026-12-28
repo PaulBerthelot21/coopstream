@@ -37,7 +37,7 @@ export function DeskIdentity({ className }: { className?: string }) {
       : "Overlay hors ligne"
 
   return (
-    <p className={`flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-sm ${className ?? ""}`}>
+    <p className={`cs-mute flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1 text-sm ${className ?? ""}`}>
       {ready ? (
         <>
           <span className="inline-flex items-center gap-2 text-foreground">

@@ -151,11 +151,11 @@ export function PromoAdminPanel() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+    <main className="cs-page">
       <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">Live</p>
-        <h1 className="text-[32px] font-medium tracking-tight">Promo live</h1>
-        <p className="text-sm text-muted-foreground">Message, lien et rythme d’apparition sur OBS</p>
+        <p className="cs-kicker">Live</p>
+        <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Promo live</h1>
+        <p className="cs-mute">Message, lien et rythme d’apparition sur OBS</p>
       </div>
       <Card className="border-border">
         <CardHeader className="pb-3">
@@ -263,7 +263,7 @@ export function PromoAdminPanel() {
           </Button>
         </CardFooter>
       </Card>
-    </div>
+    </main>
   )
 }
 

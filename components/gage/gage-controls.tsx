@@ -44,7 +44,7 @@ export function GageControls({
     return (
       <section
         className={
-          className ?? "space-y-3 rounded-xl border border-border bg-card p-4"
+          className ?? "cs-card space-y-3"
         }
         role="status"
         aria-label="Chargement du gage"
@@ -61,7 +61,7 @@ export function GageControls({
   return (
     <section
       className={
-        className ?? "space-y-3 rounded-xl border border-border bg-card p-4"
+        className ?? "cs-card space-y-3"
       }
     >
       <div className="flex items-center justify-between gap-2 text-sm font-medium">

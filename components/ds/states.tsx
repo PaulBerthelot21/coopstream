@@ -1,0 +1,48 @@
+import { CsButton } from "@/components/ds/button"
+import { IconNest, IconWarn } from "@/components/ds/icons"
+
+export function CsEmpty({
+  title,
+  body,
+  action,
+}: {
+  title: string
+  body: string
+  action?: string
+}) {
+  return (
+    <div className="cs-empty">
+      <IconNest />
+      <strong className="cs-title" style={{ fontSize: 20 }}>{title}</strong>
+      <p className="cs-mute" style={{ margin: 0 }}>{body}</p>
+      {action ? <CsButton variant="secondary">{action}</CsButton> : null}
+    </div>
+  )
+}
+
+export function CsErrorState({
+  title,
+  body,
+}: {
+  title: string
+  body: string
+}) {
+  return (
+    <div className="cs-error-state">
+      <IconWarn />
+      <strong className="cs-title" style={{ fontSize: 20 }}>{title}</strong>
+      <p className="cs-mute" style={{ margin: 0 }}>{body}</p>
+      <CsButton variant="danger">Réessayer</CsButton>
+    </div>
+  )
+}
+
+export function CsLoading({ label = "Chargement de la régie" }: { label?: string }) {
+  return (
+    <div className="cs-loading" role="status" aria-label={label}>
+      <div className="cs-skel" style={{ width: "72%" }} />
+      <div className="cs-skel" style={{ width: "48%" }} />
+      <span className="cs-mute">{label}</span>
+    </div>
+  )
+}

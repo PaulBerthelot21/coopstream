@@ -7,9 +7,5 @@ export const metadata: Metadata = {
 }
 
 export default function OverlayTestPage() {
-  return (
-    <main className="min-h-dvh bg-background">
-      <OverlayTestPanel />
-    </main>
-  )
+  return <OverlayTestPanel />
 }

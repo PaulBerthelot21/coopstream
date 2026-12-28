@@ -79,16 +79,16 @@ export function OverlayTestPanel() {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+    <main className="cs-page">
       <div>
-        <p className="text-xs text-muted-foreground">Overlays</p>
-        <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">Test des alertes</h1>
-        <p className="mt-3 max-w-xl text-sm leading-5 text-muted-foreground">
+        <p className="cs-kicker">Overlays</p>
+        <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Test des alertes</h1>
+        <p className="cs-mute" style={{ maxWidth: 520 }}>
           Déclenche un toast follow, sub ou raid sur les sources OBS de la même origine
         </p>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5">
+      <div className="cs-card">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm text-muted-foreground">
@@ -126,7 +126,7 @@ export function OverlayTestPanel() {
             return (
               <div
                 key={kind.id}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3"
+                className="cs-well flex flex-col gap-2"
               >
                 <div className="text-sm font-semibold">{kind.label}</div>
                 <div className="text-[11px] text-muted-foreground">{kind.description}</div>
@@ -155,6 +155,6 @@ export function OverlayTestPanel() {
           {origin || "ton domaine"}).
         </p>
       </div>
-    </div>
+    </main>
   )
 }

@@ -524,17 +524,17 @@ export function OverlaySelector({
   }, [])
 
   return (
-    <div className="min-h-[360px] w-full bg-background">
+    <main className="min-h-[360px] w-full">
       {pngJob ? (
         <SocialCardPngExport cards={pngJob.cards} preset={preset} onDone={finishSocialPng} onError={failSocialPng} />
       ) : null}
-      <div className="mx-auto w-full max-w-[1440px] px-6 py-8">
-        <div className="rounded-xl border border-border bg-card p-6">
+      <div className="cs-page">
+        <div className="cs-card cs-card-raised">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs text-muted-foreground">Overlays</p>
-              <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">{title}</h1>
-              <p className="mt-3 text-sm leading-5 text-muted-foreground">{description}</p>
+              <p className="cs-kicker">Overlays</p>
+              <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>{title}</h1>
+              <p className="cs-mute">{description}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button asChild size="sm" variant="secondary">
@@ -878,7 +878,7 @@ export function OverlaySelector({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

@@ -3,7 +3,8 @@
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { DsBird } from "@/components/ds/ds-bird"
+import { CsPage } from "@/components/ds/page"
 import { authClient, signInWithTwitch } from "@/lib/auth.client"
 import { extractAuthSession } from "@/lib/auth-session"
 
@@ -19,15 +20,19 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
 
   if (!session?.user) {
     return (
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-        <h1 className="text-xl font-medium tracking-tight">Connexion requise</h1>
-        <p className="text-sm text-muted-foreground">
-          Connecte-toi avec Twitch pour accéder à l’admin
-        </p>
-        <Button size="sm" onClick={() => void signInWithTwitch()}>
-          Connexion Twitch
-        </Button>
-      </div>
+      <CsPage width="narrow">
+        <div className="cs-card cs-card-raised" style={{ textAlign: "center", padding: 32 }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+            <DsBird pixel={3} mood="sleep" />
+          </div>
+          <p className="cs-kicker">Accès régie</p>
+          <h1 className="cs-display" style={{ fontSize: 32, margin: "8px 0" }}>Connexion requise</h1>
+          <p className="cs-mute">Connecte-toi avec Twitch pour ouvrir le pupitre.</p>
+          <div className="cs-row" style={{ justifyContent: "center", marginTop: 18 }}>
+            <Button onClick={() => void signInWithTwitch()}>Connexion Twitch</Button>
+          </div>
+        </div>
+      </CsPage>
     )
   }
 
@@ -36,25 +41,17 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
 
 function AdminSessionSkeleton() {
   return (
-    <div
-      className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8"
-      role="status"
-      aria-label="Chargement"
-    >
-      <div className="space-y-2">
-        <Skeleton className="h-6 w-56" />
-        <Skeleton className="h-4 w-full max-w-md" />
-      </div>
-      <div className="space-y-4 rounded-xl border border-border bg-card p-6">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-3 w-64 max-w-full" />
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-9 w-full" />
-        <div className="flex justify-end border-t border-border pt-4">
-          <Skeleton className="h-8 w-28" />
+    <CsPage>
+      <div role="status" aria-label="Chargement">
+        <div className="cs-skel" style={{ width: 220, marginBottom: 10 }} />
+        <div className="cs-skel" style={{ width: "min(100%, 360px)", marginBottom: 20 }} />
+        <div className="cs-card">
+          <div className="cs-skel" style={{ width: 160, marginBottom: 10 }} />
+          <div className="cs-skel" style={{ width: 240, marginBottom: 16 }} />
+          <div className="cs-skel" style={{ width: "100%", height: 36, marginBottom: 10 }} />
+          <div className="cs-skel" style={{ width: "100%", height: 36 }} />
         </div>
       </div>
-    </div>
+    </CsPage>
   )
 }
-

@@ -45,35 +45,35 @@ const ACTIONS: {
     label: "Follow",
     hint: "Toast follower",
     icon: Heart,
-    className: "border-border bg-card hover:bg-muted/60",
+    className: "cs-card hover:bg-[rgb(28_20_14_/_4%)]",
   },
   {
     id: "sub",
     label: "Sub",
     hint: "Toast abonnement",
     icon: Star,
-    className: "border-border bg-card hover:bg-muted/60",
+    className: "cs-card hover:bg-[rgb(28_20_14_/_4%)]",
   },
   {
     id: "raid",
     label: "Raid",
     hint: "Toast raid",
     icon: Zap,
-    className: "border-border bg-card hover:bg-muted/60",
+    className: "cs-card hover:bg-[rgb(28_20_14_/_4%)]",
   },
   {
     id: "gage",
     label: "Gage",
     hint: "Toast gage live",
     icon: Flame,
-    className: "border-border bg-card hover:bg-muted/60",
+    className: "cs-card hover:bg-[rgb(28_20_14_/_4%)]",
   },
   {
     id: "sound",
     label: "Son",
     hint: "Cue audio OBS",
     icon: Volume2,
-    className: "border-border bg-card hover:bg-muted/60",
+    className: "cs-card hover:bg-[rgb(28_20_14_/_4%)]",
   },
 ]
 
@@ -245,16 +245,18 @@ export function RemotePanel({
   }, [clipUrl, coopstreamKey, displayName])
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-4 py-6 pb-10">
-      <header className="space-y-2">
-        <p className="text-xs text-muted-foreground">Télécommande potes</p>
-        <h1 className="text-[32px] font-medium leading-[1.15] tracking-tight">Contrôle live</h1>
-        <p className="text-sm leading-5 text-muted-foreground">
-          Un bouton envoie un toast, un gage ou un son sur les overlays OBS
-        </p>
+    <div className="cs-page cs-page-narrow">
+      <header className="cs-page-header">
+        <div>
+          <p className="cs-kicker">Télécommande potes</p>
+          <h1>Contrôle live</h1>
+          <p className="cs-mute">
+            Un bouton envoie un toast, un gage ou un son sur les overlays OBS
+          </p>
+        </div>
       </header>
 
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <section className="cs-card space-y-3">
         <label className="flex flex-col gap-1.5">
           <span className="text-sm text-muted-foreground">
             Pseudo affiché
@@ -303,7 +305,7 @@ export function RemotePanel({
               disabled={Boolean(busy)}
               onClick={() => void fire(action.id)}
               className={[
-                "relative flex min-h-[120px] flex-col items-start justify-between rounded-xl border p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                "relative flex min-h-[120px] flex-col items-start justify-between p-4 text-left",
                 "active:scale-[0.98] disabled:opacity-60",
                 action.className,
               ].join(" ")}
@@ -322,7 +324,7 @@ export function RemotePanel({
           type="button"
           disabled={Boolean(busy)}
           onClick={() => void fireWheel()}
-          className="relative flex min-h-[120px] flex-col items-start justify-between rounded-xl border border-border bg-card p-4 text-left transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-muted/60 active:scale-[0.98] disabled:opacity-60"
+          className="cs-card relative flex min-h-[120px] flex-col items-start justify-between p-4 text-left hover:bg-[rgb(28_20_14_/_4%)] disabled:opacity-60"
         >
           <Disc3 className="size-4 text-muted-foreground" strokeWidth={1.5} />
           <div>
@@ -336,7 +338,7 @@ export function RemotePanel({
 
       <GageControls coopstreamKey={coopstreamKey} />
 
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <section className="cs-card space-y-3">
         <div className="flex items-center gap-2 text-sm font-medium">
           <Images className="size-4 text-muted-foreground" strokeWidth={1.5} />
           Wall de clips
@@ -359,7 +361,7 @@ export function RemotePanel({
       </section>
 
       {lastFired ? (
-        <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-center text-xs text-muted-foreground">
+        <p className="cs-well text-center text-xs">
           Dernier envoi : <span className="text-foreground">{lastFired}</span>
         </p>
       ) : null}

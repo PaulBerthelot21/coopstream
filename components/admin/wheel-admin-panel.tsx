@@ -167,12 +167,13 @@ export function WheelAdminPanel() {
   }, [editingId, editingText, postEvent, refresh])
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+    <main className="cs-page">
       <div className="space-y-1">
-        <h1 className="text-[32px] font-medium tracking-tight flex items-center gap-2">
+        <p className="cs-kicker">Live</p>
+        <h1 className="cs-display flex items-center gap-2" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>
           <span>Roue des défis</span>
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="cs-mute">
           Ajoute des textes, puis recharge l’overlay pour lancer un tirage
         </p>
         <div className="text-xs text-muted-foreground">
@@ -315,7 +316,7 @@ export function WheelAdminPanel() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   )
 }
 

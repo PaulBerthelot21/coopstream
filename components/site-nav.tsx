@@ -3,20 +3,16 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import {
-  LayoutDashboard,
-  MonitorPlay,
-  Palette,
-  Menu,
-  X,
-} from "lucide-react"
+import { Menu, X } from "lucide-react"
 
 import { workspaces, workspaceForPath } from "@/lib/workspaces"
 import { CHANNEL_STORAGE_KEY, normalizeChannel, writeStoredChannel } from "@/lib/appearance"
+import { isBareChromePath } from "@/lib/chrome-paths"
 import { useDeskIdentity } from "@/lib/use-desk-identity"
 import { PresetSwitch } from "@/components/overlay/preset-switch"
 import { HypeSwitch } from "@/components/overlay/hype-switch"
 import { DeskTally } from "@/components/desk-identity"
+import { DsBird } from "@/components/ds/ds-bird"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
@@ -33,7 +29,6 @@ import { signInWithTwitch } from "@/lib/auth.client"
 import { authClient } from "@/lib/auth.client"
 
 function TwitchLogo({ className }: { className?: string }) {
-  // SVG simple (bulles + queue) pour rester autonome (pas de fichier public dédié).
   return (
     <svg
       viewBox="0 0 24 24"
@@ -49,36 +44,6 @@ function TwitchLogo({ className }: { className?: string }) {
 
 const links = workspaces
 
-const OVERLAY_ONLY_PATHS = [
-  "/overlay-music",
-  "/overlay-background",
-  "/overlay-social",
-  "/overlay-followers-summary",
-  "/overlay-brand-title",
-  "/overlay-chibi",
-  "/overlay-timer",
-  "/overlay-defi-carrousel",
-  "/overlay-chat",
-  "/overlay-comments",
-  "/overlay-planning",
-  "/overlay-camera",
-  "/overlay-follower-goal",
-  "/overlay-intro",
-  "/overlay-outro",
-  "/overlay-pause",
-  "/overlay-scene-chat",
-  "/overlay-last-follower",
-  "/overlay-new-follower",
-  "/overlay-new-sub",
-  "/overlay-new-raid",
-  "/overlay-new-gage",
-  "/overlay-regie-toast",
-  "/overlay-sound-cue",
-  "/overlay-wheel-texte",
-  "/overlay-scoreboard",
-  "/overlay-clips-wall",
-]
-
 export function SiteNav() {
   const pathname = usePathname()
   const [open, setOpen] = React.useState(false)
@@ -87,10 +52,8 @@ export function SiteNav() {
   const isAuthed = Boolean(user)
   const displayName = user?.name ?? user?.email ?? "Twitch"
   const avatarUrl = user?.image ?? null
-  const { channel } = useDeskIdentity()
+  const { channel, overlayConnected } = useDeskIdentity()
 
-  // Pré-remplit automatiquement le canal Twitch utilisé par les overlays.
-  // Si l'utilisateur a déjà une valeur en localStorage, on ne l'écrase pas.
   React.useEffect(() => {
     if (!isAuthed) return
 
@@ -110,47 +73,42 @@ export function SiteNav() {
     }
   }, [isAuthed, user?.name, user?.email])
 
-  if (OVERLAY_ONLY_PATHS.some((p) => pathname.startsWith(p))) return null
+  if (isBareChromePath(pathname)) return null
 
   const space = workspaceForPath(pathname)
 
-  const getIconFor = (href: string) => {
-    if (href === "/admin") return LayoutDashboard
-    if (href === "/overlay") return MonitorPlay
-    return Palette
-  }
-
   return (
     <>
-    <header className="sticky top-0 z-30 w-full border-b border-border bg-background" suppressHydrationWarning>
-      <div className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between px-6">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="inline-flex items-center gap-2 text-[17px] font-medium tracking-tight text-foreground">
+      <header className="cs-app-header" suppressHydrationWarning>
+        <div className="cs-wrap cs-app-header-bar">
+          <div className="cs-row">
+            <Link href="/" className="cs-app-brand">
+              <DsBird pixel={2} mood={overlayConnected ? "listen" : "sleep"} title="Perchoir CoopStream" />
+              <span>
+                <span className="cs-kicker">Régie</span>
+                <strong>CoopStream</strong>
+                {channel ? <small>@{channel}</small> : null}
+              </span>
+            </Link>
+            <nav aria-label="Navigation principale" className="cs-nav hidden md:flex">
+              {links.map((link) => {
+                const active = space?.href === link.href
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                  >
+                    {link.label}
+                  </Link>
+                )
+              })}
+            </nav>
+          </div>
+          <div className="cs-app-tools">
             <DeskTally />
-            <span>CoopStream</span>
-            {channel ? <span className="hidden text-sm font-normal text-foreground/70 sm:inline">@{channel}</span> : null}
-          </Link>
-          <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
-            {links.map((link) => {
-              const active = space?.href === link.href
-              const Icon = getIconFor(link.href)
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`inline-flex h-8 items-center gap-2 rounded-lg px-2.5 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}
-                >
-                  <Icon className="size-4" strokeWidth={1.5} />
-                  <span>{link.label}</span>
-                </Link>
-              )
-            })}
-          </nav>
-        </div>
-        <div className="flex items-center gap-2">
-          <HypeSwitch />
-          <PresetSwitch />
+            <HypeSwitch />
+            <PresetSwitch />
             {isAuthed ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -200,57 +158,64 @@ export function SiteNav() {
                 size="sm"
                 aria-label="Connexion Twitch"
                 onClick={() => void signInWithTwitch()}
-                className="gap-2 text-muted-foreground"
               >
                 <TwitchLogo className="h-4 w-4" />
                 <span className="hidden sm:inline">Connexion</span>
               </Button>
             )}
-          <button
-            type="button"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground hover:text-foreground md:hidden"
-            onClick={() => setOpen((v) => !v)}
-            aria-label={open ? "Fermer la navigation" : "Ouvrir la navigation"}
-            aria-expanded={open}
-            aria-controls="mobile-navigation"
-          >
-            {open ? <X className="size-4" strokeWidth={1.5} /> : <Menu className="size-4" strokeWidth={1.5} />}
-          </button>
+            <button
+              type="button"
+              className="cs-btn cs-btn-icon cs-btn-sm md:hidden"
+              onClick={() => setOpen((v) => !v)}
+              aria-label={open ? "Fermer la navigation" : "Ouvrir la navigation"}
+              aria-expanded={open}
+              aria-controls="mobile-navigation"
+            >
+              {open ? <X className="size-4" strokeWidth={1.5} /> : <Menu className="size-4" strokeWidth={1.5} />}
+            </button>
+          </div>
         </div>
-      </div>
-      {open && (
-        <nav id="mobile-navigation" aria-label="Navigation mobile" className="border-t border-border bg-background md:hidden">
-          <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-1 px-6 py-3">
-            {links.map((link) => {
+        {open ? (
+          <nav id="mobile-navigation" aria-label="Navigation mobile" className="cs-wrap" style={{ paddingBottom: 12 }}>
+            <div className="cs-nav" style={{ flexDirection: "column", alignItems: "stretch" }}>
+              {links.map((link) => {
                 const active = space?.href === link.href
-                const Icon = getIconFor(link.href)
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
-                    className={`inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm ${active ? "bg-primary/10 text-foreground" : "text-muted-foreground"}`}
                   >
-                    <Icon className="size-4" strokeWidth={1.5} />
-                    <span>{link.label}</span>
+                    {link.label}
                   </Link>
                 )
               })}
+            </div>
+          </nav>
+        ) : null}
+      </header>
+      {space ? (
+        <nav aria-label={`Outils ${space.label}`} className="cs-subnav">
+          <div className="cs-wrap cs-subnav-inner">
+            <span className="cs-subnav-label">{space.label}</span>
+            {space.links.map((link) => {
+              const active = pathname === link.href
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? "page" : undefined}
+                  className="cs-tab"
+                  style={{ padding: "8px 10px" }}
+                >
+                  {link.label}
+                </Link>
+              )
+            })}
           </div>
         </nav>
-      )}
-    </header>
-    {space && <nav aria-label={`Outils ${space.label}`} className="border-b border-border bg-background">
-      <div className="mx-auto flex max-w-[1440px] items-center gap-1 overflow-x-auto px-6 py-2">
-        <span className="mr-3 shrink-0 border-r border-border pr-4 text-xs text-muted-foreground">{space.label}</span>
-        {space.links.map(link => {
-          const active = pathname === link.href
-          return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`inline-flex h-8 shrink-0 items-center rounded-lg px-3 text-sm transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-2 focus-visible:outline-primary ${active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>{link.label}</Link>
-        })}
-      </div>
-    </nav>}
+      ) : null}
     </>
   )
 }
-

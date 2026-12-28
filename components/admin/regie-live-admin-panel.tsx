@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { toast } from "sonner"
-import { BookMarked, Clapperboard, Radio, Timer } from "lucide-react"
+import { BookMarked, Clapperboard, Timer } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -170,20 +170,26 @@ export function RegieLiveAdminPanel() {
   const durationMs = Math.max(2, Number(durationSec) || 6) * 1000
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-7">
-      <Card className="border-border/60 shadow-sm">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Radio className="h-4 w-4 text-primary" />
-            Régie live
-          </CardTitle>
-          <CardDescription className="text-xs">
+    <main className="cs-page">
+      <header className="cs-page-header">
+        <div>
+          <p className="cs-kicker">Live</p>
+          <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Régie live</h1>
+          <p className="cs-mute">
             État Twitch, chrono depuis le début du stream, santé des overlays et
             événements programmés. Ta room suffit : pas besoin d’un autre compte
             ouvert.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+          </p>
+        </div>
+      </header>
+      <section className="cs-panel">
+        <div className="cs-row" style={{ justifyContent: "space-between" }}>
+          <span className={snapshot?.twitchLive ? "cs-badge cs-badge-live" : "cs-badge cs-badge-off"}>
+            {snapshot?.twitchLive ? "PGM" : "STBY"}
+          </span>
+          <span className="cs-mono">{snapshot?.session ? formatElapsedMs(elapsed) : "—"}</span>
+        </div>
+        <div className="flex flex-col gap-4" style={{ marginTop: 16 }}>
           {loading ? (
             <div className="space-y-3">
               <Skeleton className="h-8 w-40" />
@@ -191,7 +197,7 @@ export function RegieLiveAdminPanel() {
             </div>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className="cs-status-grid">
                 <StatusTile
                   label="Twitch"
                   value={
@@ -297,10 +303,10 @@ export function RegieLiveAdminPanel() {
               </div>
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Clapperboard className="h-4 w-4 text-primary" />
@@ -394,7 +400,7 @@ export function RegieLiveAdminPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Timer className="h-4 w-4 text-primary" />
@@ -463,7 +469,7 @@ export function RegieLiveAdminPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/60 shadow-sm">
+      <Card className="cs-card-raised">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <BookMarked className="h-4 w-4 text-primary" />
@@ -530,7 +536,7 @@ export function RegieLiveAdminPanel() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   )
 }
 
@@ -544,12 +550,10 @@ function StatusTile({
   hint: string
 }) {
   return (
-    <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
-      <div className="mt-1 text-sm font-semibold">{value}</div>
-      <div className="text-[11px] text-muted-foreground">{hint}</div>
+    <div className="cs-status-tile">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <em>{hint}</em>
     </div>
   )
 }

@@ -4,7 +4,8 @@ import * as React from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { DsBird } from "@/components/ds/ds-bird"
+import { CsPage, CsPageHeader } from "@/components/ds/page"
 
 import { useAuthSession } from "@/lib/useAuthSession"
 import { authClient } from "@/lib/auth.client"
@@ -74,95 +75,83 @@ export default function ProfilePage() {
 
   if (!isAuthed) {
     return (
-      <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-10">
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-10 text-center">
-            <div className="text-xl font-medium tracking-tight">Connexion requise</div>
-            <div className="text-sm text-muted-foreground">
-              Connecte-toi avec Twitch pour voir ton profil
-            </div>
-            <Button size="sm" onClick={() => void signInWithTwitch()}>
-              Connexion Twitch
-            </Button>
-          </CardContent>
-        </Card>
-      </main>
+      <CsPage width="narrow">
+        <div className="cs-card cs-card-raised" style={{ textAlign: "center", padding: 32 }}>
+          <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+            <DsBird pixel={3} mood="sleep" />
+          </div>
+          <p className="cs-kicker">Compte</p>
+          <h1 className="cs-display" style={{ fontSize: 32, margin: "8px 0" }}>Connexion requise</h1>
+          <p className="cs-mute">Connecte-toi avec Twitch pour voir ton profil</p>
+          <div className="cs-row" style={{ justifyContent: "center", marginTop: 18 }}>
+            <Button onClick={() => void signInWithTwitch()}>Connexion Twitch</Button>
+          </div>
+        </div>
+      </CsPage>
     )
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
-      <section className="max-w-2xl">
-        <p className="text-xs text-muted-foreground">Compte</p>
-        <h1 className="mt-2 text-[32px] font-medium leading-[1.15] tracking-tight">Profil</h1>
-        <p className="mt-3 text-sm leading-5 text-muted-foreground">
-          Connexion Twitch et clé de la room
+    <CsPage width="narrow">
+      <CsPageHeader
+        kicker="Compte"
+        title="Profil"
+        description="Connexion Twitch et clé de la room"
+      />
+
+      <section className="cs-card cs-card-raised">
+        <div className="flex items-center gap-4">
+          <Avatar className="h-16 w-16">
+            {avatarUrl ? (
+              <AvatarImage
+                src={avatarUrl}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+              />
+            ) : null}
+            <AvatarFallback className="bg-muted text-foreground">
+              {initial}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-medium">{displayName}</div>
+            <div className="cs-mute truncate text-xs">
+              {user?.email ?? "—"}
+            </div>
+          </div>
+        </div>
+
+        <p className="cs-mute" style={{ margin: "16px 0 0", fontSize: 12 }}>
+          Source : Twitch (SSO)
+        </p>
+
+        <div style={{ marginTop: 16 }}>
+          <div className="cs-kicker">Clé de la room</div>
+          <div className="cs-mono" style={{ marginTop: 6, wordBreak: "break-all" }}>
+            {coopstreamKeyStatus === "loading"
+              ? "Chargement…"
+              : coopstreamKeyStatus === "error"
+                ? coopstreamKeyError || "Erreur"
+                : coopstreamKey || "—"}
+          </div>
+        </div>
+
+        <div style={{ marginTop: 16 }}>
+          <Button
+            variant="outline"
+            onClick={() => void authClient.signOut()}
+          >
+            Se déconnecter
+          </Button>
+        </div>
+      </section>
+
+      <section className="cs-well">
+        <strong>À venir</strong>
+        <p className="cs-mute" style={{ margin: "6px 0 0" }}>
+          Rôles et préférences pourront s’ajouter ici
         </p>
       </section>
-
-      <section className="grid max-w-3xl gap-4">
-        <Card>
-          <CardContent className="flex flex-col gap-4 p-6">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-16 w-16">
-                {avatarUrl ? (
-                  <AvatarImage
-                    src={avatarUrl}
-                    alt={displayName}
-                    referrerPolicy="no-referrer"
-                  />
-                ) : null}
-                <AvatarFallback className="bg-muted text-foreground">
-                  {initial}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium">{displayName}</div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {user?.email ?? "—"}
-                </div>
-              </div>
-            </div>
-
-            <div className="text-xs text-muted-foreground">
-              Source : Twitch (SSO)
-            </div>
-
-            <div className="mt-3">
-              <div className="text-xs text-muted-foreground">
-                Clé de la room
-              </div>
-              <div className="mt-1 break-all font-mono text-[12px] text-foreground/80">
-                {coopstreamKeyStatus === "loading"
-                  ? "Chargement…"
-                  : coopstreamKeyStatus === "error"
-                    ? coopstreamKeyError || "Erreur"
-                    : coopstreamKey || "—"}
-              </div>
-            </div>
-
-            <div className="mt-2">
-              <Button
-                variant="outline"
-                onClick={() => void authClient.signOut()}
-                className="gap-2"
-              >
-                Se déconnecter
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-6">
-            <div className="text-sm font-medium">À venir</div>
-            <div className="mt-1 text-sm text-muted-foreground">
-              Rôles et préférences pourront s’ajouter ici
-            </div>
-          </CardContent>
-        </Card>
-      </section>
-    </main>
+    </CsPage>
   )
 }
-

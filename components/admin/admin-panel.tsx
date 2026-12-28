@@ -413,14 +413,15 @@ export function AdminPanel() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+    <main className="cs-page">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
-          <h1 className="flex items-center gap-2 text-[32px] font-medium tracking-tight">
+          <p className="cs-kicker">Live</p>
+          <h1 className="cs-display flex items-center gap-2" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>
             <Target className="h-4 w-4 text-primary" />
             <span>Défis</span>
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="cs-mute">
             Défis, progression et rewards de la session
           </p>
         </div>
@@ -760,7 +761,7 @@ export function AdminPanel() {
           })
         )}
       </div>
-    </div>
+    </main>
   )
 }
 

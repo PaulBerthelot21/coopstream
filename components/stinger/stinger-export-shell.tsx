@@ -37,6 +37,12 @@ export function StingerExportShell() {
 
   const meta = getStingerVariantMeta(variant)
 
+  React.useEffect(() => {
+    const html = document.documentElement
+    html.classList.toggle("cs-capture", hideChrome)
+    return () => html.classList.remove("cs-capture")
+  }, [hideChrome])
+
   function setVariantAndUrl(next: StingerVariantId) {
     setVariant(next)
     const p = new URLSearchParams(searchParams.toString())
@@ -54,14 +60,15 @@ export function StingerExportShell() {
       }
     >
       {!hideChrome ? (
-        <header className="border-b border-border px-4 py-3 sm:px-6">
-          <div className="mx-auto flex max-w-4xl flex-col gap-4">
+        <header className="border-b border-[var(--cs-line)] px-4 py-3 sm:px-6">
+          <div className="cs-wrap" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h1 className="text-lg font-medium tracking-tight">Stinger OBS</h1>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="cs-kicker">Overlays</p>
+                <h1 className="cs-display" style={{ fontSize: "clamp(28px, 4vw, 40px)", margin: "6px 0" }}>Stinger OBS</h1>
+                <p className="cs-mute">
                   Scène 1920×1080, fond vert{" "}
-                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+                  <code className="cs-mono rounded bg-[rgb(28_20_14_/_6%)] px-1.5 py-0.5 text-xs">
                     #00ff00
                   </code>{" "}
                   pour incrustation chromatique dans OBS
@@ -70,14 +77,14 @@ export function StingerExportShell() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                  className="cs-btn cs-btn-primary"
                   onClick={() => setReplay((n) => n + 1)}
                 >
                   Rejouer
                 </button>
                 <button
                   type="button"
-                  className="rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted"
+                  className="cs-btn cs-btn-secondary"
                   onClick={() => setHideChrome(true)}
                 >
                   Mode capture
@@ -133,7 +140,7 @@ export function StingerExportShell() {
 
       <main className={hideChrome ? "flex flex-1 items-center justify-center" : "flex flex-1 flex-col"}>
         {!hideChrome ? (
-          <div className="mx-auto w-full max-w-4xl px-4 py-4 text-sm text-muted-foreground sm:px-6">
+          <div className="cs-wrap cs-mute" style={{ padding: "16px 0 8px" }}>
             <ol className="list-decimal space-y-2 pl-5">
               <li>
                 Choisis une <strong className="text-foreground">variante</strong> ci-dessus (lien partageable :{" "}

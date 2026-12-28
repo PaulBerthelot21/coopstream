@@ -132,10 +132,11 @@ export function StreamdeckChallengesPanel() {
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-6 py-8">
+    <main className="cs-page">
       <div className="space-y-1">
-        <h1 className="text-[32px] font-medium tracking-tight">Streamdeck</h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="cs-kicker">Live</p>
+        <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Streamdeck</h1>
+        <p className="cs-mute">
           +1 pour incrémenter le défi en cours
         </p>
       </div>
@@ -206,7 +207,7 @@ export function StreamdeckChallengesPanel() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   )
 }
 
