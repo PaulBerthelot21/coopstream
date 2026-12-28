@@ -1,5 +1,5 @@
-import { AdminPanel } from "@/components/admin/admin-panel"
+import { redirect } from "next/navigation"
 
 export default function AdminAnimationsDefisPage() {
-  return <AdminPanel />
+  redirect("/admin/challenges")
 }

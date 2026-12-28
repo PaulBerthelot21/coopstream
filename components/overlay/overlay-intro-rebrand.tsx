@@ -464,7 +464,7 @@ export function OverlayIntroRebrand({
               animate={{ opacity: 0.45 }}
               className="rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-xs text-white/45"
             >
-              Configure les réseaux dans Animations → Réseaux sociaux
+              Configure les réseaux dans Live → Réseaux sociaux
             </motion.div>
           )}
         </div>

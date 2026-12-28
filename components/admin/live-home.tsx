@@ -16,16 +16,34 @@ const TILES: {
     space: "programmation",
   },
   {
-    href: "/admin/animations",
-    title: "Animations",
-    description: "Objectifs, roue et réseaux sociaux.",
-    space: "animations",
-  },
-  {
     href: "/admin/controles",
     title: "Contrôles",
     description: "Tests d’alertes et actions ponctuelles.",
     space: "controles",
+  },
+  {
+    href: "/admin/follower-goal",
+    title: "Objectifs",
+    description: "Objectif followers affiché sur l’overlay.",
+    space: "objectifs",
+  },
+  {
+    href: "/admin/wheel",
+    title: "Roue",
+    description: "Gages, tirage et gage en cours.",
+    space: "roue",
+  },
+  {
+    href: "/admin/social",
+    title: "Réseaux sociaux",
+    description: "Cartes YouTube, TikTok, Instagram et site.",
+    space: "reseaux",
+  },
+  {
+    href: "/admin/challenges",
+    title: "Défis",
+    description: "Création, activation et progression des défis.",
+    space: "defis",
   },
 ]
 

@@ -2,8 +2,11 @@ export const workspaces = [
   { href: "/admin", label: "Live", links: [
     { href: "/admin", label: "Accueil" },
     { href: "/admin/regie", label: "Messages" },
-    { href: "/admin/animations", label: "Animations" },
     { href: "/admin/controles", label: "Contrôles" },
+    { href: "/admin/follower-goal", label: "Objectifs" },
+    { href: "/admin/wheel", label: "Roue" },
+    { href: "/admin/social", label: "Réseaux sociaux" },
+    { href: "/admin/challenges", label: "Défis" },
   ] },
   { href: "/studio", label: "Studio", links: [
     { href: "/studio", label: "Vue d’ensemble" },
@@ -22,13 +25,18 @@ export const workspaces = [
   ] },
 ] as const
 
-const LIVE_ANIMATION_PATHS = [
-  "/admin/animations",
-  "/admin/follower-goal",
+const LIVE_OBJECTIFS_PATHS = ["/admin/follower-goal", "/admin/animations/objectifs"] as const
+const LIVE_ROUE_PATHS = ["/admin/wheel", "/admin/animations/roue"] as const
+const LIVE_SOCIAL_PATHS = ["/admin/social", "/admin/animations/reseaux"] as const
+const LIVE_DEFIS_PATHS = [
   "/admin/challenges",
-  "/admin/wheel",
+  "/admin/animations/defis",
   "/admin/streamdeck",
 ] as const
+
+function matchesAny(pathname: string, paths: readonly string[]) {
+  return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+}
 
 export function workspaceForPath(path: string) {
   if (path === "/admin/thumbnails") return workspaces[1]
@@ -49,9 +57,6 @@ export function isWorkspaceLinkActive(pathname: string, href: string) {
   if (href === "/admin/regie") {
     return pathname === "/admin/regie" || pathname.startsWith("/admin/regie/")
   }
-  if (href === "/admin/animations") {
-    return LIVE_ANIMATION_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
-  }
   if (href === "/admin/controles") {
     return (
       pathname === "/admin/controles" ||
@@ -61,6 +66,18 @@ export function isWorkspaceLinkActive(pathname: string, href: string) {
       pathname === "/overlay-test" ||
       pathname.startsWith("/overlay-test/")
     )
+  }
+  if (href === "/admin/follower-goal") {
+    return matchesAny(pathname, LIVE_OBJECTIFS_PATHS)
+  }
+  if (href === "/admin/wheel") {
+    return matchesAny(pathname, LIVE_ROUE_PATHS)
+  }
+  if (href === "/admin/social") {
+    return matchesAny(pathname, LIVE_SOCIAL_PATHS)
+  }
+  if (href === "/admin/challenges") {
+    return matchesAny(pathname, LIVE_DEFIS_PATHS)
   }
   return pathname === href
 }

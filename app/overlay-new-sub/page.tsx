@@ -11,7 +11,12 @@ export const metadata: Metadata = {
 export default async function OverlayNewSubPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ channel?: string; coopstreamKey?: string; preset?: string }>
+  searchParams?: Promise<{
+    channel?: string
+    coopstreamKey?: string
+    preset?: string
+    demo?: string
+  }>
 }) {
   const sp = searchParams ? await searchParams : undefined
   const channelFromQuery =
@@ -24,6 +29,7 @@ export default async function OverlayNewSubPage({
       : undefined
   const presetFromQuery = parseOverlayPreset(sp?.preset)
   const isRebrand = presetFromQuery === "lecalme-rebrand"
+  const demo = sp?.demo === "1" || sp?.demo === "true"
 
   return (
     <div className="flex h-dvh w-dvw items-start justify-end bg-transparent pointer-events-none pr-6 pt-6">
@@ -39,6 +45,7 @@ export default async function OverlayNewSubPage({
           channel={channelFromQuery}
           coopstreamKey={coopstreamKeyFromQuery}
           preset={presetFromQuery}
+          demo={demo}
         />
       </div>
     </div>

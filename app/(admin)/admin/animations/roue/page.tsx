@@ -1,5 +1,5 @@
-import { WheelAdminPanel } from "@/components/admin/wheel-admin-panel"
+import { redirect } from "next/navigation"
 
 export default function AdminAnimationsRouePage() {
-  return <WheelAdminPanel />
+  redirect("/admin/wheel")
 }

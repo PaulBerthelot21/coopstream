@@ -36,6 +36,12 @@ const PREVIEW_HREFS: Record<OverlayTestKind, string> = {
   sound: "/overlay-sound-cue",
 }
 
+const GAME_PREVIEW_HREFS = [
+  { href: "/overlay-wheel-texte", title: "Roue" },
+  { href: "/overlay-defi-carrousel", title: "Carrousel de défis" },
+  { href: "/overlay-wheel-result", title: "Résultat de la roue" },
+] as const
+
 const ALERTS: {
   id: OverlayTestKind
   label: string
@@ -380,13 +386,25 @@ export function ControlesPanel() {
             compact
             disabled={!coopstreamKey}
             label="Aperçus overlay"
-            items={ALERTS.map((alert) => ({
-              id: alert.id,
-              label: `Aperçu ${alert.label}`,
-              onSelect: () => {
-                window.open(previewHref(alert.id), "_blank", "noopener,noreferrer")
-              },
-            }))}
+            items={[
+              ...ALERTS.map((alert) => ({
+                id: alert.id,
+                label: `Aperçu ${alert.label}`,
+                onSelect: () => {
+                  window.open(previewHref(alert.id), "_blank", "noopener,noreferrer")
+                },
+              })),
+              ...GAME_PREVIEW_HREFS.map((item) => ({
+                id: item.href,
+                label: `Aperçu ${item.title}`,
+                onSelect: () => {
+                  const url = new URL(item.href, origin || "http://localhost")
+                  if (preset !== "default") url.searchParams.set("preset", preset)
+                  if (coopstreamKey) url.searchParams.set("coopstreamKey", coopstreamKey)
+                  window.open(`${url.pathname}?${url.searchParams.toString()}`, "_blank", "noopener,noreferrer")
+                },
+              })),
+            ]}
           />
         </div>
 
@@ -506,7 +524,7 @@ export function ControlesPanel() {
 
         <p className="cs-mute cs-controles-wheel">
           Gage, compteur et tirage se gèrent dans{" "}
-          <Link href="/admin/animations/roue">Animations → Roue</Link>.
+          <Link href="/admin/wheel">Live → Roue</Link>.
         </p>
 
         {obsHint ? <p className="cs-controles-obs">{obsHint}</p> : null}

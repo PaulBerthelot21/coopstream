@@ -695,7 +695,7 @@ function OverlaySourceOptions(props: {
           <p className="text-[11px] text-muted-foreground">
             {props.savedSocialCards.length > 0
               ? `Cartes : ${props.savedSocialCards.map((card) => `${card.label} ${card.handle}`).join(" · ")}. PNG identique à l’intro, fond transparent.`
-              : "Le pseudo saisi, ou les comptes d’Animations → Réseaux sociaux. Fond transparent."}
+              : "Le pseudo saisi, ou les comptes de Live → Réseaux sociaux. Fond transparent."}
           </p>
         </div>
       </div>
@@ -770,7 +770,7 @@ function OverlaySourceOptions(props: {
             <Input value={props.introSeconds} placeholder="300" inputMode="numeric" onChange={(e) => props.setIntroSeconds(e.target.value)} />
             <Input value={props.introSubtitle} placeholder="Le live commence bientôt" onChange={(e) => props.setIntroSubtitle(e.target.value)} />
             <FxSelect label="Effets intro" value={props.introFx} onChange={props.setIntroFx} />
-            <a href="/admin/animations/reseaux" className="text-xs text-muted-foreground underline-offset-2 hover:underline">
+            <a href="/admin/social" className="text-xs text-muted-foreground underline-offset-2 hover:underline">
               Configurer les réseaux de l’intro
             </a>
           </div>

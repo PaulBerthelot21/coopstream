@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { OverlayDevTestButton, OverlayPromoCard } from "@/components/overlay/overlay-promo-card"
+import type { OverlayPreset } from "@/lib/overlay/presets"
 import type { RegieToastPayload } from "@/lib/regie/types"
 
 type RoomResponse = {
@@ -31,9 +32,11 @@ const DEMO_PROMO: RegieToastPayload = {
 
 export function OverlayRegiePromo({
   coopstreamKey,
+  preset = "default",
   demo = false,
 }: {
   coopstreamKey?: string
+  preset?: OverlayPreset
   demo?: boolean
 }) {
   const [promo, setPromo] = React.useState<RegieToastPayload | null>(demo ? DEMO_PROMO : null)
@@ -132,21 +135,24 @@ export function OverlayRegiePromo({
 
   return (
     <>
-      <OverlayDevTestButton
-        label="Test promotion"
-        onClick={() => {
-          setPromo({ ...DEMO_PROMO, id: `demo-promo-${Date.now()}` })
-          setLink("https://youtube.com")
-          setCta("Voir les rediffs")
-          setVisible(true)
-        }}
-      />
+      {demo ? null : (
+        <OverlayDevTestButton
+          label="Test promotion"
+          onClick={() => {
+            setPromo({ ...DEMO_PROMO, id: `demo-promo-${Date.now()}` })
+            setLink("https://youtube.com")
+            setCta("Voir les rediffs")
+            setVisible(true)
+          }}
+        />
+      )}
       <OverlayPromoCard
         visible={visible}
         cardKey={promo?.id ?? "promo"}
         message={message}
         cta={cta}
         link={link}
+        preset={preset}
       />
     </>
   )

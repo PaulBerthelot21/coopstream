@@ -11,7 +11,18 @@ import { ACCOUNT_PATH } from "@/lib/account-sections"
 import { isBareChromePath } from "@/lib/chrome-paths"
 import { useDeskIdentity } from "@/lib/use-desk-identity"
 import { DsBird } from "@/components/ds/ds-bird"
-import { IconLive, IconOverlay, IconStudio } from "@/components/ds/icons"
+import {
+  IconChallenge,
+  IconControls,
+  IconHome,
+  IconLive,
+  IconMegaphone,
+  IconOverlay,
+  IconShare,
+  IconStudio,
+  IconTarget,
+  IconWheel,
+} from "@/components/ds/icons"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useAuthSession } from "@/lib/useAuthSession"
@@ -22,6 +33,16 @@ const SPACE_ICONS = {
   "/admin": IconLive,
   "/studio": IconStudio,
   "/overlay": IconOverlay,
+} as const
+
+const LIVE_LINK_ICONS = {
+  "/admin": IconHome,
+  "/admin/regie": IconMegaphone,
+  "/admin/controles": IconControls,
+  "/admin/follower-goal": IconTarget,
+  "/admin/wheel": IconWheel,
+  "/admin/social": IconShare,
+  "/admin/challenges": IconChallenge,
 } as const
 
 export function SiteNav() {
@@ -150,6 +171,7 @@ export function SiteNav() {
             <span className="cs-subnav-label">{space.label}</span>
             {space.links.map((link) => {
               const active = isWorkspaceLinkActive(pathname, link.href)
+              const LiveIcon = space.href === "/admin" ? LIVE_LINK_ICONS[link.href as keyof typeof LIVE_LINK_ICONS] : undefined
               return (
                 <Link
                   key={link.href}
@@ -158,6 +180,7 @@ export function SiteNav() {
                   className="cs-tab"
                   style={{ padding: "8px 10px" }}
                 >
+                  {LiveIcon ? <LiveIcon /> : null}
                   {link.label}
                 </Link>
               )

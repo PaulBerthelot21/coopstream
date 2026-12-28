@@ -1,5 +1,5 @@
-import { SocialLinksAdminPanel } from "@/components/admin/social-links-admin-panel"
+import { redirect } from "next/navigation"
 
 export default function AdminAnimationsReseauxPage() {
-  return <SocialLinksAdminPanel />
+  redirect("/admin/social")
 }

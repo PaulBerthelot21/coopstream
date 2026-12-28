@@ -58,7 +58,7 @@ Au build Vercel, `DATABASE_URL` n’est pas toujours injectée (un fallback loca
 - Mode hype : bouton **Hype** dans la nav (tous les overlays qui montent `HypeFx`)
 - CS2 HUD : `/overlay-scoreboard?coopstreamKey=...` + `GSI_COOPSTREAM_KEY=... npm run dev:gsi` (port 3001 → `/api/gsi/ingest`, clé aussi acceptée via `auth.token` du cfg CS2)
 - Roue channel points : reward Twitch dont le titre contient `roue` / `wheel` / `défi`
-- Boucle gage : un tirage de la roue passe le gage en « à faire » (un seul en attente par room, pas de nouveau tirage tant qu'il n'est pas traité). « Fait » / « Annuler » depuis `/remote` ou `/admin/challenges` ; l'état s'affiche dans `/overlay-defi-carrousel`. API : `/api/coopstream/rooms/<key>/wheel-items/gage` (migration `add_wheel_gage_status` à appliquer).
+- Boucle gage : un tirage de la roue passe le gage en « à faire » (un seul en attente par room, pas de nouveau tirage tant qu'il n'est pas traité). « Fait » / « Annuler » depuis `/remote` ou `/admin/challenges`. Sources OBS : Carrousel de défis `/overlay-defi-carrousel`, Résultat de la roue `/overlay-wheel-result` (le gage s’affiche tant qu’il est en cours). API : `/api/coopstream/rooms/<key>/wheel-items/gage` (migration `add_wheel_gage_status` à appliquer). Les anciennes routes `/overlay-new-gage`, `/overlay-scoreboard`, `/overlay-clips-wall` et `/overlay-sound-cue` restent disponibles pour les scènes OBS déjà installées.
 - Wall de clips : `/overlay-clips-wall` (envoi depuis `/remote`)
 - Messages live : `/admin/regie`. Sources OBS : Notification `/overlay-regie-toast`, Promotion `/overlay-regie-promo`, Carrousel Promotion `/overlay-promo` (URL historique).
 - Export OBS : bouton **Export OBS** dans `/overlay`

@@ -7,6 +7,7 @@ import {
   PROMO_DEFAULT_DURATION_MS,
   PROMO_DEFAULT_INTERVAL_MS,
 } from "@/lib/overlay/promo"
+import type { OverlayPreset } from "@/lib/overlay/presets"
 import type { PromoCarouselItem } from "@/lib/overlay/promo-carousel"
 
 type CarouselResponse = {
@@ -34,15 +35,17 @@ const DEMO_ITEMS: PromoCarouselItem[] = [
 
 export function OverlayPromo({
   coopstreamKey,
+  preset = "default",
   demo = false,
 }: {
   coopstreamKey?: string
+  preset?: OverlayPreset
   demo?: boolean
 }) {
   const [items, setItems] = React.useState<PromoCarouselItem[]>(demo ? DEMO_ITEMS : [])
   const [link, setLink] = React.useState<string | null>(demo ? "https://youtube.com" : null)
   const [cta, setCta] = React.useState<string | null>(demo ? "Voir les rediffs" : null)
-  const [visible, setVisible] = React.useState(false)
+  const [visible, setVisible] = React.useState(demo)
   const [index, setIndex] = React.useState(0)
   const [devTick, setDevTick] = React.useState(0)
   const key = coopstreamKey?.trim() ?? ""
@@ -92,6 +95,13 @@ export function OverlayPromo({
       return
     }
 
+    if (demo) {
+      indexRef.current = 0
+      setIndex(0)
+      setVisible(true)
+      return
+    }
+
     let hideTimer: number | undefined
     let waitTimer: number | undefined
     let cancelled = false
@@ -136,23 +146,26 @@ export function OverlayPromo({
 
   return (
     <>
-      <OverlayDevTestButton
-        label="Test carrousel"
-        onClick={() => {
-          setItems(DEMO_ITEMS)
-          setLink("https://youtube.com")
-          setCta("Voir les rediffs")
-          indexRef.current = 0
-          setIndex(0)
-          setDevTick((value) => value + 1)
-        }}
-      />
+      {demo ? null : (
+        <OverlayDevTestButton
+          label="Test carrousel"
+          onClick={() => {
+            setItems(DEMO_ITEMS)
+            setLink("https://youtube.com")
+            setCta("Voir les rediffs")
+            indexRef.current = 0
+            setIndex(0)
+            setDevTick((value) => value + 1)
+          }}
+        />
+      )}
       <OverlayPromoCard
         visible={visible}
         cardKey={current?.id ?? "carousel"}
         message={current?.message ?? ""}
         cta={cta}
         link={link}
+        preset={preset}
       />
     </>
   )

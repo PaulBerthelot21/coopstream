@@ -19,6 +19,7 @@ export function useOverlayTestEvent(
   kind: OverlayTestKind,
   onEvent: (event: OverlayTestEvent) => void,
   scopeKey?: string,
+  enabled = true,
 ) {
   const onEventRef = React.useRef(onEvent)
   const lastSeenAtRef = React.useRef(0)
@@ -29,6 +30,7 @@ export function useOverlayTestEvent(
   }, [onEvent])
 
   React.useEffect(() => {
+    if (!enabled) return
     const handle = (event: OverlayTestEvent) => {
       if (event.kind !== kind) return
       if (event.at <= lastSeenAtRef.current) return
@@ -89,5 +91,5 @@ export function useOverlayTestEvent(
         // ignore
       }
     }
-  }, [kind, scope])
+  }, [enabled, kind, scope])
 }

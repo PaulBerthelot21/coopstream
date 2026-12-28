@@ -43,6 +43,113 @@ export function OverlayCarousel({ challenges, preset = "default" }: OverlayCarou
 
   const current = ordered[index] ?? ordered[0]
 
+  if (preset === "lecalme-rebrand") {
+    const bg = visual.assets?.backgroundUrl
+    const accent = visual.accentColor ?? "#ffc4a8"
+    const progress =
+      typeof current.target === "number"
+        ? Math.min(100, ((current.current ?? 0) / current.target) * 100)
+        : 0
+
+    return (
+      <div
+        className="relative flex items-center justify-center"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={current.id}
+            initial={{ opacity: 0, y: 10, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.98 }}
+            transition={{ duration: 0.25 }}
+            className="relative flex w-full max-w-xl items-stretch gap-4 overflow-hidden rounded-[28px] border-[3px] border-[#2a1f5c] bg-[#1a1035] px-5 py-3.5"
+            style={{
+              boxShadow:
+                "0 0 0 1.5px rgba(236,240,255,0.9), 0 14px 36px rgba(0,0,0,0.55)",
+            }}
+          >
+            {bg ? (
+              <Image
+                src={bg}
+                alt=""
+                fill
+                priority
+                className="object-cover"
+                sizes="640px"
+              />
+            ) : null}
+            <div className="pointer-events-none absolute inset-0 bg-[#0c061c]/50" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0c061c]/45 via-transparent to-[#0c061c]/20" />
+
+            {current.skinImageUrl && (
+              <div className="relative z-10 hidden h-20 w-40 overflow-hidden rounded-2xl bg-black/35 ring-1 ring-white/15 sm:block">
+                <Image
+                  src={current.skinImageUrl}
+                  alt={current.title}
+                  fill
+                  className="object-contain"
+                />
+              </div>
+            )}
+            <div className="relative z-10 flex flex-1 flex-col justify-center gap-2">
+              <div className="flex w-full items-center gap-2">
+                <div
+                  className="h-[2px] min-w-[12px] flex-1 rounded-full"
+                  style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}` }}
+                />
+                <div
+                  className="shrink-0 text-[11px] font-black uppercase leading-none tracking-[0.2em] text-white"
+                  style={{ textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}
+                >
+                  Défi #{index + 1}/{ordered.length}
+                </div>
+                <div
+                  className="h-[2px] min-w-[12px] flex-1 rounded-full"
+                  style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}` }}
+                />
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <div
+                  className="min-w-0 line-clamp-2 text-[16px] font-black tracking-tight text-white"
+                  style={{ textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}
+                >
+                  {current.title}
+                </div>
+                {typeof current.target === "number" && (
+                  <div className="shrink-0 text-right text-[12px] font-black tabular-nums text-white">
+                    <div style={{ textShadow: "0 2px 10px rgba(0,0,0,0.85)" }}>
+                      {current.current ?? 0}/{current.target} {current.unit ?? ""}
+                    </div>
+                    <div className="mt-1.5 h-[8px] w-24 overflow-hidden rounded-full border border-white/85 bg-black/75">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${progress.toFixed(0)}%`,
+                          backgroundImage: visual.progressGradient,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+              {current.reward && (
+                <div className="flex items-center gap-2 text-[11px] font-medium text-white/80">
+                  <span
+                    className="inline-block h-1.5 w-1.5 rounded-full"
+                    style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}` }}
+                  />
+                  <span className="truncate">{current.reward}</span>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    )
+  }
+
   return (
     <div
       className="relative flex items-center justify-center"
@@ -117,4 +224,3 @@ export function OverlayCarousel({ challenges, preset = "default" }: OverlayCarou
     </div>
   )
 }
-

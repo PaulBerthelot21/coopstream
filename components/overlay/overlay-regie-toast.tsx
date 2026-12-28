@@ -15,6 +15,7 @@ import {
 } from "@/lib/overlay/regie-toast-storage"
 import { HypeFx } from "@/components/overlay/hype-fx"
 import { OverlayDevTestButton } from "@/components/overlay/overlay-promo-card"
+import { OverlayRegieToastRebrand } from "@/components/overlay/overlay-regie-toast-rebrand"
 import { useRegieEventSub } from "@/lib/overlay/use-regie-eventsub"
 import type { RegieToastPayload } from "@/lib/regie/types"
 
@@ -54,6 +55,7 @@ export function OverlayRegieToast({
     if (demo) setToast(DEMO_TOAST)
   }, [demo])
   const visual = getOverlayPresetTheme(preset)
+  const isRebrand = preset === "lecalme-rebrand"
   const key = coopstreamKey?.trim() ?? ""
   const showingRef = React.useRef<RegieToastPayload | null>(null)
   const hideTimer = React.useRef<number | null>(null)
@@ -165,13 +167,20 @@ export function OverlayRegieToast({
 
   return (
     <HypeFx coopstreamKey={coopstreamKey}>
-      <OverlayDevTestButton
-        label="Test toast"
-        onClick={() =>
-          setToast({ ...DEMO_TOAST, id: `demo-toast-${Date.now()}` })
-        }
-      />
-      <div className="pointer-events-none relative h-full w-full select-none overflow-hidden">
+      {demo ? null : (
+        <OverlayDevTestButton
+          label="Test toast"
+          onClick={() =>
+            setToast({ ...DEMO_TOAST, id: `demo-toast-${Date.now()}` })
+          }
+        />
+      )}
+      <div
+        className={[
+          "pointer-events-none relative h-full w-full select-none",
+          isRebrand ? "overflow-visible" : "overflow-hidden",
+        ].join(" ")}
+      >
         <AnimatePresence mode="wait">
           {toast ? (
             <motion.div
@@ -181,31 +190,45 @@ export function OverlayRegieToast({
               exit={{ opacity: 0, y: -12, scale: 0.98 }}
               transition={{ duration: 0.28 }}
               onAnimationComplete={(definition) => {
+                if (demo) return
                 if (!isRegieToastEntranceComplete(definition)) return
                 persistRef.current(
                   markRegieToastAckPending(stateRef.current, toast.id),
                 )
                 void ackRef.current(toast.id)
               }}
-              className="absolute inset-x-0 bottom-4 mx-auto w-[380px] max-w-[94%]"
+              className={
+                isRebrand
+                  ? "absolute inset-x-0 bottom-1 mx-auto w-[500px] max-w-[98%] overflow-visible"
+                  : "absolute inset-x-0 bottom-4 mx-auto w-[380px] max-w-[94%]"
+              }
             >
-              <div className="relative overflow-hidden rounded-2xl bg-black/80 px-4 py-3 ring-1 ring-white/15 backdrop-blur-xl">
-                <div
-                  className="pointer-events-none absolute inset-x-0 top-0 h-10 rounded-t-2xl blur-2xl"
-                  style={{ backgroundImage: visual.topGlowGradient }}
+              {isRebrand ? (
+                <OverlayRegieToastRebrand
+                  visual={visual}
+                  kicker="Notification"
+                  title={toast.title}
+                  message={toast.message}
                 />
-                <div className="relative min-w-0">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                    {toast.toastType}
+              ) : (
+                <div className="relative overflow-hidden rounded-2xl bg-black/80 px-4 py-3 ring-1 ring-white/15 backdrop-blur-xl">
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-10 rounded-t-2xl blur-2xl"
+                    style={{ backgroundImage: visual.topGlowGradient }}
+                  />
+                  <div className="relative min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
+                      {toast.toastType}
+                    </div>
+                    <div className="mt-1 truncate font-mono text-sm font-semibold text-white">
+                      {toast.title}
+                    </div>
+                    {toast.message ? (
+                      <div className="mt-1 text-xs text-white/70">{toast.message}</div>
+                    ) : null}
                   </div>
-                  <div className="mt-1 truncate font-mono text-sm font-semibold text-white">
-                    {toast.title}
-                  </div>
-                  {toast.message ? (
-                    <div className="mt-1 text-xs text-white/70">{toast.message}</div>
-                  ) : null}
                 </div>
-              </div>
+              )}
             </motion.div>
           ) : null}
         </AnimatePresence>

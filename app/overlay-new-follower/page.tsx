@@ -18,6 +18,7 @@ export default async function OverlayNewFollowerPage({
     sound?: string
     soundUrl?: string
     volume?: string
+    demo?: string
   }>
 }) {
   const sp = searchParams ? await searchParams : undefined
@@ -31,9 +32,10 @@ export default async function OverlayNewFollowerPage({
       : undefined
   const presetFromQuery = parseOverlayPreset(sp?.preset)
   const isRebrand = presetFromQuery === "lecalme-rebrand"
+  const demo = sp?.demo === "1" || sp?.demo === "true"
 
   const soundRaw = typeof sp?.sound === "string" ? sp.sound.trim().toLowerCase() : ""
-  const sound = !(soundRaw === "0" || soundRaw === "false" || soundRaw === "off")
+  const sound = !demo && !(soundRaw === "0" || soundRaw === "false" || soundRaw === "off")
   const soundUrl =
     typeof sp?.soundUrl === "string" && sp.soundUrl.trim()
       ? sp.soundUrl.trim()
@@ -61,6 +63,7 @@ export default async function OverlayNewFollowerPage({
           sound={sound}
           soundUrl={soundUrl}
           soundVolume={soundVolume}
+          demo={demo}
         />
       </div>
     </div>

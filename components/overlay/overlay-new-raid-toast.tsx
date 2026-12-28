@@ -25,19 +25,33 @@ const TOAST_MS = 6_000
 const IS_DEV = process.env.NODE_ENV !== "production"
 const EVENTSUB_WS = "wss://eventsub.wss.twitch.tv/ws"
 
+const DEMO_RAID: ToastState = {
+  id: "demo-raid",
+  displayName: "Lina",
+  viewers: 42,
+}
+
 export function OverlayNewRaidToast({
   channel,
   coopstreamKey,
   preset = "default",
+  demo = false,
 }: {
   channel?: string
   coopstreamKey?: string
   preset?: OverlayPreset
+  /** Aperçu bibliothèque : exemple statique, sans EventSub ni événement. */
+  demo?: boolean
 }) {
   const [channelNormalized, setChannelNormalized] = React.useState<string>("")
-  const [toast, setToast] = React.useState<ToastState | null>(null)
+  const [toast, setToast] = React.useState<ToastState | null>(demo ? DEMO_RAID : null)
 
   React.useEffect(() => {
+    if (demo) {
+      setToast(DEMO_RAID)
+      return
+    }
+
     const STORAGE_KEY = "coopstream-twitch-channel"
     const fallback = "anthemtv_"
 
@@ -58,7 +72,7 @@ export function OverlayNewRaidToast({
     applyFromLocalStorage()
     const id = window.setInterval(applyFromLocalStorage, 2000)
     return () => window.clearInterval(id)
-  }, [channel])
+  }, [channel, demo])
 
   const triggerDevToast = React.useCallback((displayName = "Dev raider") => {
     setToast({
@@ -70,10 +84,10 @@ export function OverlayNewRaidToast({
 
   useOverlayTestEvent("raid", (event) => {
     triggerDevToast(event.displayName)
-  }, coopstreamKey)
+  }, coopstreamKey, !demo)
 
   React.useEffect(() => {
-    if (!channelNormalized) return
+    if (demo || !channelNormalized) return
 
     let closed = false
     let ws: WebSocket | null = null
@@ -155,13 +169,13 @@ export function OverlayNewRaidToast({
         // ignore
       }
     }
-  }, [channelNormalized, coopstreamKey])
+  }, [channelNormalized, coopstreamKey, demo])
 
   React.useEffect(() => {
-    if (!toast) return
+    if (demo || !toast) return
     const t = window.setTimeout(() => setToast(null), TOAST_MS)
     return () => window.clearTimeout(t)
-  }, [toast])
+  }, [demo, toast])
 
   const visual = getOverlayPresetTheme(preset)
   const isRebrand = preset === "lecalme-rebrand"
@@ -177,7 +191,7 @@ export function OverlayNewRaidToast({
         isRebrand ? "overflow-visible" : "overflow-hidden",
       ].join(" ")}
     >
-      {IS_DEV ? (
+      {IS_DEV && !demo ? (
         <button
           type="button"
           onClick={() => triggerDevToast()}

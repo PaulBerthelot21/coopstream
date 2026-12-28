@@ -149,3 +149,67 @@ export const IconMegaphone = icon(
     <rect x="4" y="11" width="2" height="3" fill="currentColor" />
   </>,
 )
+
+export const IconHome = icon(
+  <>
+    <rect x="7" y="2" width="2" height="2" fill="currentColor" />
+    <rect x="5" y="4" width="6" height="2" fill="currentColor" />
+    <rect x="3" y="6" width="10" height="2" fill="currentColor" />
+    <rect x="4" y="8" width="8" height="6" fill="currentColor" />
+    <rect x="7" y="10" width="2" height="4" fill="currentColor" opacity="0.35" />
+  </>,
+)
+
+export const IconControls = icon(
+  <>
+    <rect x="2" y="3" width="5" height="4" fill="currentColor" />
+    <rect x="9" y="3" width="5" height="4" fill="currentColor" opacity="0.45" />
+    <rect x="2" y="9" width="5" height="4" fill="currentColor" opacity="0.45" />
+    <rect x="9" y="9" width="5" height="4" fill="currentColor" />
+  </>,
+)
+
+export const IconTarget = icon(
+  <>
+    <rect x="6" y="1" width="4" height="2" fill="currentColor" />
+    <rect x="3" y="3" width="10" height="2" fill="currentColor" />
+    <rect x="2" y="5" width="2" height="6" fill="currentColor" />
+    <rect x="12" y="5" width="2" height="6" fill="currentColor" />
+    <rect x="3" y="11" width="10" height="2" fill="currentColor" />
+    <rect x="6" y="13" width="4" height="2" fill="currentColor" />
+    <rect x="6" y="6" width="4" height="4" fill="currentColor" />
+  </>,
+)
+
+export const IconWheel = icon(
+  <>
+    <rect x="6" y="1" width="4" height="2" fill="currentColor" />
+    <rect x="3" y="3" width="10" height="2" fill="currentColor" />
+    <rect x="2" y="5" width="2" height="6" fill="currentColor" />
+    <rect x="12" y="5" width="2" height="6" fill="currentColor" />
+    <rect x="3" y="11" width="10" height="2" fill="currentColor" />
+    <rect x="6" y="13" width="4" height="2" fill="currentColor" />
+    <rect x="7" y="6" width="2" height="4" fill="currentColor" />
+    <rect x="5" y="7" width="6" height="2" fill="currentColor" />
+  </>,
+)
+
+export const IconShare = icon(
+  <>
+    <rect x="2" y="6" width="4" height="4" fill="currentColor" />
+    <rect x="10" y="2" width="4" height="4" fill="currentColor" />
+    <rect x="10" y="10" width="4" height="4" fill="currentColor" />
+    <rect x="6" y="7" width="4" height="2" fill="currentColor" />
+    <rect x="8" y="4" width="2" height="3" fill="currentColor" />
+    <rect x="8" y="9" width="2" height="3" fill="currentColor" />
+  </>,
+)
+
+export const IconChallenge = icon(
+  <>
+    <rect x="3" y="2" width="2" height="12" fill="currentColor" />
+    <rect x="5" y="3" width="8" height="2" fill="currentColor" />
+    <rect x="5" y="5" width="6" height="2" fill="currentColor" />
+    <rect x="5" y="7" width="8" height="2" fill="currentColor" />
+  </>,
+)

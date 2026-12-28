@@ -47,6 +47,25 @@ describe("buildObsExport", () => {
     expect(payload.sources[0]?.url).toContain("/overlay-regie-promo")
   })
 
+  it("exporte le carrousel de défis et le résultat de la roue", () => {
+    const payload = buildObsExport({
+      origin: "https://coopstream.example",
+      overlays: [
+        { href: "/overlay-defi-carrousel", title: "Carrousel de défis" },
+        { href: "/overlay-wheel-result", title: "Résultat de la roue" },
+      ],
+      coopstreamKey: "room-games",
+      preset: "lecalme-rebrand",
+    })
+    expect(payload.sources[0]?.width).toBe(720)
+    expect(payload.sources[0]?.height).toBe(220)
+    expect(payload.sources[0]?.url).toContain("/overlay-defi-carrousel")
+    expect(payload.sources[1]?.width).toBe(720)
+    expect(payload.sources[1]?.height).toBe(180)
+    expect(payload.sources[1]?.url).toContain("/overlay-wheel-result")
+    expect(payload.sources[1]?.url).toContain("preset=lecalme-rebrand")
+  })
+
   it("exporte /overlay-regie-toast avec la taille toast", () => {
     const payload = buildObsExport({
       origin: "https://coopstream.example",

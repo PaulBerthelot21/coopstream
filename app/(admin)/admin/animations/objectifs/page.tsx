@@ -1,5 +1,5 @@
-import { FollowerGoalAdminPanel } from "@/components/admin/follower-goal-admin-panel"
+import { redirect } from "next/navigation"
 
 export default function AdminAnimationsObjectifsPage() {
-  return <FollowerGoalAdminPanel />
+  redirect("/admin/follower-goal")
 }

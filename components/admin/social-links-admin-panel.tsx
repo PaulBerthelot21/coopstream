@@ -1,15 +1,17 @@
 "use client"
 
 import * as React from "react"
+import { Globe } from "lucide-react"
 import { toast } from "sonner"
 
-import { OverlayIntro } from "@/components/overlay/overlay-intro"
+import { OverlaySocial } from "@/components/overlay/overlay-live-cards"
+import { SocialCard } from "@/components/overlay/overlay-social-card"
 import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
 import { CsButton } from "@/components/ds/button"
 import { CsField, CsInput } from "@/components/ds/forms"
 import { CsLoading } from "@/components/ds/loading"
-import { CHANNEL_STORAGE_KEY } from "@/lib/appearance"
-import type { OverlayPreset } from "@/lib/overlay/presets"
+import { formatWebsiteLabel } from "@/lib/overlay/social-card-png"
+import { getOverlayPresetTheme, type OverlayPreset } from "@/lib/overlay/presets"
 
 type RoomResponse = {
   socialYoutube?: string | null
@@ -18,74 +20,68 @@ type RoomResponse = {
   socialWebsite?: string | null
 }
 
-function IntroPreview({
+function WebsiteCardPreview({
+  handle,
   preset,
-  coopstreamKey,
-  channel,
-  youtube,
-  tiktok,
-  instagram,
 }: {
+  handle: string
   preset: OverlayPreset
-  coopstreamKey: string
-  channel: string
-  youtube: string
-  tiktok: string
-  instagram: string
 }) {
-  const host = React.useRef<HTMLDivElement>(null)
-  const [scale, setScale] = React.useState(0)
-  const socials = React.useMemo(
-    () => ({ youtube, tiktok, instagram }),
-    [youtube, tiktok, instagram],
-  )
-
-  React.useEffect(() => {
-    const element = host.current
-    if (!element) return
-    const update = () => setScale(element.clientWidth / 1920)
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-
+  const visual = getOverlayPresetTheme(preset)
+  const shown = formatWebsiteLabel(handle) || "tonsite.fr"
   return (
-    <div ref={host} className="cs-anim-preview-intro" aria-hidden="true">
-      <div
-        className="cs-anim-preview-intro-stage"
-        style={{ transform: `scale(${scale || 0.01})`, visibility: scale ? "visible" : "hidden" }}
-      >
-        <OverlayIntro
-          key={preset}
-          preset={preset}
-          coopstreamKey={coopstreamKey || undefined}
-          channel={channel || undefined}
-          socials={socials}
+    <SocialCard
+      key={preset}
+      label="Site web"
+      handle={shown}
+      icon={<Globe />}
+      delay={0}
+      toneKey="web"
+      marbleBg={visual.assets?.backgroundUrl}
+      accent={visual.accentColor ?? "var(--primary)"}
+      panelClassName={visual.panelClassName}
+    />
+  )
+}
+
+function SocialNetworkCard({
+  label,
+  value,
+  placeholder,
+  onChange,
+  preview,
+}: {
+  label: string
+  value: string
+  placeholder: string
+  onChange: (value: string) => void
+  preview: React.ReactNode
+}) {
+  return (
+    <article className="cs-social-card">
+      <CsField label={label}>
+        <CsInput
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
         />
+      </CsField>
+      <div className="cs-anim-preview-stage cs-social-card-preview" aria-label={`Aperçu overlay ${label}`}>
+        {preview}
       </div>
-    </div>
+    </article>
   )
 }
 
 export function SocialLinksAdminPanel() {
   const { preset, ready } = useOverlayPreset()
   const [coopstreamKey, setCoopstreamKey] = React.useState("")
-  const [channel, setChannel] = React.useState("")
   const [youtube, setYoutube] = React.useState("")
   const [tiktok, setTiktok] = React.useState("")
   const [instagram, setInstagram] = React.useState("")
   const [website, setWebsite] = React.useState("")
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
-
-  React.useEffect(() => {
-    try {
-      setChannel(window.localStorage.getItem(CHANNEL_STORAGE_KEY)?.trim() ?? "")
-    } catch {
-      setChannel("")
-    }
-  }, [])
 
   React.useEffect(() => {
     let alive = true
@@ -155,90 +151,96 @@ export function SocialLinksAdminPanel() {
     }
   }, [coopstreamKey, youtube, tiktok, instagram, website])
 
+  const previewReady = ready && !loading && Boolean(coopstreamKey)
+
   return (
     <section className="cs-social-board" aria-label="Réseaux sociaux">
-      <div className="cs-goal-copy">
-        <p className="cs-kicker">Réseaux sociaux</p>
-        <h2 className="cs-display" style={{ fontSize: 28, margin: "6px 0 10px" }}>
-          Comptes de l’intro
-        </h2>
-        <p className="cs-mute">
-          Pseudos affichés sur l’intro (YouTube, TikTok, Instagram) et l’adresse du site. Sans @ de préférence.
-        </p>
-        {loading ? (
-          <div style={{ marginTop: 16 }}>
-            <CsLoading label="Chargement des réseaux" variant="block" />
+      <p className="cs-mute">
+        Pseudos affichés sur les cartes overlay. Sans @ de préférence. L’aperçu suit les données saisies et le preset actif.
+      </p>
+      {loading ? (
+        <CsLoading label="Chargement des réseaux" variant="block" />
+      ) : !coopstreamKey ? (
+        <p className="cs-mute">Connecte-toi pour obtenir une coopstreamKey.</p>
+      ) : (
+        <>
+          <div className="cs-social-cards">
+            <SocialNetworkCard
+              label="YouTube"
+              value={youtube}
+              placeholder="lecalme"
+              onChange={setYoutube}
+              preview={
+                previewReady ? (
+                  <OverlaySocial
+                    key={`youtube-${preset}`}
+                    platform="youtube"
+                    handle={youtube}
+                    coopstreamKey={coopstreamKey}
+                    preset={preset}
+                  />
+                ) : (
+                  <CsLoading label="Chargement de l’aperçu" variant="block" />
+                )
+              }
+            />
+            <SocialNetworkCard
+              label="TikTok"
+              value={tiktok}
+              placeholder="lecalme"
+              onChange={setTiktok}
+              preview={
+                previewReady ? (
+                  <OverlaySocial
+                    key={`tiktok-${preset}`}
+                    platform="tiktok"
+                    handle={tiktok}
+                    coopstreamKey={coopstreamKey}
+                    preset={preset}
+                  />
+                ) : (
+                  <CsLoading label="Chargement de l’aperçu" variant="block" />
+                )
+              }
+            />
+            <SocialNetworkCard
+              label="Instagram"
+              value={instagram}
+              placeholder="lecalme"
+              onChange={setInstagram}
+              preview={
+                previewReady ? (
+                  <OverlaySocial
+                    key={`instagram-${preset}`}
+                    platform="instagram"
+                    handle={instagram}
+                    coopstreamKey={coopstreamKey}
+                    preset={preset}
+                  />
+                ) : (
+                  <CsLoading label="Chargement de l’aperçu" variant="block" />
+                )
+              }
+            />
+            <SocialNetworkCard
+              label="Site web"
+              value={website}
+              placeholder="lecalme.fr"
+              onChange={setWebsite}
+              preview={
+                previewReady ? (
+                  <WebsiteCardPreview handle={website} preset={preset} />
+                ) : (
+                  <CsLoading label="Chargement de l’aperçu" variant="block" />
+                )
+              }
+            />
           </div>
-        ) : !coopstreamKey ? (
-          <p className="cs-mute" style={{ marginTop: 16 }}>
-            Connecte-toi pour obtenir une coopstreamKey.
-          </p>
-        ) : (
-          <div className="cs-program-form" style={{ marginTop: 16 }}>
-            <CsField label="YouTube">
-              <CsInput
-                value={youtube}
-                onChange={(e) => setYoutube(e.target.value)}
-                placeholder="lecalme"
-              />
-            </CsField>
-            <CsField label="TikTok">
-              <CsInput
-                value={tiktok}
-                onChange={(e) => setTiktok(e.target.value)}
-                placeholder="lecalme"
-              />
-            </CsField>
-            <CsField label="Instagram">
-              <CsInput
-                value={instagram}
-                onChange={(e) => setInstagram(e.target.value)}
-                placeholder="lecalme"
-              />
-            </CsField>
-            <CsField label="Site web">
-              <CsInput
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                placeholder="lecalme.fr"
-              />
-            </CsField>
-            <CsButton size="sm" disabled={saving} onClick={() => void save()}>
-              {saving ? "Sauvegarde…" : "Enregistrer"}
-            </CsButton>
-          </div>
-        )}
-      </div>
-
-      <div className="cs-anim-preview" aria-label="Aperçu isolé de l’overlay intro">
-        {!ready || loading ? (
-          <CsLoading label="Chargement de l’aperçu" variant="block" />
-        ) : (
-          <>
-            <p className="cs-kicker">Aperçu overlay</p>
-            <p className="cs-mute" style={{ margin: "6px 0 0" }}>
-              Intro isolée, sans envoi vers OBS. Le preset suit celui d’Overlays.
-              {preset === "default"
-                ? " Le preset Par défaut n’affiche pas les cartes réseaux sur l’intro."
-                : ""}
-            </p>
-            <div className="cs-anim-preview-stage" data-preset={preset}>
-              {coopstreamKey ? (
-                <IntroPreview
-                  preset={preset}
-                  coopstreamKey={coopstreamKey}
-                  channel={channel}
-                  youtube={youtube}
-                  tiktok={tiktok}
-                  instagram={instagram}
-                />
-              ) : (
-                <p className="cs-mute">Connecte une room pour prévisualiser l’overlay.</p>
-              )}
-            </div>
-          </>
-        )}
-      </div>
+          <CsButton size="sm" disabled={saving} onClick={() => void save()}>
+            {saving ? "Sauvegarde…" : "Enregistrer"}
+          </CsButton>
+        </>
+      )}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { LegacyLiveRedirect } from "@/components/admin/legacy-live-redirect"
 import { AdminProtected } from "@/components/auth/admin-protected"
 
 export default function AdminLayout({
@@ -5,5 +6,10 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode
 }) {
-  return <AdminProtected>{children}</AdminProtected>
+  return (
+    <>
+      <LegacyLiveRedirect />
+      <AdminProtected>{children}</AdminProtected>
+    </>
+  )
 }

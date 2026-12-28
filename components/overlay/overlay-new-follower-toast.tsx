@@ -36,6 +36,13 @@ const POLL_MS = 15_000
 const TOAST_MS = 5_000
 const IS_DEV = process.env.NODE_ENV !== "production"
 
+const DEMO_FOLLOWER: ToastState = {
+  id: "demo-follow",
+  login: "camille",
+  displayName: "Camille",
+  followedAt: "2026-01-01T00:00:00.000Z",
+}
+
 export function OverlayNewFollowerToast({
   channel,
   coopstreamKey,
@@ -43,6 +50,7 @@ export function OverlayNewFollowerToast({
   sound = true,
   soundUrl,
   soundVolume = 0.7,
+  demo = false,
 }: {
   channel?: string
   coopstreamKey?: string
@@ -52,14 +60,21 @@ export function OverlayNewFollowerToast({
   /** Fichier custom, ex. `/overlays/sounds/follow.mp3` */
   soundUrl?: string
   soundVolume?: number
+  /** Aperçu bibliothèque : exemple statique, sans fetch, son ni événement. */
+  demo?: boolean
 }) {
   const [channelNormalized, setChannelNormalized] = React.useState<string>("")
-  const [toast, setToast] = React.useState<ToastState | null>(null)
+  const [toast, setToast] = React.useState<ToastState | null>(demo ? DEMO_FOLLOWER : null)
   const lastFollowedAtRef = React.useRef<string | null>(null)
   const lastLoginRef = React.useRef<string | null>(null)
   const hasInitializedRef = React.useRef(false)
 
   React.useEffect(() => {
+    if (demo) {
+      setToast(DEMO_FOLLOWER)
+      return
+    }
+
     const STORAGE_KEY = "coopstream-twitch-channel"
     const fallback = "anthemtv_"
 
@@ -80,9 +95,10 @@ export function OverlayNewFollowerToast({
     applyFromLocalStorage()
     const id = window.setInterval(applyFromLocalStorage, 2000)
     return () => window.clearInterval(id)
-  }, [channel])
+  }, [channel, demo])
 
   const fetchFollower = React.useCallback(async () => {
+    if (demo) return
     if (!channelNormalized) return
 
     const qp = new URLSearchParams({ channel: channelNormalized })
@@ -130,7 +146,7 @@ export function OverlayNewFollowerToast({
         followedAt,
       })
     }
-  }, [channelNormalized, coopstreamKey, sound, soundUrl, soundVolume])
+  }, [channelNormalized, coopstreamKey, demo, sound, soundUrl, soundVolume])
 
   const triggerDevToast = React.useCallback(
     (displayName = "Dev follower") => {
@@ -153,10 +169,10 @@ export function OverlayNewFollowerToast({
 
   useOverlayTestEvent("follow", (event) => {
     triggerDevToast(event.displayName)
-  }, coopstreamKey)
+  }, coopstreamKey, !demo)
 
   React.useEffect(() => {
-    if (!channelNormalized) return
+    if (demo || !channelNormalized) return
 
     // Reset l'état quand le channel change.
     hasInitializedRef.current = false
@@ -171,14 +187,14 @@ export function OverlayNewFollowerToast({
     }, POLL_MS)
 
     return () => window.clearInterval(id)
-  }, [channelNormalized, fetchFollower])
+  }, [channelNormalized, demo, fetchFollower])
 
   // Auto-dismiss du toast pour garder un overlay propre.
   React.useEffect(() => {
-    if (!toast) return
+    if (demo || !toast) return
     const t = window.setTimeout(() => setToast(null), TOAST_MS)
     return () => window.clearTimeout(t)
-  }, [toast])
+  }, [demo, toast])
   const visual = getOverlayPresetTheme(preset)
   const isRebrand = preset === "lecalme-rebrand"
   const toastPanelClassName =
@@ -193,7 +209,7 @@ export function OverlayNewFollowerToast({
         isRebrand ? "overflow-visible" : "overflow-hidden",
       ].join(" ")}
     >
-      {IS_DEV ? (
+      {IS_DEV && !demo ? (
         <button
           type="button"
           onClick={() => triggerDevToast()}

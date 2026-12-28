@@ -2150,6 +2150,8 @@ html.cs-capture .cs-footer-cles {
 .cs-live-slot-glow,
 .cs-live-wheel-pip,
 .cs-live-goal-core,
+.cs-live-social-glow,
+.cs-live-defi-glow,
 .cs-live-pad-glow,
 .cs-live-test-glow {
   opacity: 0;
@@ -2160,6 +2162,8 @@ html.cs-capture .cs-footer-cles {
 .cs-live-tile:is(:hover, :focus-visible) .cs-live-slot-glow,
 .cs-live-tile:is(:hover, :focus-visible) .cs-live-wheel-pip,
 .cs-live-tile:is(:hover, :focus-visible) .cs-live-goal-core,
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-social-glow,
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-defi-glow,
 .cs-live-tile:is(:hover, :focus-visible) .cs-live-pad-glow,
 .cs-live-tile:is(:hover, :focus-visible) .cs-live-test-glow {
   opacity: 1;
@@ -2284,6 +2288,18 @@ html.cs-capture .cs-footer-cles {
 
 .cs-live-tile:is(:hover, :focus-visible) .cs-live-clock-hand {
   animation: cs-live-clock 900ms steps(1, end) infinite;
+}
+
+.cs-subnav .cs-tab {
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cs-subnav .cs-tab svg {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  image-rendering: pixelated;
 }
 
 .cs-subnav .cs-tab[aria-current="page"] {
@@ -2753,12 +2769,44 @@ html.cs-capture .cs-footer-cles {
   margin-bottom: 14px;
 }
 
-.cs-goal-board,
-.cs-social-board {
+.cs-goal-board {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(260px, 0.95fr);
   gap: 18px;
   align-items: start;
+}
+
+.cs-social-board {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.cs-social-board > .cs-mute,
+.cs-social-cards {
+  justify-self: stretch;
+  width: 100%;
+}
+
+.cs-social-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cs-social-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--cs-line);
+  border-radius: 12px;
+  background: var(--cs-sheet);
+}
+
+.cs-social-card-preview {
+  display: grid;
+  align-items: center;
+  min-height: 148px;
 }
 
 .cs-wheel-board {
@@ -3189,7 +3237,7 @@ html.cs-app .hidden.cs-btn {
   .cs-regie-split,
   .cs-program-row,
   .cs-goal-board,
-  .cs-social-board,
+  .cs-social-cards,
   .cs-wheel-board,
   .cs-defis-grid {
     grid-template-columns: 1fr;

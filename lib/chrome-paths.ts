@@ -7,6 +7,7 @@ export const OVERLAY_ONLY_PATHS = [
   "/overlay-chibi",
   "/overlay-timer",
   "/overlay-defi-carrousel",
+  "/overlay-wheel-result",
   "/overlay-chat",
   "/overlay-comments",
   "/overlay-planning",

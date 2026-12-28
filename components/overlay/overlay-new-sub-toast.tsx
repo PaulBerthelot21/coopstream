@@ -36,21 +36,35 @@ const POLL_MS = 15_000
 const TOAST_MS = 5_000
 const IS_DEV = process.env.NODE_ENV !== "production"
 
+const DEMO_SUB: ToastState = {
+  id: "demo-sub",
+  login: "noah",
+  displayName: "Noah",
+}
+
 export function OverlayNewSubToast({
   channel,
   coopstreamKey,
   preset = "default",
+  demo = false,
 }: {
   channel?: string
   coopstreamKey?: string
   preset?: OverlayPreset
+  /** Aperçu bibliothèque : exemple statique, sans fetch ni événement. */
+  demo?: boolean
 }) {
   const [channelNormalized, setChannelNormalized] = React.useState<string>("")
-  const [toast, setToast] = React.useState<ToastState | null>(null)
+  const [toast, setToast] = React.useState<ToastState | null>(demo ? DEMO_SUB : null)
   const knownIdsRef = React.useRef<Set<string> | null>(null)
   const hasInitializedRef = React.useRef(false)
 
   React.useEffect(() => {
+    if (demo) {
+      setToast(DEMO_SUB)
+      return
+    }
+
     const STORAGE_KEY = "coopstream-twitch-channel"
     const fallback = "anthemtv_"
 
@@ -71,9 +85,10 @@ export function OverlayNewSubToast({
     applyFromLocalStorage()
     const id = window.setInterval(applyFromLocalStorage, 2000)
     return () => window.clearInterval(id)
-  }, [channel])
+  }, [channel, demo])
 
   const fetchSubs = React.useCallback(async () => {
+    if (demo) return
     if (!channelNormalized) return
 
     const qp = new URLSearchParams({ channel: channelNormalized })
@@ -109,7 +124,7 @@ export function OverlayNewSubToast({
       login: newest.login,
       displayName: newest.displayName || newest.login,
     })
-  }, [channelNormalized, coopstreamKey])
+  }, [channelNormalized, coopstreamKey, demo])
 
   const triggerDevToast = React.useCallback((displayName = "Dev sub") => {
     setToast({
@@ -121,10 +136,10 @@ export function OverlayNewSubToast({
 
   useOverlayTestEvent("sub", (event) => {
     triggerDevToast(event.displayName)
-  }, coopstreamKey)
+  }, coopstreamKey, !demo)
 
   React.useEffect(() => {
-    if (!channelNormalized) return
+    if (demo || !channelNormalized) return
 
     hasInitializedRef.current = false
     knownIdsRef.current = null
@@ -137,13 +152,13 @@ export function OverlayNewSubToast({
     }, POLL_MS)
 
     return () => window.clearInterval(id)
-  }, [channelNormalized, fetchSubs])
+  }, [channelNormalized, demo, fetchSubs])
 
   React.useEffect(() => {
-    if (!toast) return
+    if (demo || !toast) return
     const t = window.setTimeout(() => setToast(null), TOAST_MS)
     return () => window.clearTimeout(t)
-  }, [toast])
+  }, [demo, toast])
 
   const visual = getOverlayPresetTheme(preset)
   const isRebrand = preset === "lecalme-rebrand"
@@ -159,7 +174,7 @@ export function OverlayNewSubToast({
         isRebrand ? "overflow-visible" : "overflow-hidden",
       ].join(" ")}
     >
-      {IS_DEV ? (
+      {IS_DEV && !demo ? (
         <button
           type="button"
           onClick={() => triggerDevToast()}

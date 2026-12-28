@@ -28,12 +28,19 @@ export default async function OverlayRegieToastPage({
       ? sp.channel.trim()
       : undefined
   const presetFromQuery = parseOverlayPreset(sp?.preset)
+  const isRebrand = presetFromQuery === "lecalme-rebrand"
   const demo = sp?.demo === "1" || sp?.demo === "true"
 
   return (
     <div className="flex h-dvh w-dvw items-end justify-center bg-transparent pointer-events-none pb-4">
       <OverlayBodyMode />
-      <div className="h-[180px] w-[420px] max-w-[94vw]">
+      <div
+        className={
+          isRebrand
+            ? "h-[180px] w-[520px] max-w-[96vw] overflow-visible"
+            : "h-[180px] w-[420px] max-w-[94vw]"
+        }
+      >
         <OverlayRegieToast
           coopstreamKey={coopstreamKeyFromQuery}
           channel={channelFromQuery}

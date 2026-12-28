@@ -24,6 +24,12 @@ const PREVIEW_HREFS: Record<OverlayTestKind, string> = {
   sound: "/overlay-sound-cue",
 }
 
+const GAME_PREVIEW_HREFS = [
+  { href: "/overlay-wheel-texte", title: "Roue" },
+  { href: "/overlay-defi-carrousel", title: "Carrousel de défis" },
+  { href: "/overlay-wheel-result", title: "Résultat de la roue" },
+] as const
+
 export function OverlayTestPanel({ embedded = false }: { embedded?: boolean }) {
   const [displayName, setDisplayName] = React.useState("BryanTest")
   const [coopstreamKey, setCoopstreamKey] = React.useState("")
@@ -142,6 +148,31 @@ export function OverlayTestPanel({ embedded = false }: { embedded?: boolean }) {
                 >
                   {busy === kind.id ? "…" : "Tester"}
                 </Button>
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={href} target="_blank">
+                    Ouvrir overlay
+                  </Link>
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          {GAME_PREVIEW_HREFS.map((item) => {
+            const href = (() => {
+              const url = new URL(item.href, origin || "http://localhost")
+              if (preset !== "default") url.searchParams.set("preset", preset)
+              if (coopstreamKey.trim()) {
+                url.searchParams.set("coopstreamKey", coopstreamKey.trim())
+              }
+              return `${url.pathname}?${url.searchParams.toString()}`
+            })()
+
+            return (
+              <div key={item.href} className="cs-well flex flex-col gap-2">
+                <div className="text-sm font-semibold">{item.title}</div>
+                <div className="text-[11px] text-muted-foreground">{item.href}</div>
                 <Button asChild size="sm" variant="secondary">
                   <Link href={href} target="_blank">
                     Ouvrir overlay

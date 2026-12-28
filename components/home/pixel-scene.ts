@@ -393,6 +393,146 @@ export function animationsScene(): Grid {
   return g
 }
 
+export function objectifsScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+
+  disc(g, 48, 34, 22, SCENE.shadow)
+  disc(g, 48, 34, 20, SCENE.bark)
+  disc(g, 48, 34, 15, SCENE.paper)
+  disc(g, 48, 34, 10, SCENE.ember)
+  disc(g, 48, 34, 6, SCENE.cream)
+  disc(g, 48, 34, 3, SCENE.tally)
+  rect(g, 46, 10, 4, 5, SCENE.beak)
+  rect(g, 47, 8, 2, 3, SCENE.glow)
+
+  rect(g, 0, 60, SCENE_W, 4, SCENE.wood)
+  rect(g, 0, 64, SCENE_W, 32, SCENE.walnut)
+  rect(g, 0, 63, SCENE_W, 1, SCENE.sand)
+
+  rect(g, 10, 70, 76, 20, SCENE.shadow)
+  frame(g, 10, 70, 76, 20, SCENE.bark)
+  rect(g, 12, 72, 72, 16, SCENE.cream)
+  rect(g, 16, 76, 18, 8, SCENE.ember)
+  rect(g, 38, 78, 40, 3, SCENE.walnut)
+  rect(g, 38, 83, 26, 2, SCENE.sand)
+
+  return g
+}
+
+export function roueScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+
+  disc(g, 48, 34, 24, SCENE.shadow)
+  disc(g, 48, 34, 22, SCENE.walnut)
+  const wedges = [SCENE.ember, SCENE.beak, SCENE.glow, SCENE.sand, SCENE.leaf, SCENE.cream]
+  for (let y = 12; y <= 56; y += 1) {
+    for (let x = 26; x <= 70; x += 1) {
+      const dx = x - 48
+      const dy = y - 34
+      const d = dx * dx + dy * dy
+      if (d > 20 * 20 || d < 5 * 5) continue
+      const angle = Math.atan2(dy, dx)
+      const slice = Math.floor(((angle + Math.PI) / (Math.PI * 2)) * 6) % 6
+      set(g, x, y, wedges[slice] ?? SCENE.ember)
+    }
+  }
+  disc(g, 48, 34, 5, SCENE.ink)
+  disc(g, 48, 34, 2, SCENE.glow)
+  rect(g, 46, 8, 4, 6, SCENE.cream)
+  rect(g, 47, 7, 2, 2, SCENE.ember)
+
+  rect(g, 0, 60, SCENE_W, 4, SCENE.wood)
+  rect(g, 0, 64, SCENE_W, 32, SCENE.walnut)
+  rect(g, 0, 63, SCENE_W, 1, SCENE.sand)
+
+  rect(g, 10, 70, 76, 20, SCENE.shadow)
+  frame(g, 10, 70, 76, 20, SCENE.bark)
+  rect(g, 12, 72, 72, 16, SCENE.paper)
+  rect(g, 16, 76, 12, 8, SCENE.ember)
+  rect(g, 32, 77, 22, 2, SCENE.walnut)
+  rect(g, 32, 82, 16, 2, SCENE.sand)
+  rect(g, 60, 76, 18, 8, SCENE.beak)
+
+  return g
+}
+
+export function reseauxScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+
+  const cards = [
+    { x: 8, y: 14, color: SCENE.ember },
+    { x: 50, y: 14, color: SCENE.beak },
+    { x: 8, y: 36, color: SCENE.glow },
+    { x: 50, y: 36, color: SCENE.leaf },
+  ]
+  cards.forEach((card) => {
+    rect(g, card.x, card.y, 38, 18, SCENE.shadow)
+    frame(g, card.x, card.y, 38, 18, SCENE.bark)
+    rect(g, card.x + 2, card.y + 2, 34, 14, SCENE.cream)
+    rect(g, card.x + 5, card.y + 5, 8, 8, card.color)
+    rect(g, card.x + 16, card.y + 6, 16, 2, SCENE.walnut)
+    rect(g, card.x + 16, card.y + 10, 12, 2, SCENE.sand)
+  })
+
+  rect(g, 0, 60, SCENE_W, 4, SCENE.wood)
+  rect(g, 0, 64, SCENE_W, 32, SCENE.walnut)
+  rect(g, 0, 63, SCENE_W, 1, SCENE.sand)
+
+  rect(g, 10, 70, 76, 20, SCENE.shadow)
+  frame(g, 10, 70, 76, 20, SCENE.bark)
+  rect(g, 12, 72, 72, 16, SCENE.paper)
+  rect(g, 16, 76, 10, 8, SCENE.ember)
+  rect(g, 30, 76, 10, 8, SCENE.beak)
+  rect(g, 44, 76, 10, 8, SCENE.glow)
+  rect(g, 58, 76, 10, 8, SCENE.leaf)
+
+  return g
+}
+
+export function defisScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+
+  rect(g, 10, 12, 76, 20, SCENE.shadow)
+  frame(g, 10, 12, 76, 20, SCENE.bark)
+  rect(g, 12, 14, 72, 16, SCENE.cream)
+  rect(g, 16, 18, 10, 8, SCENE.ember)
+  rect(g, 30, 19, 34, 2, SCENE.walnut)
+  rect(g, 30, 24, 22, 2, SCENE.sand)
+  rect(g, 16, 28, 52, 2, SCENE.paper)
+  rect(g, 16, 28, 34, 2, SCENE.ember)
+
+  rect(g, 10, 36, 76, 20, SCENE.shadow)
+  frame(g, 10, 36, 76, 20, SCENE.bark)
+  rect(g, 12, 38, 72, 16, SCENE.paper)
+  rect(g, 16, 42, 10, 8, SCENE.beak)
+  rect(g, 30, 43, 28, 2, SCENE.walnut)
+  rect(g, 30, 48, 18, 2, SCENE.sand)
+  rect(g, 16, 52, 52, 2, SCENE.cream)
+  rect(g, 16, 52, 20, 2, SCENE.beak)
+
+  rect(g, 0, 60, SCENE_W, 4, SCENE.wood)
+  rect(g, 0, 64, SCENE_W, 32, SCENE.walnut)
+  rect(g, 0, 63, SCENE_W, 1, SCENE.sand)
+
+  rect(g, 10, 70, 36, 20, SCENE.shadow)
+  frame(g, 10, 70, 36, 20, SCENE.bark)
+  rect(g, 12, 72, 32, 16, SCENE.cream)
+  rect(g, 16, 76, 18, 3, SCENE.walnut)
+  rect(g, 16, 81, 12, 2, SCENE.ember)
+
+  rect(g, 50, 70, 36, 20, SCENE.shadow)
+  frame(g, 50, 70, 36, 20, SCENE.bark)
+  rect(g, 52, 72, 32, 16, SCENE.paper)
+  rect(g, 56, 76, 10, 8, SCENE.glow)
+  rect(g, 70, 78, 10, 3, SCENE.walnut)
+
+  return g
+}
+
 export function controlesScene(): Grid {
   const g = blank("#1c140e")
   wall(g, "#22160f")

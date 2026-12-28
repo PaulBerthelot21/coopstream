@@ -4,8 +4,7 @@ import * as React from "react"
 
 import { OverlayCarousel } from "@/components/overlay/overlay-carousel"
 import { OverlayBodyMode } from "@/components/overlay/overlay-body-mode"
-import { OverlayGageCard } from "@/components/overlay/overlay-gage-card"
-import { useGageSnapshot } from "@/lib/overlay/use-gage"
+import { DEMO_CHALLENGES } from "@/lib/overlay/demo-games"
 import { parseOverlayPreset, type OverlayPreset } from "@/lib/overlay/presets"
 
 import type { Challenge } from "@/lib/types/challenge"
@@ -13,24 +12,26 @@ import type { Challenge } from "@/lib/types/challenge"
 export default function OverlayDefiCarrouselPage() {
   const [coopstreamKey, setCoopstreamKey] = React.useState<string>("")
   const [preset, setPreset] = React.useState<OverlayPreset>("default")
+  const [demo, setDemo] = React.useState(false)
 
   const [challenges, setChallenges] = React.useState<Challenge[]>([])
   const POLL_MS = 4000
-  const { snapshot: gageSnapshot } = useGageSnapshot(coopstreamKey, POLL_MS)
 
   React.useEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search)
       setCoopstreamKey(sp.get("coopstreamKey")?.trim() ?? "")
       setPreset(parseOverlayPreset(sp.get("preset") ?? undefined))
+      setDemo(sp.get("demo") === "1")
     } catch {
       setCoopstreamKey("")
       setPreset("default")
+      setDemo(false)
     }
   }, [])
 
   React.useEffect(() => {
-    if (!coopstreamKey) return
+    if (demo || !coopstreamKey) return
 
     let alive = true
 
@@ -62,19 +63,19 @@ export default function OverlayDefiCarrouselPage() {
       alive = false
       window.clearInterval(id)
     }
-  }, [coopstreamKey])
+  }, [coopstreamKey, demo])
 
   const ordered = React.useMemo(() => {
-    return [...challenges].sort(
+    const source = demo ? DEMO_CHALLENGES : challenges
+    return [...source].sort(
       (a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0),
     )
-  }, [challenges])
+  }, [challenges, demo])
 
   return (
     <div className="flex h-dvh w-dvw items-start justify-end bg-transparent pt-6 pr-2">
       <OverlayBodyMode />
       <div className="w-full max-w-xl">
-        <OverlayGageCard snapshot={gageSnapshot} />
         <OverlayCarousel challenges={ordered} preset={preset} />
       </div>
     </div>
