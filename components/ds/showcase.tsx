@@ -9,6 +9,16 @@ import { CsField, CsInput, CsSelect, CsSlider, CsTextarea, CsToggle } from "@/co
 import { IconBus, IconCut, IconMark, IconTake, IconTally } from "@/components/ds/icons"
 import { CsCommand, CsMenu, CsModal, CsToastStack, type CsToast } from "@/components/ds/overlays"
 import { CsEmpty, CsErrorState, CsLoading } from "@/components/ds/states"
+import {
+  CsBone,
+  CsDefisSkeleton,
+  CsGageSkeleton,
+  CsGoalSkeleton,
+  CsLoad,
+  CsPromoSkeleton,
+  CsRegieSkeleton,
+  CsWait,
+} from "@/components/ds/skeleton"
 import { DS_MOTION, DS_PALETTE, DS_SPACE, DS_TYPE } from "@/components/ds/tokens"
 
 const TABS = [
@@ -359,6 +369,49 @@ export function DesignSystemShowcase() {
               <CsLoading />
               <CsEmpty title="Pas encore d’événement" body="Le journal attend le premier marqueur." action="Créer un marqueur" />
               <CsErrorState title="Overlay injoignable" body="Le heartbeat OBS n’a pas répondu depuis 12s." />
+            </div>
+          </div>
+
+          <div className="cs-card" style={{ marginTop: 16 }}>
+            <p className="cs-kicker">Chargements signature</p>
+            <h3 className="cs-title" style={{ fontSize: 22, margin: "8px 0 6px" }}>Trame crème, balayage pixel</h3>
+            <p className="cs-mute" style={{ maxWidth: 640 }}>
+              Les blocs reprennent la structure de la page. La trame de régie reste discrète,
+              avec quelques touches braise. Le moineau n’apparaît que sur les attentes longues.
+            </p>
+
+            <div className="cs-grid-2" style={{ marginTop: 16 }}>
+              <CsLoad label="Primitives">
+                <p className="cs-label">Ligne, titre, bloc</p>
+                <CsBone style={{ width: "72%", height: 10, marginTop: 12 }} />
+                <CsBone style={{ width: 180, height: 22, marginTop: 10 }} />
+                <CsBone style={{ width: "100%", height: 56, marginTop: 10 }} />
+              </CsLoad>
+              <div className="cs-well">
+                <p className="cs-label">Attente longue</p>
+                <CsWait label="Transmission en cours" />
+              </div>
+            </div>
+
+            <div className="cs-grid-2" style={{ marginTop: 16 }}>
+              <div className="cs-goal-copy">
+                <CsGoalSkeleton />
+              </div>
+              <CsGageSkeleton />
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <CsDefisSkeleton />
+            </div>
+
+            <div className="cs-card" style={{ marginTop: 16, padding: 0, overflow: "hidden" }}>
+              <div style={{ padding: 16 }}>
+                <CsPromoSkeleton />
+              </div>
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <CsRegieSkeleton />
             </div>
           </div>
 

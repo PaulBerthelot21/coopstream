@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
-import { ackToast, getPendingToast, tickRoom } from "@/lib/regie/engine"
+import { ackToast, getPendingOverlayCue, tickRoom } from "@/lib/regie/engine"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
 import { regieReadErrorResponse, regieWriteErrorResponse } from "@/lib/regie/http"
 
@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   if (!room.ok) return NextResponse.json({ toast: null })
 
   try {
-    const toast = await getPendingToast(room.key)
+    const toast = await getPendingOverlayCue(room.key, "toast")
     return NextResponse.json(
       { toast },
       { headers: { "Cache-Control": "no-store" } },

@@ -1,11 +1,5 @@
-import { FollowerGoalAdminPanel } from "@/components/admin/follower-goal-admin-panel"
-import { AdminProtected } from "@/components/auth/admin-protected"
+import { redirect } from "next/navigation"
 
-export default async function AdminFollowerGoalPage() {
-  return (
-    <AdminProtected>
-      <FollowerGoalAdminPanel />
-    </AdminProtected>
-  )
+export default function AdminFollowerGoalPage() {
+  redirect("/admin/animations/objectifs")
 }
-

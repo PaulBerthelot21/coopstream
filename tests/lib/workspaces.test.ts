@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest"
 
-import { workspaceForPath } from "@/lib/workspaces"
+import { isWorkspaceLinkActive, workspaceForPath } from "@/lib/workspaces"
 
 describe("workspaceForPath", () => {
   it("marque l’espace métier actif", () => {
     expect(workspaceForPath("/admin")?.label).toBe("Live")
     expect(workspaceForPath("/admin/regie")?.label).toBe("Live")
+    expect(workspaceForPath("/admin/animations")?.label).toBe("Live")
+    expect(workspaceForPath("/admin/animations/defis")?.label).toBe("Live")
+    expect(workspaceForPath("/admin/streamdeck")?.label).toBe("Live")
     expect(workspaceForPath("/studio/planning")?.label).toBe("Studio")
     expect(workspaceForPath("/overlay")?.label).toBe("Overlays")
+    expect(workspaceForPath("/overlay/social")?.label).toBe("Overlays")
+    expect(workspaceForPath("/overlay/promo")?.label).toBe("Overlays")
     expect(workspaceForPath("/overlay-test")?.label).toBe("Overlays")
+  })
+
+  it("active les sous-liens Live et Overlays", () => {
+    expect(isWorkspaceLinkActive("/admin", "/admin/regie")).toBe(true)
+    expect(isWorkspaceLinkActive("/admin/regie/outils", "/admin/regie")).toBe(true)
+    expect(isWorkspaceLinkActive("/admin/streamdeck", "/admin/animations")).toBe(true)
+    expect(isWorkspaceLinkActive("/admin/animations/roue", "/admin/animations")).toBe(true)
+    expect(isWorkspaceLinkActive("/overlay/promo", "/overlay/promo")).toBe(true)
+    expect(isWorkspaceLinkActive("/overlay/social", "/overlay")).toBe(false)
   })
 
   it("laisse Mon espace hors de la navigation métier", () => {

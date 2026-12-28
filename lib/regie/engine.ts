@@ -13,6 +13,15 @@ import {
   sanitizeTemplateId,
   twitchMessageKey,
 } from "@/lib/regie/ids"
+import {
+  belongsToTemplate,
+  listTemplateOccurrences,
+} from "@/lib/regie/occurrences"
+import {
+  clampPromoTiming,
+  parsePromoMessages,
+  serializePromoMessages,
+} from "@/lib/overlay/promo"
 import { recordJournalEvent, listJournalForAdmin } from "@/lib/regie/journal"
 import {
   claimPlaying,
@@ -43,10 +52,13 @@ import {
 } from "@/lib/regie/store"
 import {
   clampDurationMs,
+  clampIntervalMs,
+  normalizeTemplate,
   REGIE_EVENTSUB_STALE_MS,
   REGIE_HELIX_THROTTLE_MS,
   REGIE_STALE_GRACE_MS,
   REGIE_SUBSCRIPTION_CHECK_MS,
+  sanitizeEventKind,
   sanitizeText,
   sanitizeToastType,
   type JournalEvent,
@@ -72,7 +84,11 @@ function currentSource(session: RegieSession | null): RegieSessionSource {
   return session?.source === "simulation" ? "simulation" : "twitch"
 }
 
-function toastPayload(event: RegieEvent, now: number): RegieToastPayload {
+function toastPayload(
+  event: RegieEvent,
+  now: number,
+  source: RegieSessionSource,
+): RegieToastPayload {
   return {
     id: event.id,
     sessionId: event.sessionId,
@@ -81,11 +97,38 @@ function toastPayload(event: RegieEvent, now: number): RegieToastPayload {
     title: event.title,
     message: event.message,
     durationMs: event.durationMs,
+    kind: sanitizeEventKind(event.kind),
+    source,
     firedAt: event.firedAt ?? event.playingAt ?? now,
     playingAt: event.playingAt ?? now,
     displayedAt: event.displayedAt,
     remainingMs: remainingMs(event, now),
   }
+}
+
+async function templatesForSession(
+  roomKey: string,
+  session: RegieSession,
+): Promise<RegieTemplate[]> {
+  if (session.source !== "simulation") {
+    return listTemplates(roomKey, "twitch")
+  }
+  const twitch = await listTemplates(roomKey, "twitch")
+  const simulation = await listTemplates(roomKey, "simulation")
+  const byId = new Map<string, RegieTemplate>()
+  for (const template of twitch) byId.set(template.templateId, template)
+  for (const template of simulation) byId.set(template.templateId, template)
+  return [...byId.values()]
+}
+
+function clampEventDuration(kind: string, durationMs: unknown, intervalMs: number | null) {
+  if (kind === "promo") {
+    return clampPromoTiming({
+      durationMs: typeof durationMs === "number" ? durationMs : undefined,
+      intervalMs: intervalMs ?? undefined,
+    }).durationMs
+  }
+  return clampDurationMs(durationMs)
 }
 
 async function journalSession(
@@ -111,36 +154,89 @@ async function bindTemplatesToSession(
   roomKey: string,
   session: RegieSession,
 ) {
-  const templates = await listTemplates(roomKey, session.source)
-  for (const template of templates) {
-    const dueAt = session.startedAt + template.offsetMs
-    const event: RegieEvent = {
-      id: regieEventId(session.id, template.templateId),
-      sessionId: session.id,
-      templateId: template.templateId,
-      offsetMs: template.offsetMs,
-      toastType: template.toastType,
-      title: template.title,
-      message: template.message,
-      durationMs: template.durationMs,
-      status: "scheduled",
-      dueAt,
-      firedAt: null,
-      queuedAt: null,
-      playingAt: null,
-      displayedAt: null,
-      ackedAt: null,
+  const templates = await templatesForSession(roomKey, session)
+  const existing = await listSessionEvents(session.id)
+  const expected = new Set<string>()
+
+  for (const raw of templates) {
+    const template = normalizeTemplate(raw)
+    const occurrences = listTemplateOccurrences(template)
+    if (!template.enabled) {
+      for (const event of existing) {
+        if (!belongsToTemplate(event.templateId, template.templateId)) continue
+        if (event.status === "scheduled" || event.status === "queued") {
+          await markStatus(event.id, [event.status], "cancelled")
+        }
+      }
+      continue
     }
-    const stored = await createEventIfAbsent(roomKey, event)
-    if (stored.status === "scheduled") {
-      await updateScheduledEvent(stored.id, {
-        offsetMs: template.offsetMs,
+
+    for (const occurrence of occurrences) {
+      expected.add(occurrence.eventKey)
+      const dueAt = session.startedAt + occurrence.offsetMs
+      const event: RegieEvent = {
+        id: regieEventId(session.id, occurrence.eventKey),
+        sessionId: session.id,
+        templateId: occurrence.eventKey,
+        offsetMs: occurrence.offsetMs,
         toastType: template.toastType,
         title: template.title,
-        message: template.message,
+        message: occurrence.message,
         durationMs: template.durationMs,
+        kind: template.kind,
+        status: "scheduled",
         dueAt,
-      })
+        firedAt: null,
+        queuedAt: null,
+        playingAt: null,
+        displayedAt: null,
+        ackedAt: null,
+      }
+      const stored = await createEventIfAbsent(roomKey, event)
+      if (stored.status === "scheduled") {
+        await updateScheduledEvent(stored.id, {
+          offsetMs: occurrence.offsetMs,
+          toastType: template.toastType,
+          title: template.title,
+          message: occurrence.message,
+          durationMs: template.durationMs,
+          dueAt,
+          kind: template.kind,
+        })
+      } else if (
+        stored.status === "cancelled" &&
+        stored.firedAt == null &&
+        stored.displayedAt == null
+      ) {
+        await markStatus(stored.id, "cancelled", "scheduled")
+        await updateScheduledEvent(stored.id, {
+          offsetMs: occurrence.offsetMs,
+          toastType: template.toastType,
+          title: template.title,
+          message: occurrence.message,
+          durationMs: template.durationMs,
+          dueAt,
+          kind: template.kind,
+        })
+      }
+    }
+  }
+
+  for (const event of existing) {
+    if (event.status !== "scheduled" && event.status !== "queued") continue
+    const templateId = event.templateId
+    const stillExpected =
+      expected.has(templateId) ||
+      templates.some(
+        (template) =>
+          template.enabled &&
+          belongsToTemplate(templateId, template.templateId) &&
+          listTemplateOccurrences(normalizeTemplate(template)).some(
+            (item) => item.eventKey === templateId,
+          ),
+      )
+    if (!stillExpected) {
+      await markStatus(event.id, [event.status], "cancelled")
     }
   }
 }
@@ -529,8 +625,12 @@ export async function scheduleEvent(
     toastType?: string
     title: string
     message?: string
+    messages?: unknown
     durationMs?: number
     source?: string
+    kind?: string
+    enabled?: boolean
+    intervalMs?: number | null
   },
   now = Date.now(),
 ): Promise<RegieTemplate> {
@@ -542,49 +642,82 @@ export async function scheduleEvent(
         : currentSource(session)
     const templateId =
       sanitizeTemplateId(input.templateId) ?? newTemplateId()
-    const template: RegieTemplate = {
+    const kind = sanitizeEventKind(input.kind)
+    const intervalMs = clampIntervalMs(input.intervalMs)
+    const serializedMessages = serializePromoMessages(
+      parsePromoMessages(input.messages ?? input.message ?? ""),
+    )
+    const existing = (await listTemplates(roomKey, source)).find(
+      (item) => item.templateId === templateId,
+    )
+    const template = normalizeTemplate({
       templateId,
       source,
       offsetMs: input.offsetMs,
-      toastType: sanitizeToastType(input.toastType),
-      title: sanitizeText(input.title, 80) || "Toast",
-      message: sanitizeText(input.message ?? "", 240),
-      durationMs: clampDurationMs(input.durationMs),
-    }
+      toastType: sanitizeToastType(input.toastType ?? (kind === "promo" ? "custom" : "info")),
+      title: sanitizeText(input.title, 80) || (kind === "promo" ? "Promo" : "Toast"),
+      message: sanitizeText(serializedMessages ?? input.message ?? "", 800),
+      durationMs: clampEventDuration(kind, input.durationMs, intervalMs),
+      kind,
+      enabled: input.enabled ?? existing?.enabled ?? true,
+      intervalMs,
+    })
     await upsertTemplate(roomKey, template)
 
-    if (session && session.source === source) {
+    if (session && (session.source === source || session.source === "simulation")) {
       await expireAndAdvance(session, now)
     }
     return template
   })
 }
 
+export async function setTemplateEnabled(
+  roomKey: string,
+  templateId: string,
+  enabled: boolean,
+  source?: RegieSessionSource,
+  now = Date.now(),
+): Promise<RegieTemplate> {
+  return withRegieRoomLock(roomKey, async () => {
+    const session = await getLiveSession(roomKey)
+    const resolved = source ?? "twitch"
+    const templates = await listTemplates(roomKey, resolved)
+    const current = templates.find((item) => item.templateId === templateId)
+    if (!current) throw new Error("Événement introuvable.")
+    const next = normalizeTemplate({ ...current, enabled })
+    await upsertTemplate(roomKey, next)
+    if (session) await expireAndAdvance(session, now)
+    return next
+  })
+}
+
 export async function cancelEvent(
   roomKey: string,
   templateId: string,
+  source?: RegieSessionSource,
 ): Promise<void> {
   return withRegieRoomLock(roomKey, async () => {
     const session = await getLiveSession(roomKey)
-    const source = currentSource(session)
+    const resolved = source ?? currentSource(session)
     if (session) {
-      const id = regieEventId(session.id, templateId)
-      const event = await getEvent(id)
-      if (
-        event &&
-        (event.status === "scheduled" ||
+      const events = await listSessionEvents(session.id)
+      for (const event of events) {
+        if (!belongsToTemplate(event.templateId, templateId)) continue
+        if (
+          event.status === "scheduled" ||
           event.status === "queued" ||
           event.status === "playing" ||
-          event.status === "fired")
-      ) {
-        await markStatus(
-          id,
-          ["scheduled", "queued", "playing", "fired"],
-          "cancelled",
-        )
+          event.status === "fired"
+        ) {
+          await markStatus(
+            event.id,
+            ["scheduled", "queued", "playing", "fired"],
+            "cancelled",
+          )
+        }
       }
     }
-    await deleteTemplate(roomKey, templateId, source)
+    await deleteTemplate(roomKey, templateId, resolved)
   })
 }
 
@@ -598,12 +731,23 @@ export async function triggerEventNow(
     if (!session) {
       throw new Error("Aucun live en cours.")
     }
-    const templates = await listTemplates(roomKey, session.source)
+    const templates = await templatesForSession(roomKey, session)
     const template = templates.find((item) => item.templateId === templateId)
     if (!template) throw new Error("Événement introuvable.")
+    if (!template.enabled) throw new Error("Événement désactivé.")
 
     await bindTemplatesToSession(roomKey, session)
-    const id = regieEventId(session.id, templateId)
+    const events = await listSessionEvents(session.id)
+    const next =
+      events.find(
+        (item) =>
+          belongsToTemplate(item.templateId, templateId) &&
+          (item.status === "scheduled" ||
+            item.status === "queued" ||
+            item.status === "playing"),
+      ) ??
+      events.find((item) => belongsToTemplate(item.templateId, templateId))
+    const id = next?.id ?? regieEventId(session.id, templateId)
     const event = await getEvent(id)
     if (!event) throw new Error("Événement introuvable.")
     if (
@@ -879,8 +1023,20 @@ export async function getPendingToast(
     if (!session) return null
     const playing = await getPlayingEvent(session.id)
     if (!playing || playing.playingAt == null) return null
-    return toastPayload(playing, now)
+    return toastPayload(playing, now, session.source)
   })
+}
+
+export async function getPendingOverlayCue(
+  roomKey: string,
+  kind: "toast" | "promo",
+  now = Date.now(),
+): Promise<RegieToastPayload | null> {
+  const pending = await getPendingToast(roomKey, now)
+  if (!pending) return null
+  if (pending.source === "simulation") return null
+  if (pending.kind !== kind) return null
+  return pending
 }
 
 export async function ackToast(
@@ -972,6 +1128,7 @@ export async function getRegieSnapshot(roomKey: string, now = Date.now()) {
     roomKey,
     session ? session.source : undefined,
   )
+  const program = await listTemplates(roomKey, "twitch")
   const events = session ? await listSessionEvents(session.id) : []
   const runtime = await getRuntime(roomKey)
   const journal = await listJournalForAdmin(roomKey)
@@ -1002,6 +1159,7 @@ export async function getRegieSnapshot(roomKey: string, now = Date.now()) {
     subscriptionsOk: runtime.subscriptionsOk,
     lastKeepaliveAt: runtime.lastKeepaliveAt,
     templates,
+    program,
     events,
     journal,
     overlays: overlays

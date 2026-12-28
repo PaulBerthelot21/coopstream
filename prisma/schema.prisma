@@ -221,6 +221,11 @@ model LiveRegieTemplate {
   title      String
   message    String
   durationMs Int
+  /// `toast` ou `promo`. Défaut toast pour les événements déjà préparés.
+  kind       String         @default("toast")
+  enabled    Boolean        @default(true)
+  /// Null = ponctuel. Sinon intervalle de récurrence depuis le début du live.
+  intervalMs Int?
   createdAt  DateTime       @default(now())
   updatedAt  DateTime       @updatedAt
 
@@ -241,6 +246,7 @@ model LiveRegieEvent {
   title      String
   message    String
   durationMs Int
+  kind       String         @default("toast")
   status     String
   dueAt      DateTime
   firedAt    DateTime?

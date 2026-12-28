@@ -1,5 +1,8 @@
+"use client"
+
 import { CsButton } from "@/components/ds/button"
 import { IconNest, IconWarn } from "@/components/ds/icons"
+import { CsBone, CsLoad, CsWait } from "@/components/ds/skeleton"
 
 export function CsEmpty({
   title,
@@ -37,12 +40,20 @@ export function CsErrorState({
   )
 }
 
-export function CsLoading({ label = "Chargement de la régie" }: { label?: string }) {
+export function CsLoading({
+  label = "Chargement de la régie",
+  wait = false,
+}: {
+  label?: string
+  wait?: boolean
+}) {
   return (
-    <div className="cs-loading" role="status" aria-label={label}>
-      <div className="cs-skel" style={{ width: "72%" }} />
-      <div className="cs-skel" style={{ width: "48%" }} />
-      <span className="cs-mute">{label}</span>
-    </div>
+    <CsLoad label={label} wait={wait} className="cs-loading">
+      <CsBone style={{ width: "72%", height: 10 }} />
+      <CsBone style={{ width: "48%", height: 10 }} />
+      {wait ? null : <span className="cs-mute">{label}</span>}
+    </CsLoad>
   )
 }
+
+export { CsWait }

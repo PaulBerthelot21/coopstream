@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Copy } from "lucide-react";
 
 import { CsPage, CsPageHeader } from "@/components/ds/page";
+import { CsSkinsSkeleton } from "@/components/ds/skeleton";
 
 type Cs2Skin = {
   id: string;
@@ -181,9 +182,7 @@ export default function SkinsPage() {
         </span>
       </section>
 
-      {loading && (
-        <div className="cs-mute" role="status">Chargement des skins…</div>
-      )}
+      {loading && <CsSkinsSkeleton />}
       {error && (
         <div className="text-sm text-destructive">
           {error} Vérifie ta connexion ou réessaie plus tard.

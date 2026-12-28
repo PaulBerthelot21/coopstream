@@ -5,6 +5,7 @@ import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { DsBird } from "@/components/ds/ds-bird"
 import { CsPage } from "@/components/ds/page"
+import { CsSessionSkeleton } from "@/components/ds/skeleton"
 import { authClient, signInWithTwitch } from "@/lib/auth.client"
 import { extractAuthSession } from "@/lib/auth-session"
 
@@ -16,7 +17,7 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
   const hydrated = React.useSyncExternalStore(subscribeHydration, () => true, () => false)
   const pending = !hydrated || isPending
 
-  if (pending) return <AdminSessionSkeleton />
+  if (pending) return <CsSessionSkeleton />
 
   if (!session?.user) {
     return (
@@ -25,9 +26,9 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
           <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
             <DsBird pixel={3} mood="sleep" />
           </div>
-          <p className="cs-kicker">Accès régie</p>
+          <p className="cs-kicker">Accès Live</p>
           <h1 className="cs-display" style={{ fontSize: 32, margin: "8px 0" }}>Connexion requise</h1>
-          <p className="cs-mute">Connecte-toi avec Twitch pour ouvrir le pupitre.</p>
+          <p className="cs-mute">Connecte-toi avec Twitch pour ouvrir Live.</p>
           <div className="cs-row" style={{ justifyContent: "center", marginTop: 18 }}>
             <Button onClick={() => void signInWithTwitch()}>Connexion Twitch</Button>
           </div>
@@ -37,21 +38,4 @@ export function AdminProtected({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>
-}
-
-function AdminSessionSkeleton() {
-  return (
-    <CsPage>
-      <div role="status" aria-label="Chargement">
-        <div className="cs-skel" style={{ width: 220, marginBottom: 10 }} />
-        <div className="cs-skel" style={{ width: "min(100%, 360px)", marginBottom: 20 }} />
-        <div className="cs-card">
-          <div className="cs-skel" style={{ width: 160, marginBottom: 10 }} />
-          <div className="cs-skel" style={{ width: 240, marginBottom: 16 }} />
-          <div className="cs-skel" style={{ width: "100%", height: 36, marginBottom: 10 }} />
-          <div className="cs-skel" style={{ width: "100%", height: 36 }} />
-        </div>
-      </div>
-    </CsPage>
-  )
 }

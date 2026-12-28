@@ -1,11 +1,5 @@
-import { AdminProtected } from "@/components/auth/admin-protected"
-import { WheelAdminPanel } from "@/components/admin/wheel-admin-panel"
+import { redirect } from "next/navigation"
 
-export default async function AdminWheelPage() {
-  return (
-    <AdminProtected>
-      <WheelAdminPanel />
-    </AdminProtected>
-  )
+export default function AdminWheelPage() {
+  redirect("/admin/animations/roue")
 }
-

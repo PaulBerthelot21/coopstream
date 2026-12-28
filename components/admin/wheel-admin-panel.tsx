@@ -2,12 +2,14 @@
 
 import * as React from "react"
 import { toast } from "sonner"
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { GageControls } from "@/components/gage/gage-controls"
+import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
+import { CsButton } from "@/components/ds/button"
+import { CsField, CsInput } from "@/components/ds/forms"
+import { CsModal } from "@/components/ds/overlays"
+import { CsWheelSkeleton } from "@/components/ds/skeleton"
+import { createWheelSpinEvent, publishWheelSpinEvent } from "@/lib/overlay/wheel-spin"
 
 type WheelItem = {
   id: string
@@ -21,18 +23,21 @@ type WheelItemsEvent =
   | { type: "DELETE"; payload: { id: string } }
   | { type: "UPDATE"; payload: { id: string; text: string } }
 
+const SLICE_COLORS = ["#3f2a22", "#c2410c", "#7c2d12", "#a16207", "#44403c", "#9a3412"]
+
 export function WheelAdminPanel() {
-  const [coopstreamKey, setCoopstreamKey] = React.useState<string>("")
+  const { preset, ready } = useOverlayPreset()
+  const [coopstreamKey, setCoopstreamKey] = React.useState("")
   const [items, setItems] = React.useState<WheelItem[]>([])
-  const [text, setText] = React.useState<string>("")
-  const [loading, setLoading] = React.useState<boolean>(true)
-  const [editingId, setEditingId] = React.useState<string | null>(null)
-  const [editingText, setEditingText] = React.useState<string>("")
+  const [loading, setLoading] = React.useState(true)
+  const [adding, setAdding] = React.useState(false)
+  const [draftText, setDraftText] = React.useState("")
+  const [editing, setEditing] = React.useState<WheelItem | null>(null)
+  const [launching, setLaunching] = React.useState(false)
   const hasLoadedRef = React.useRef(false)
 
   React.useEffect(() => {
     let alive = true
-
     const loadKey = async () => {
       try {
         const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
@@ -49,9 +54,7 @@ export function WheelAdminPanel() {
         if (alive) setLoading(false)
       }
     }
-
     void loadKey()
-
     return () => {
       alive = false
     }
@@ -95,248 +98,196 @@ export function WheelAdminPanel() {
           body: JSON.stringify(event),
         },
       )
-
       if (!res.ok) {
-        let message = `HTTP ${res.status}`
-        try {
-          const payload = await res.json()
-          message = payload?.error ?? payload?.message ?? message
-        } catch {
-          // ignore
-        }
-        toast.error(`Impossible de synchroniser la roue : ${message}`)
-        throw new Error(message)
+        toast.error("Impossible de synchroniser la roue.")
+        throw new Error("wheel")
       }
     },
     [coopstreamKey],
   )
 
-  const onAdd = React.useCallback(async () => {
-    const value = text.trim()
+  const saveText = async () => {
+    const value = draftText.trim()
     if (!value) {
       toast.error("Texte requis")
       return
     }
-
     try {
-      await postEvent({ type: "ADD", payload: { text: value } })
-      setText("")
-      await refresh()
-      toast.success("Texte ajouté à la roue")
-    } catch {
-      // postEvent affiche déjà le toast error
-    }
-  }, [postEvent, refresh, text])
-
-  const onDelete = React.useCallback(
-    async (id: string) => {
-      const ok = window.confirm("Supprimer ce texte de la roue ?")
-      if (!ok) return
-
-      try {
-        await postEvent({ type: "DELETE", payload: { id } })
-        await refresh()
-        toast.success("Texte supprimé")
-      } catch {
-        // postEvent affiche déjà le toast error
+      if (editing) {
+        await postEvent({ type: "UPDATE", payload: { id: editing.id, text: value } })
+        toast.success("Texte mis à jour")
+      } else {
+        await postEvent({ type: "ADD", payload: { text: value } })
+        toast.success("Texte ajouté à la roue")
       }
-    },
-    [postEvent, refresh],
-  )
-
-  const onUpdate = React.useCallback(async () => {
-    if (!editingId) return
-    const value = editingText.trim()
-    if (!value) {
-      toast.error("Texte requis")
-      return
-    }
-
-    try {
-      await postEvent({
-        type: "UPDATE",
-        payload: { id: editingId, text: value },
-      })
-      setEditingId(null)
-      setEditingText("")
+      setAdding(false)
+      setEditing(null)
+      setDraftText("")
       await refresh()
-      toast.success("Texte mis à jour")
     } catch {
-      // postEvent affiche déjà le toast error
+      // toast déjà affiché
     }
-  }, [editingId, editingText, postEvent, refresh])
+  }
+
+  const onDelete = async (id: string) => {
+    if (!window.confirm("Supprimer ce texte de la roue ?")) return
+    try {
+      await postEvent({ type: "DELETE", payload: { id } })
+      await refresh()
+      toast.success("Texte supprimé")
+    } catch {
+      // toast déjà affiché
+    }
+  }
+
+  const launchLive = async () => {
+    if (!coopstreamKey) return
+    if (!window.confirm("Lancer la roue sur l’overlay OBS maintenant ?")) return
+    setLaunching(true)
+    const event = createWheelSpinEvent({ reason: "admin" })
+    publishWheelSpinEvent(event)
+    try {
+      const res = await fetch("/api/overlay/wheel-spin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          coopstreamKey,
+          reason: "admin",
+          event,
+        }),
+      })
+      if (!res.ok) {
+        toast.error("Impossible de lancer la roue.")
+        return
+      }
+      toast.success("Tirage envoyé à l’overlay.")
+      window.setTimeout(() => {
+        void refresh()
+      }, 1200)
+    } catch {
+      toast.error("Impossible de lancer la roue.")
+    } finally {
+      setLaunching(false)
+    }
+  }
+
+  const pending = items.find((item) => item.status === "PENDING")
+  const slices = items.length
+    ? items
+        .map((_, index) => {
+          const start = (index / items.length) * 360
+          const end = ((index + 1) / items.length) * 360
+          return `${SLICE_COLORS[index % SLICE_COLORS.length]} ${start}deg ${end}deg`
+        })
+        .join(", ")
+    : "#3f2a22 0deg 360deg"
 
   return (
-    <main className="cs-page">
-      <div className="space-y-1">
-        <p className="cs-kicker">Live</p>
-        <h1 className="cs-display flex items-center gap-2" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>
-          <span>Roue des défis</span>
-        </h1>
-        <p className="cs-mute">
-          Ajoute des textes, puis recharge l’overlay pour lancer un tirage
-        </p>
-        <div className="text-xs text-muted-foreground">
-          coopstreamKey (wheel) :
-          {loading && !coopstreamKey ? (
-            <Skeleton className="ml-2 inline-block h-3 w-40 align-middle" />
-          ) : (
-            <span className="ml-2 font-mono text-[12px] text-foreground/80 break-all">
-              {coopstreamKey || "—"}
-            </span>
-          )}
-        </div>
+    <section className="cs-wheel-board" aria-label="Roue des gages">
+      <div className="cs-wheel-visual" aria-label="Aperçu isolé de la roue">
+        {!ready ? (
+          <CsWheelSkeleton />
+        ) : preset === "lecalme-rebrand" ? (
+          <div className="cs-wheel-reel" aria-hidden="true">
+            {(items.length ? items : [{ id: "empty", text: "—" }]).slice(0, 3).map((item) => (
+              <div key={item.id} className="cs-wheel-reel-row" data-pending={item.id === pending?.id}>
+                {item.text}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="cs-wheel-disc" style={{ backgroundImage: `conic-gradient(${slices})` }}>
+            <span>{items.length || "—"}</span>
+          </div>
+        )}
+
+        {coopstreamKey ? (
+          <GageControls
+            coopstreamKey={coopstreamKey}
+            className="cs-gage-live"
+            compact
+            onUpdated={() => void refresh()}
+          />
+        ) : null}
+
+        <CsButton
+          size="sm"
+          variant="secondary"
+          disabled={!coopstreamKey || items.length === 0 || launching}
+          onClick={() => void launchLive()}
+        >
+          Lancer sur OBS
+        </CsButton>
       </div>
 
-      <Card className="border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Nouveau texte</CardTitle>
-          <CardDescription className="text-xs">
-            Un texte = un défi affiché lors du prochain chargement de l&apos;overlay.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Input
-              placeholder="Ex: 5 kills sans AWP"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              className="flex-1"
-              disabled={!coopstreamKey}
-            />
-            <Button
-              size="sm"
-              className="gap-1.5"
-              onClick={() => void onAdd()}
-              disabled={!coopstreamKey}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Ajouter
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="border-border">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold">Liste des textes</CardTitle>
-          <CardDescription className="text-xs">
-            {loading ? (
-              <Skeleton className="h-3 w-36" />
-            ) : (
-              `${items.length} texte${items.length > 1 ? "s" : ""} enregistrés.`
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <WheelListSkeleton />
-          ) : items.length === 0 ? (
-            <div className="text-sm text-muted-foreground">Aucun texte pour l&apos;instant.</div>
-          ) : (
-            <div className="space-y-2">
-              {items.map((i) => (
-                <div
-                  key={i.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2"
-                >
-                  {editingId === i.id ? (
-                    <div className="min-w-0 flex-1 flex flex-col gap-2">
-                      <Input
-                        value={editingText}
-                        onChange={(e) => setEditingText(e.target.value)}
-                        className="w-full"
-                      />
-                      <div className="flex items-center gap-2">
-                        <Button size="sm" onClick={() => void onUpdate()} className="gap-1.5">
-                          <Check className="h-3.5 w-3.5" />
-                          Enregistrer
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingId(null)
-                            setEditingText("")
-                          }}
-                          className="gap-1.5"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                          Annuler
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between gap-3 min-w-0 w-full">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <div className="truncate text-sm font-semibold">{i.text}</div>
-                          {i.status === "PENDING" ? (
-                            <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-500">
-                              À faire
-                            </span>
-                          ) : i.status === "DONE" ? (
-                            <span className="shrink-0 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500">
-                              Fait
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {new Date(i.createdAt).toLocaleString("fr-FR")}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingId(i.id)
-                            setEditingText(i.text)
-                          }}
-                          className="gap-1.5"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Modifier
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => void onDelete(i.id)}
-                          className="shrink-0 gap-1.5"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Supprimer
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </main>
-  )
-}
-
-function WheelListSkeleton() {
-  return (
-    <div className="space-y-2" role="status" aria-label="Chargement de la roue">
-      {Array.from({ length: 4 }, (_, index) => (
-        <div
-          key={index}
-          className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-3"
-        >
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-4 w-2/3" />
-            <Skeleton className="h-3 w-24" />
-          </div>
-          <Skeleton className="h-8 w-24 shrink-0" />
-          <Skeleton className="h-8 w-28 shrink-0" />
+      <div className="cs-wheel-manage">
+        <div className="cs-anim-toolbar">
+          <CsButton
+            size="sm"
+            onClick={() => {
+              setEditing(null)
+              setDraftText("")
+              setAdding(true)
+            }}
+            disabled={!coopstreamKey}
+          >
+            Ajouter un gage
+          </CsButton>
         </div>
-      ))}
-    </div>
+
+        {loading ? (
+          <CsWheelSkeleton />
+        ) : items.length === 0 ? (
+          <p className="cs-mute">Aucun texte pour l’instant.</p>
+        ) : (
+          <div className="cs-wheel-list">
+            {items.map((item) => (
+              <article key={item.id} className="cs-wheel-row" data-status={item.status ?? "IDLE"}>
+                <div className="min-w-0">
+                  <strong>{item.text}</strong>
+                  <span className="cs-mute">
+                    {item.status === "PENDING" ? "À faire" : item.status === "DONE" ? "Fait" : "Disponible"}
+                  </span>
+                </div>
+                <div className="cs-row" style={{ gap: 6 }}>
+                  <CsButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setAdding(false)
+                      setEditing(item)
+                      setDraftText(item.text)
+                    }}
+                  >
+                    Modifier
+                  </CsButton>
+                  <CsButton size="sm" variant="danger" onClick={() => void onDelete(item.id)}>
+                    Supprimer
+                  </CsButton>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <CsModal
+        open={adding || Boolean(editing)}
+        title={editing ? "Modifier le gage" : "Ajouter un gage"}
+        onClose={() => {
+          setAdding(false)
+          setEditing(null)
+        }}
+      >
+        <div className="cs-program-form">
+          <CsField label="Texte">
+            <CsInput value={draftText} onChange={(e) => setDraftText(e.target.value)} />
+          </CsField>
+          <CsButton size="sm" onClick={() => void saveText()}>
+            Enregistrer
+          </CsButton>
+        </div>
+      </CsModal>
+    </section>
   )
 }
-

@@ -12,7 +12,7 @@ import {
   type FrameName,
 } from "@/components/home/pixel-bird"
 
-export type DsBirdMood = "idle" | "alert" | "sleep" | "cheer" | "listen" | "watch"
+export type DsBirdMood = "idle" | "alert" | "sleep" | "cheer" | "listen" | "watch" | "wait"
 
 const MOOD_SEQUENCE: Record<DsBirdMood, { frame: FrameName; ms: number }[]> = {
   idle: SEQUENCE,
@@ -45,6 +45,14 @@ const MOOD_SEQUENCE: Record<DsBirdMood, { frame: FrameName; ms: number }[]> = {
     { frame: "stand", ms: 1600 },
     { frame: "blink", ms: 140 },
     { frame: "stand", ms: 1100 },
+  ],
+  wait: [
+    { frame: "stand", ms: 240 },
+    { frame: "hop", ms: 120 },
+    { frame: "stand", ms: 180 },
+    { frame: "hop", ms: 120 },
+    { frame: "stand", ms: 280 },
+    { frame: "blink", ms: 90 },
   ],
 }
 

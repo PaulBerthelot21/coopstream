@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { DS_PALETTE, DS_TRACK, DS_TYPE } from "@/components/ds/tokens"
+import { DS_MOTION, DS_PALETTE, DS_TRACK, DS_TYPE } from "@/components/ds/tokens"
 
 describe("design system tokens", () => {
   it("keeps the cream and ember identity", () => {
@@ -15,5 +15,9 @@ describe("design system tokens", () => {
 
   it("uses a modern grotesque for titles", () => {
     expect(DS_TYPE[0]?.spec).toContain("Bricolage Grotesque")
+  })
+
+  it("documents the pixel scan used by signature loaders", () => {
+    expect(DS_MOTION.some((motion) => motion.name === "scan")).toBe(true)
   })
 })

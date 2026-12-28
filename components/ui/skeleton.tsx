@@ -1,13 +1,8 @@
+import { CsBone } from "@/components/ds/skeleton"
 import { cn } from "@/lib/utils"
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="skeleton"
-      className={cn("cs-skel", className)}
-      {...props}
-    />
-  )
+  return <CsBone className={cn(className)} {...props} />
 }
 
 export { Skeleton }

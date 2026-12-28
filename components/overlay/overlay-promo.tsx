@@ -9,6 +9,7 @@ import {
   promoConfigFromRoom,
   type PromoConfig,
 } from "@/lib/overlay/promo"
+import type { RegieToastPayload } from "@/lib/regie/types"
 
 type RoomResponse = {
   promoEnabled?: boolean | null
@@ -20,6 +21,7 @@ type RoomResponse = {
 }
 
 const ROOM_POLL_MS = 4000
+const PROGRAM_POLL_MS = 800
 
 const DEMO_CONFIG: PromoConfig = {
   enabled: true,
@@ -40,16 +42,19 @@ export function OverlayPromo({
   const [config, setConfig] = React.useState<PromoConfig | null>(demo ? DEMO_CONFIG : null)
   const [visible, setVisible] = React.useState(demo)
   const [messageIndex, setMessageIndex] = React.useState(0)
+  const [programOwned, setProgramOwned] = React.useState(false)
+  const [programPromo, setProgramPromo] = React.useState<RegieToastPayload | null>(null)
   const cycleRef = React.useRef(0)
+  const key = coopstreamKey?.trim() ?? ""
 
   React.useEffect(() => {
-    if (demo || !coopstreamKey?.trim()) return
+    if (demo || !key) return
     let alive = true
 
     const load = async () => {
       try {
         const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey.trim())}`,
+          `/api/coopstream/rooms/${encodeURIComponent(key)}`,
           { cache: "no-store" },
         )
         if (!res.ok || !alive) return
@@ -67,15 +72,54 @@ export function OverlayPromo({
       alive = false
       window.clearInterval(id)
     }
-  }, [coopstreamKey, demo])
+  }, [demo, key])
 
-  const enabled = Boolean(config?.enabled)
+  React.useEffect(() => {
+    if (demo || !key) return
+    let alive = true
+
+    const poll = async () => {
+      try {
+        const qp = new URLSearchParams({ coopstreamKey: key })
+        const res = await fetch(`/api/overlay/regie-promo?${qp.toString()}`, {
+          cache: "no-store",
+        })
+        if (!res.ok || !alive) return
+        const data = (await res.json()) as {
+          promo?: RegieToastPayload | null
+          programOwned?: boolean
+        }
+        if (!alive) return
+        setProgramOwned(Boolean(data.programOwned))
+        setProgramPromo(data.promo ?? null)
+        if (data.promo?.id) {
+          void fetch("/api/overlay/regie-promo", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ coopstreamKey: key, eventId: data.promo.id }),
+          })
+        }
+      } catch {
+        // réseau : on reprend au poll suivant
+      }
+    }
+
+    void poll()
+    const id = window.setInterval(() => void poll(), PROGRAM_POLL_MS)
+    return () => {
+      alive = false
+      window.clearInterval(id)
+    }
+  }, [demo, key])
+
+  const enabled = Boolean(config?.enabled) && !programOwned
   const messagesKey = config?.messages.join("\n") ?? ""
   const intervalMs = config?.intervalMs ?? PROMO_DEFAULT_INTERVAL_MS
   const durationMs = config?.durationMs ?? PROMO_DEFAULT_DURATION_MS
   const messageCount = config?.messages.length ?? 0
 
   React.useEffect(() => {
+    if (demo || programOwned) return
     if (!enabled || messageCount === 0) {
       setVisible(false)
       return
@@ -94,7 +138,6 @@ export function OverlayPromo({
       }, durationMs)
     }
 
-    // Première apparition rapide après chargement, puis rythme d’intervalle.
     showOnce()
     const showTimer = window.setInterval(showOnce, intervalMs)
 
@@ -102,9 +145,28 @@ export function OverlayPromo({
       if (hideTimer) window.clearTimeout(hideTimer)
       window.clearInterval(showTimer)
     }
-  }, [enabled, messagesKey, messageCount, intervalMs, durationMs])
+  }, [demo, durationMs, enabled, intervalMs, messageCount, messagesKey, programOwned])
 
-  const message = config?.messages[messageIndex] ?? config?.messages[0] ?? ""
+  React.useEffect(() => {
+    if (!programOwned) return
+    if (!programPromo) {
+      setVisible(false)
+      return
+    }
+    setVisible(true)
+    const remaining =
+      typeof programPromo.remainingMs === "number"
+        ? programPromo.remainingMs
+        : programPromo.durationMs
+    const hideTimer = window.setTimeout(() => {
+      setVisible(false)
+    }, Math.max(remaining, 0) || programPromo.durationMs)
+    return () => window.clearTimeout(hideTimer)
+  }, [programOwned, programPromo])
+
+  const message = programOwned
+    ? programPromo?.message || programPromo?.title || ""
+    : (config?.messages[messageIndex] ?? config?.messages[0] ?? "")
   const showCta = Boolean(config?.cta || config?.link)
 
   return (
@@ -112,7 +174,7 @@ export function OverlayPromo({
       <AnimatePresence>
         {visible && message ? (
           <motion.div
-            key={`${messageIndex}-${message}`}
+            key={programOwned ? programPromo?.id ?? "program" : `${messageIndex}-${message}`}
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}

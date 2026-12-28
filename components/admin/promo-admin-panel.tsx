@@ -14,7 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CsPromoSkeleton } from "@/components/ds/skeleton"
 import {
   PROMO_DEFAULT_DURATION_MS,
   PROMO_DEFAULT_INTERVAL_MS,
@@ -153,7 +153,7 @@ export function PromoAdminPanel() {
   return (
     <main className="cs-page">
       <div className="space-y-1">
-        <p className="cs-kicker">Live</p>
+        <p className="cs-kicker">Overlays</p>
         <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Promo live</h1>
         <p className="cs-mute">Message, lien et rythme d’apparition sur OBS</p>
       </div>
@@ -170,7 +170,7 @@ export function PromoAdminPanel() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {loading ? (
-            <PromoFormSkeleton />
+            <CsPromoSkeleton />
           ) : (
           <>
           <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 px-3 py-2">
@@ -264,37 +264,5 @@ export function PromoAdminPanel() {
         </CardFooter>
       </Card>
     </main>
-  )
-}
-
-function PromoFormSkeleton() {
-  return (
-    <div className="flex flex-col gap-4" role="status" aria-label="Chargement de la promo">
-      <Skeleton className="h-14 w-full rounded-md" />
-      <div className="grid gap-2">
-        <Skeleton className="h-3 w-56" />
-        <Skeleton className="h-[110px] w-full" />
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-28" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-32" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-48" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-36" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      </div>
-    </div>
   )
 }

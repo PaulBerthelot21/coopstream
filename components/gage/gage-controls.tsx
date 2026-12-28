@@ -4,17 +4,23 @@ import * as React from "react"
 import { toast } from "sonner"
 import { Check, Flame, Undo2 } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CsButton } from "@/components/ds/button"
+import { CsGageSkeleton } from "@/components/ds/skeleton"
 import { postGageAction, useGageSnapshot } from "@/lib/overlay/use-gage"
 
-/** Gage en cours + boutons « Fait » / « Annuler » (utilisé sur /remote et /admin/challenges). */
+/** Gage en cours + boutons « Fait » / « Annuler » (tirage de la roue). */
 export function GageControls({
   coopstreamKey,
   className,
+  hideWhenIdle = false,
+  compact = false,
+  onUpdated,
 }: {
   coopstreamKey: string
   className?: string
+  hideWhenIdle?: boolean
+  compact?: boolean
+  onUpdated?: () => void
 }) {
   const key = coopstreamKey.trim()
   const { snapshot, setSnapshot, refresh, loaded } = useGageSnapshot(key)
@@ -30,47 +36,36 @@ export function GageControls({
       if (next) setSnapshot(next)
       if (ok) {
         toast.success(action === "done" ? "Gage marqué comme fait" : "Gage annulé")
+        onUpdated?.()
       } else {
         toast.error("Impossible de mettre à jour le gage")
         void refresh()
       }
     },
-    [key, snapshot?.pending, setSnapshot, refresh],
+    [key, snapshot?.pending, setSnapshot, refresh, onUpdated],
   )
 
   if (!key) return null
 
   if (!loaded) {
-    return (
-      <section
-        className={
-          className ?? "cs-card space-y-3"
-        }
-        role="status"
-        aria-label="Chargement du gage"
-      >
-        <Skeleton className="h-4 w-36" />
-        <Skeleton className="h-12 w-full rounded-xl" />
-      </section>
-    )
+    if (hideWhenIdle) return null
+    return <CsGageSkeleton className={className ?? "cs-gage-live"} />
   }
 
   const pending = snapshot?.pending ?? null
   const done = snapshot?.recentlyDone ?? null
 
+  if (hideWhenIdle && !pending && !done) return null
+
   return (
-    <section
-      className={
-        className ?? "cs-card space-y-3"
-      }
-    >
-      <div className="flex items-center justify-between gap-2 text-sm font-medium">
-        <span className="flex items-center gap-2">
-          <Flame className="size-4 text-muted-foreground" strokeWidth={1.5} />
+    <section className={className ?? "cs-card cs-gage-live"} data-compact={compact || undefined}>
+      <div className="cs-gage-head">
+        <span>
+          <Flame className="size-4" strokeWidth={1.5} />
           Gage en cours
         </span>
         {snapshot ? (
-          <span className="font-mono text-[11px] font-normal text-muted-foreground">
+          <span className="cs-mute">
             {snapshot.doneCount}/{snapshot.totalCount} faits
           </span>
         ) : null}
@@ -78,45 +73,22 @@ export function GageControls({
 
       {pending ? (
         <>
-          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
-            <div className="text-xs text-muted-foreground">
-              À faire
-            </div>
-            <div className="mt-0.5 text-sm font-medium">{pending.text}</div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              className="h-11 gap-2"
-              disabled={busy}
-              onClick={() => void act("done")}
-            >
-              <Check className="h-4 w-4" />
+          <p className="cs-gage-text">{pending.text}</p>
+          <div className="cs-gage-actions">
+            <CsButton size="sm" disabled={busy} onClick={() => void act("done")}>
+              <Check className="size-4" />
               Fait
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 gap-2"
-              disabled={busy}
-              onClick={() => void act("cancel")}
-            >
-              <Undo2 className="h-4 w-4" />
+            </CsButton>
+            <CsButton size="sm" variant="secondary" disabled={busy} onClick={() => void act("cancel")}>
+              <Undo2 className="size-4" />
               Annuler
-            </Button>
+            </CsButton>
           </div>
         </>
       ) : done ? (
-        <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
-          <div className="text-xs text-muted-foreground">
-            Fait
-          </div>
-          <div className="mt-0.5 text-sm font-medium">{done.text}</div>
-        </div>
+        <p className="cs-gage-text">{done.text}</p>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          Aucun gage en attente. Lance la roue pour en tirer un.
-        </p>
+        <p className="cs-mute">Aucun gage en attente.</p>
       )}
     </section>
   )

@@ -13,12 +13,17 @@ import {
 import type {
   JournalEvent,
   RegieEvent,
+  RegieEventKind,
   RegieEventStatus,
   RegieSession,
   RegieSessionSource,
   RegieTemplate,
 } from "@/lib/regie/types"
-import { JOURNAL_MAX_EVENTS } from "@/lib/regie/types"
+import {
+  JOURNAL_MAX_EVENTS,
+  normalizeTemplate,
+  sanitizeEventKind,
+} from "@/lib/regie/types"
 
 export type RuntimeRow = {
   eventsubStatus: string | null
@@ -211,6 +216,7 @@ function toEvent(row: {
   title: string
   message: string
   durationMs: number
+  kind?: string | null
   status: string
   dueAt: Date
   firedAt: Date | null
@@ -228,6 +234,7 @@ function toEvent(row: {
     title: row.title,
     message: row.message,
     durationMs: row.durationMs,
+    kind: sanitizeEventKind(row.kind),
     status: asStatus(row.status),
     dueAt: toMs(row.dueAt),
     firedAt: row.firedAt ? toMs(row.firedAt) : null,
@@ -561,22 +568,56 @@ export async function listTemplates(
   if (!prismaRegieReady()) {
     return [...memoryRoom(roomKey).templates.values()]
       .filter((item) => (source ? item.source === source : true))
+      .map((item) => normalizeTemplate(item))
       .sort((a, b) => a.offsetMs - b.offsetMs)
   }
   return prismaOrThrow(async () => {
-    const rows = await db().liveRegieTemplate.findMany({
-      where: { roomKey, ...(source ? { source } : {}) },
-      orderBy: { offsetMs: "asc" },
-    })
-    return rows.map((row) => ({
-      templateId: row.templateId,
-      source: asSource(row.source),
-      offsetMs: row.offsetMs,
-      toastType: row.toastType,
-      title: row.title,
-      message: row.message,
-      durationMs: row.durationMs,
-    }))
+    try {
+      const rows = await db().liveRegieTemplate.findMany({
+        where: { roomKey, ...(source ? { source } : {}) },
+        orderBy: { offsetMs: "asc" },
+      })
+      return rows.map((row) =>
+        normalizeTemplate({
+          templateId: row.templateId,
+          source: asSource(row.source),
+          offsetMs: row.offsetMs,
+          toastType: row.toastType,
+          title: row.title,
+          message: row.message,
+          durationMs: row.durationMs,
+          kind: (row as { kind?: string }).kind as RegieEventKind | undefined,
+          enabled: (row as { enabled?: boolean }).enabled,
+          intervalMs: (row as { intervalMs?: number | null }).intervalMs,
+        }),
+      )
+    } catch (error) {
+      if (!isMissingRegieSchema(error)) throw error
+      const rows = await db().liveRegieTemplate.findMany({
+        where: { roomKey, ...(source ? { source } : {}) },
+        orderBy: { offsetMs: "asc" },
+        select: {
+          templateId: true,
+          source: true,
+          offsetMs: true,
+          toastType: true,
+          title: true,
+          message: true,
+          durationMs: true,
+        },
+      })
+      return rows.map((row) =>
+        normalizeTemplate({
+          templateId: row.templateId,
+          source: asSource(row.source),
+          offsetMs: row.offsetMs,
+          toastType: row.toastType,
+          title: row.title,
+          message: row.message,
+          durationMs: row.durationMs,
+        }),
+      )
+    }
   })
 }
 
@@ -584,41 +625,79 @@ export async function upsertTemplate(
   roomKey: string,
   template: RegieTemplate,
 ): Promise<void> {
+  const next = normalizeTemplate(template)
   if (!prismaRegieReady()) {
     memoryRoom(roomKey).templates.set(
-      templateKey(template.source, template.templateId),
-      template,
+      templateKey(next.source, next.templateId),
+      next,
     )
     return
   }
   await prismaOrThrow(async () => {
-    await db().liveRegieTemplate.upsert({
-      where: {
-        roomKey_source_templateId: {
-          roomKey,
-          source: template.source,
-          templateId: template.templateId,
-        },
-      },
-      create: {
-        id: `${roomKey}:${template.source}:${template.templateId}`,
+    const where = {
+      roomKey_source_templateId: {
         roomKey,
-        templateId: template.templateId,
-        source: template.source,
-        offsetMs: template.offsetMs,
-        toastType: template.toastType,
-        title: template.title,
-        message: template.message,
-        durationMs: template.durationMs,
+        source: next.source,
+        templateId: next.templateId,
       },
-      update: {
-        offsetMs: template.offsetMs,
-        toastType: template.toastType,
-        title: template.title,
-        message: template.message,
-        durationMs: template.durationMs,
-      },
-    })
+    }
+    try {
+      await db().liveRegieTemplate.upsert({
+        where,
+        create: {
+          id: `${roomKey}:${next.source}:${next.templateId}`,
+          roomKey,
+          templateId: next.templateId,
+          source: next.source,
+          offsetMs: next.offsetMs,
+          toastType: next.toastType,
+          title: next.title,
+          message: next.message,
+          durationMs: next.durationMs,
+          kind: next.kind,
+          enabled: next.enabled,
+          intervalMs: next.intervalMs,
+        },
+        update: {
+          offsetMs: next.offsetMs,
+          toastType: next.toastType,
+          title: next.title,
+          message: next.message,
+          durationMs: next.durationMs,
+          kind: next.kind,
+          enabled: next.enabled,
+          intervalMs: next.intervalMs,
+        },
+      })
+    } catch (error) {
+      if (!isMissingRegieSchema(error)) throw error
+      if (next.kind !== "toast" || next.enabled === false || next.intervalMs) {
+        throw new Error(
+          "Migration programmation manquante : récurrence, promo et activation indisponibles.",
+        )
+      }
+      await db().liveRegieTemplate.upsert({
+        where,
+        create: {
+          id: `${roomKey}:${next.source}:${next.templateId}`,
+          roomKey,
+          templateId: next.templateId,
+          source: next.source,
+          offsetMs: next.offsetMs,
+          toastType: next.toastType,
+          title: next.title,
+          message: next.message,
+          durationMs: next.durationMs,
+        },
+        update: {
+          offsetMs: next.offsetMs,
+          toastType: next.toastType,
+          title: next.title,
+          message: next.message,
+          durationMs: next.durationMs,
+        },
+      })
+    }
   })
 }
 
@@ -655,14 +734,42 @@ export async function listSessionEvents(
         if (event.sessionId === sessionId) events.push(event)
       }
     }
-    return events.sort((a, b) => a.dueAt - b.dueAt)
+    return events
+      .map((event) => ({ ...event, kind: sanitizeEventKind(event.kind) }))
+      .sort((a, b) => a.dueAt - b.dueAt)
   }
   return prismaOrThrow(async () => {
-    const rows = await db().liveRegieEvent.findMany({
-      where: { sessionId },
-      orderBy: { dueAt: "asc" },
-    })
-    return rows.map(toEvent)
+    try {
+      const rows = await db().liveRegieEvent.findMany({
+        where: { sessionId },
+        orderBy: { dueAt: "asc" },
+      })
+      return rows.map(toEvent)
+    } catch (error) {
+      if (!isMissingRegieSchema(error)) throw error
+      const rows = await db().liveRegieEvent.findMany({
+        where: { sessionId },
+        orderBy: { dueAt: "asc" },
+        select: {
+          id: true,
+          sessionId: true,
+          templateId: true,
+          offsetMs: true,
+          toastType: true,
+          title: true,
+          message: true,
+          durationMs: true,
+          status: true,
+          dueAt: true,
+          firedAt: true,
+          queuedAt: true,
+          playingAt: true,
+          displayedAt: true,
+          ackedAt: true,
+        },
+      })
+      return rows.map(toEvent)
+    }
   })
 }
 
@@ -670,13 +777,38 @@ export async function getEvent(id: string): Promise<RegieEvent | null> {
   if (!prismaRegieReady()) {
     for (const room of memoryDb().byKey.values()) {
       const found = room.events.get(id)
-      if (found) return found
+      if (found) return { ...found, kind: sanitizeEventKind(found.kind) }
     }
     return null
   }
   return prismaOrThrow(async () => {
-    const row = await db().liveRegieEvent.findUnique({ where: { id } })
-    return row ? toEvent(row) : null
+    try {
+      const row = await db().liveRegieEvent.findUnique({ where: { id } })
+      return row ? toEvent(row) : null
+    } catch (error) {
+      if (!isMissingRegieSchema(error)) throw error
+      const row = await db().liveRegieEvent.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          sessionId: true,
+          templateId: true,
+          offsetMs: true,
+          toastType: true,
+          title: true,
+          message: true,
+          durationMs: true,
+          status: true,
+          dueAt: true,
+          firedAt: true,
+          queuedAt: true,
+          playingAt: true,
+          displayedAt: true,
+          ackedAt: true,
+        },
+      })
+      return row ? toEvent(row) : null
+    }
   })
 }
 
@@ -694,8 +826,7 @@ export async function createEventIfAbsent(
   return prismaOrThrow(async () => {
     return withUniqueSavepoint(
       async () => {
-        const row = await db().liveRegieEvent.create({
-          data: {
+        const base = {
             id: event.id,
             roomKey,
             sessionId: event.sessionId,
@@ -712,9 +843,17 @@ export async function createEventIfAbsent(
             playingAt: event.playingAt ? fromMs(event.playingAt) : null,
             displayedAt: event.displayedAt ? fromMs(event.displayedAt) : null,
             ackedAt: event.ackedAt ? fromMs(event.ackedAt) : null,
-          },
-        })
-        return toEvent(row)
+        }
+        try {
+          const row = await db().liveRegieEvent.create({
+            data: { ...base, kind: event.kind ?? "toast" },
+          })
+          return toEvent(row)
+        } catch (error) {
+          if (!isMissingRegieSchema(error)) throw error
+          const row = await db().liveRegieEvent.create({ data: base })
+          return toEvent(row)
+        }
       },
       async (error) => {
         const existing = await db().liveRegieEvent.findUnique({
@@ -740,7 +879,7 @@ export async function updateScheduledEvent(
   id: string,
   data: Pick<
     RegieEvent,
-    "offsetMs" | "toastType" | "title" | "message" | "durationMs" | "dueAt"
+    "offsetMs" | "toastType" | "title" | "message" | "durationMs" | "dueAt" | "kind"
   >,
 ): Promise<void> {
   if (!prismaRegieReady()) {
@@ -752,17 +891,26 @@ export async function updateScheduledEvent(
     return
   }
   await prismaOrThrow(async () => {
-    await db().liveRegieEvent.updateMany({
-      where: { id, status: "scheduled" },
-      data: {
-        offsetMs: data.offsetMs,
-        toastType: data.toastType,
-        title: data.title,
-        message: data.message,
-        durationMs: data.durationMs,
-        dueAt: fromMs(data.dueAt),
-      },
-    })
+    const payload = {
+      offsetMs: data.offsetMs,
+      toastType: data.toastType,
+      title: data.title,
+      message: data.message,
+      durationMs: data.durationMs,
+      dueAt: fromMs(data.dueAt),
+    }
+    try {
+      await db().liveRegieEvent.updateMany({
+        where: { id, status: "scheduled" },
+        data: { ...payload, kind: data.kind ?? "toast" },
+      })
+    } catch (error) {
+      if (!isMissingRegieSchema(error)) throw error
+      await db().liveRegieEvent.updateMany({
+        where: { id, status: "scheduled" },
+        data: payload,
+      })
+    }
   })
 }
 
@@ -909,10 +1057,35 @@ export async function getPlayingEventForRoom(
     )
   }
   return prismaOrThrow(async () => {
-    const row = await db().liveRegieEvent.findFirst({
-      where: { roomKey, status: "playing" },
-    })
-    return row ? toEvent(row) : null
+    try {
+      const row = await db().liveRegieEvent.findFirst({
+        where: { roomKey, status: "playing" },
+      })
+      return row ? toEvent(row) : null
+    } catch (error) {
+      if (!isMissingRegieSchema(error)) throw error
+      const row = await db().liveRegieEvent.findFirst({
+        where: { roomKey, status: "playing" },
+        select: {
+          id: true,
+          sessionId: true,
+          templateId: true,
+          offsetMs: true,
+          toastType: true,
+          title: true,
+          message: true,
+          durationMs: true,
+          status: true,
+          dueAt: true,
+          firedAt: true,
+          queuedAt: true,
+          playingAt: true,
+          displayedAt: true,
+          ackedAt: true,
+        },
+      })
+      return row ? toEvent(row) : null
+    }
   })
 }
 

@@ -73,10 +73,13 @@ describe("API régie live", () => {
     expect(res.status).toBe(401)
   })
 
-  it("simulation + toast overlay + ack", async () => {
+  it("live Twitch + toast overlay + ack", async () => {
+    const startedAt = Date.now()
     const start = await livePost("room-a", {
-      action: "simulate-start",
-      category: "Sim",
+      action: "stream-online",
+      twitchStreamId: "stream-hello",
+      startedAt,
+      category: "Just Chatting",
     })
     expect(start.status).toBe(200)
 
@@ -114,6 +117,25 @@ describe("API régie live", () => {
     expect(ack.status).toBe(200)
   })
 
+  it("simulation : l’overlay de production reste silencieux", async () => {
+    await livePost("room-a", { action: "simulate-start", category: "Sim" })
+    await livePost("room-a", {
+      action: "schedule",
+      offset: "00:00:00",
+      title: "Hello",
+      templateId: "hello-sim",
+      durationMs: 5000,
+      source: "simulation",
+    })
+    const toastRes = await getToast(
+      new NextRequest(
+        "http://localhost/api/overlay/regie-toast?coopstreamKey=room-a",
+      ),
+    )
+    const payload = (await toastRes.json()) as { toast: unknown }
+    expect(payload.toast).toBeNull()
+  })
+
   it("isole deux rooms côté overlay", async () => {
     findRoom.mockImplementation((async (args: { where: { key: string } }) => {
       const key = args.where.key
@@ -122,8 +144,17 @@ describe("API régie live", () => {
       return null
     }) as never)
 
-    await livePost("room-a", { action: "simulate-start" })
-    await livePost("room-b", { action: "simulate-start" })
+    const startedAt = Date.now()
+    await livePost("room-a", {
+      action: "stream-online",
+      twitchStreamId: "a",
+      startedAt,
+    })
+    await livePost("room-b", {
+      action: "stream-online",
+      twitchStreamId: "b",
+      startedAt,
+    })
     await livePost("room-a", {
       action: "schedule",
       offset: "00:00:00",

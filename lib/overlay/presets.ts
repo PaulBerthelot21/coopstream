@@ -73,6 +73,21 @@ export function parseOverlayPreset(raw?: string): OverlayPreset {
   return "default"
 }
 
+/** Variante workspace / URLs OBS : l’ancien `lecalme` suit le rebrand actuel. */
+export function resolveWorkspacePreset(raw?: string | null): OverlayPreset {
+  return raw === "lecalme" || raw === "lecalme-rebrand" ? "lecalme-rebrand" : "default"
+}
+
+export function readStoredOverlayPreset(): OverlayPreset {
+  try {
+    return resolveWorkspacePreset(window.localStorage.getItem(OVERLAY_PRESET_STORAGE_KEY))
+  } catch {
+    return "default"
+  }
+}
+
+export const OVERLAY_PRESET_EVENT = "coopstream-overlay-preset"
+
 export function getOverlayPresetTheme(preset: OverlayPreset): OverlayPresetTheme {
   return PRESET_THEMES[preset]
 }

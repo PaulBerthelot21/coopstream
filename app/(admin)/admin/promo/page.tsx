@@ -1,10 +1,5 @@
-import { PromoAdminPanel } from "@/components/admin/promo-admin-panel"
-import { AdminProtected } from "@/components/auth/admin-protected"
+import { redirect } from "next/navigation"
 
-export default async function AdminPromoPage() {
-  return (
-    <AdminProtected>
-      <PromoAdminPanel />
-    </AdminProtected>
-  )
+export default function AdminPromoPage() {
+  redirect("/overlay/promo")
 }

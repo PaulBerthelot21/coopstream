@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Menu, X } from "lucide-react"
 
-import { workspaces, workspaceForPath } from "@/lib/workspaces"
+import { isWorkspaceLinkActive, workspaces, workspaceForPath } from "@/lib/workspaces"
 import { CHANNEL_STORAGE_KEY, normalizeChannel, writeStoredChannel } from "@/lib/appearance"
 import { ACCOUNT_PATH } from "@/lib/account-sections"
 import { isBareChromePath } from "@/lib/chrome-paths"
@@ -149,7 +149,7 @@ export function SiteNav() {
           <div className="cs-wrap cs-subnav-inner">
             <span className="cs-subnav-label">{space.label}</span>
             {space.links.map((link) => {
-              const active = pathname === link.href
+              const active = isWorkspaceLinkActive(pathname, link.href)
               return (
                 <Link
                   key={link.href}

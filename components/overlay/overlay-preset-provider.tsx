@@ -1,33 +1,77 @@
 "use client"
 
 import * as React from "react"
-import { OVERLAY_PRESET_STORAGE_KEY, type OverlayPreset } from "@/lib/overlay/presets"
+import {
+  OVERLAY_PRESET_EVENT,
+  OVERLAY_PRESET_STORAGE_KEY,
+  readStoredOverlayPreset,
+  resolveWorkspacePreset,
+  type OverlayPreset,
+} from "@/lib/overlay/presets"
 
-type PresetContext = { preset: OverlayPreset; selectPreset: (preset: OverlayPreset) => void }
+type PresetContext = {
+  preset: OverlayPreset
+  ready: boolean
+  selectPreset: (preset: OverlayPreset) => void
+}
 const Context = React.createContext<PresetContext | null>(null)
 
-// The old violet preset remains supported in OBS URLs, but the workspace
-// groups both versions of Bryan's identity under the current rebrand.
-function workspacePreset(raw: string | null): OverlayPreset {
-  return raw === "lecalme" || raw === "lecalme-rebrand" ? "lecalme-rebrand" : "default"
+function subscribePreset(onStoreChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === OVERLAY_PRESET_STORAGE_KEY || event.key === null) onStoreChange()
+  }
+  window.addEventListener("storage", onStorage)
+  window.addEventListener(OVERLAY_PRESET_EVENT, onStoreChange)
+  return () => {
+    window.removeEventListener("storage", onStorage)
+    window.removeEventListener(OVERLAY_PRESET_EVENT, onStoreChange)
+  }
+}
+
+function getPresetSnapshot() {
+  return readStoredOverlayPreset()
+}
+
+function getPresetServerSnapshot(): OverlayPreset {
+  return "default"
+}
+
+function subscribeReady() {
+  return () => {}
+}
+
+function getReadySnapshot() {
+  return true
+}
+
+function getReadyServerSnapshot() {
+  return false
 }
 
 export function OverlayPresetProvider({ children }: { children: React.ReactNode }) {
-  const [preset, setPreset] = React.useState<OverlayPreset>("default")
-  React.useEffect(() => {
-    try { setPreset(workspacePreset(localStorage.getItem(OVERLAY_PRESET_STORAGE_KEY))) } catch { /* Storage is optional. */ }
-    const sync = (event: StorageEvent) => {
-      if (event.key === OVERLAY_PRESET_STORAGE_KEY || event.key === null) setPreset(workspacePreset(event.newValue))
-    }
-    window.addEventListener("storage", sync)
-    return () => window.removeEventListener("storage", sync)
-  }, [])
+  const preset = React.useSyncExternalStore(
+    subscribePreset,
+    getPresetSnapshot,
+    getPresetServerSnapshot,
+  )
+  const ready = React.useSyncExternalStore(subscribeReady, getReadySnapshot, getReadyServerSnapshot)
+
   const selectPreset = React.useCallback((next: OverlayPreset) => {
-    const value = workspacePreset(next)
-    setPreset(value)
-    try { localStorage.setItem(OVERLAY_PRESET_STORAGE_KEY, value) } catch { /* Keep switching available without storage. */ }
+    const value = resolveWorkspacePreset(next)
+    try {
+      window.localStorage.setItem(OVERLAY_PRESET_STORAGE_KEY, value)
+    } catch {
+      /* Keep switching available without storage. */
+    }
+    window.dispatchEvent(new Event(OVERLAY_PRESET_EVENT))
   }, [])
-  return <Context.Provider value={{ preset, selectPreset }}>{children}</Context.Provider>
+
+  const value = React.useMemo(
+    () => ({ preset, ready, selectPreset }),
+    [preset, ready, selectPreset],
+  )
+
+  return <Context.Provider value={value}>{children}</Context.Provider>
 }
 
 export function useOverlayPreset() {

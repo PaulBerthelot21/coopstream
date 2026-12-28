@@ -10,7 +10,7 @@ import type { CoopStreamEvent } from "@/lib/types/events"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CsBone, CsStreamdeckSkeleton } from "@/components/ds/skeleton"
 
 type RoomResponse = {
   challenges?: Challenge[]
@@ -24,7 +24,7 @@ function safeCurrent(value: Challenge["current"]): number {
   return 0
 }
 
-export function StreamdeckChallengesPanel() {
+export function StreamdeckChallengesPanel({ embedded = false }: { embedded?: boolean }) {
   const [coopstreamKey, setCoopstreamKey] = React.useState<string>("")
   const [selectedChallengeId, setSelectedChallengeId] = React.useState<string | null>(null)
   const [challenges, setChallenges] = React.useState<Challenge[]>([])
@@ -131,11 +131,16 @@ export function StreamdeckChallengesPanel() {
     [challenges, loadChallenges, postEvent],
   )
 
+  const Shell = embedded ? "div" : "main"
+  const Title = embedded ? "h2" : "h1"
+
   return (
-    <main className="cs-page">
+    <Shell className={embedded ? undefined : "cs-page"}>
       <div className="space-y-1">
-        <p className="cs-kicker">Live</p>
-        <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Streamdeck</h1>
+        {embedded ? null : <p className="cs-kicker">Live</p>}
+        <Title className="cs-display" style={{ fontSize: embedded ? 22 : "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>
+          {embedded ? "Commandes rapides" : "Streamdeck"}
+        </Title>
         <p className="cs-mute">
           +1 pour incrémenter le défi en cours
         </p>
@@ -145,12 +150,12 @@ export function StreamdeckChallengesPanel() {
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">Défis</CardTitle>
           <CardDescription className="text-xs">
-            {loading ? <Skeleton className="h-3 w-24" /> : `${challenges.length} défi(s).`}
+            {loading ? <CsBone className="h-3 w-24" /> : `${challenges.length} défi(s).`}
           </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <StreamdeckSkeleton />
+            <CsStreamdeckSkeleton />
           ) : challenges.length === 0 ? (
             <div className="p-4 text-sm text-muted-foreground">Aucun défi.</div>
           ) : (
@@ -207,33 +212,7 @@ export function StreamdeckChallengesPanel() {
           )}
         </CardContent>
       </Card>
-    </main>
-  )
-}
-
-function StreamdeckSkeleton() {
-  return (
-    <div
-      className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
-      role="status"
-      aria-label="Chargement des défis"
-    >
-      {Array.from({ length: 8 }, (_, index) => (
-        <div
-          key={index}
-          className="flex flex-col gap-2 rounded-xl border border-border bg-card px-3 py-2"
-        >
-          <div className="flex items-start gap-2">
-            <Skeleton className="h-8 w-8 shrink-0 rounded-md" />
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <Skeleton className="h-3 w-full" />
-              <Skeleton className="h-2.5 w-2/3" />
-            </div>
-          </div>
-          <Skeleton className="h-8 w-full" />
-        </div>
-      ))}
-    </div>
+    </Shell>
   )
 }
 

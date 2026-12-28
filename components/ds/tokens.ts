@@ -28,4 +28,5 @@ export const DS_MOTION = [
   { name: "hover", duration: "140ms", usage: "Survol des commandes" },
   { name: "panel", duration: "180ms", usage: "Ouverture menus / modales" },
   { name: "tally", duration: "1.1s", usage: "Pulse ON AIR, hors reduced-motion" },
+  { name: "scan", duration: "1.6s", usage: "Balayage pixel des chargements, hors reduced-motion" },
 ] as const

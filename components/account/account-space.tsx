@@ -8,6 +8,7 @@ import { toast } from "sonner"
 
 import { CsPage, CsPageHeader } from "@/components/ds/page"
 import { DsBird } from "@/components/ds/ds-bird"
+import { CsAccountSkeleton, CsKeySkeleton } from "@/components/ds/skeleton"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { resolveAccountSection } from "@/lib/account-sections"
@@ -21,8 +22,12 @@ const THEME_OPTIONS = [
   { id: "system", label: "Système", icon: Monitor },
 ] as const
 
+const subscribeHydration = () => () => {}
+
 export function AccountSpace() {
+  const { isPending } = authClient.useSession()
   const session = useAuthSession()
+  const hydrated = React.useSyncExternalStore(subscribeHydration, () => true, () => false)
   const user = session?.user
   const isAuthed = Boolean(user)
   const displayName = user?.name ?? user?.email ?? "Twitch"
@@ -119,6 +124,19 @@ export function AccountSpace() {
   const selectedTheme = !themeReady ? "system" : theme ?? "system"
   const maskedKey = coopstreamKey ? "•".repeat(Math.min(coopstreamKey.length, 18)) : ""
 
+  if (!hydrated || isPending) {
+    return (
+      <CsPage>
+        <CsPageHeader
+          kicker="Compte"
+          title="Mon espace"
+          description="Profil, thème et paramètres techniques"
+        />
+        <CsAccountSkeleton />
+      </CsPage>
+    )
+  }
+
   return (
     <CsPage>
       <CsPageHeader
@@ -209,15 +227,17 @@ export function AccountSpace() {
                 <p className="cs-label">Clé de la room</p>
                 {isAuthed ? (
                   <>
-                    <p className="cs-mono cs-espace-key">
-                      {coopstreamKeyStatus === "loading"
-                        ? "Chargement…"
-                        : coopstreamKeyStatus === "error"
+                    {coopstreamKeyStatus === "loading" ? (
+                      <CsKeySkeleton />
+                    ) : (
+                      <p className="cs-mono cs-espace-key">
+                        {coopstreamKeyStatus === "error"
                           ? coopstreamKeyError || "Erreur"
                           : keyVisible
                             ? coopstreamKey
                             : maskedKey || "—"}
-                    </p>
+                      </p>
+                    )}
                     <div className="cs-row">
                       <Button
                         type="button"

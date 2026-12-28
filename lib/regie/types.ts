@@ -31,9 +31,13 @@ export const REGIE_EVENTSUB_STATUSES = [
 ] as const
 export type RegieEventSubStatus = (typeof REGIE_EVENTSUB_STATUSES)[number]
 
+export const REGIE_EVENT_KINDS = ["toast", "promo"] as const
+export type RegieEventKind = (typeof REGIE_EVENT_KINDS)[number]
+
 export const REGIE_DEFAULT_DURATION_MS = 6_000
 export const REGIE_MIN_DURATION_MS = 2_000
 export const REGIE_MAX_DURATION_MS = 30_000
+export const REGIE_MIN_INTERVAL_MS = 5_000
 export const REGIE_STALE_GRACE_MS = 2_000
 export const REGIE_HELIX_THROTTLE_MS = 20_000
 export const REGIE_MAX_OFFSET_MS = 24 * 60 * 60 * 1000
@@ -66,6 +70,9 @@ export type RegieTemplate = {
   title: string
   message: string
   durationMs: number
+  kind: RegieEventKind
+  enabled: boolean
+  intervalMs: number | null
 }
 
 export type RegieEvent = {
@@ -77,6 +84,7 @@ export type RegieEvent = {
   title: string
   message: string
   durationMs: number
+  kind: RegieEventKind
   status: RegieEventStatus
   dueAt: number
   firedAt: number | null
@@ -108,6 +116,8 @@ export type RegieToastPayload = {
   title: string
   message: string
   durationMs: number
+  kind: RegieEventKind
+  source: RegieSessionSource
   firedAt: number
   playingAt: number
   displayedAt: number | null
@@ -168,6 +178,35 @@ export function sanitizeToastType(value: unknown): string {
   if (typeof value !== "string") return "info"
   const cleaned = value.trim().slice(0, 32)
   return cleaned || "info"
+}
+
+export function sanitizeEventKind(value: unknown): RegieEventKind {
+  return value === "promo" ? "promo" : "toast"
+}
+
+export function clampIntervalMs(value: unknown): number | null {
+  if (value == null || value === "") return null
+  const n = typeof value === "number" ? value : Number(value)
+  if (!Number.isFinite(n) || n <= 0) return null
+  return Math.min(REGIE_MAX_OFFSET_MS, Math.max(REGIE_MIN_INTERVAL_MS, Math.round(n)))
+}
+
+export function normalizeTemplate(
+  template: Partial<RegieTemplate> &
+    Pick<RegieTemplate, "templateId" | "source" | "offsetMs" | "toastType" | "title" | "message" | "durationMs">,
+): RegieTemplate {
+  return {
+    templateId: template.templateId,
+    source: template.source,
+    offsetMs: template.offsetMs,
+    toastType: template.toastType,
+    title: template.title,
+    message: template.message,
+    durationMs: template.durationMs,
+    kind: sanitizeEventKind(template.kind),
+    enabled: template.enabled !== false,
+    intervalMs: clampIntervalMs(template.intervalMs),
+  }
 }
 
 export function sanitizeText(value: unknown, max: number): string {

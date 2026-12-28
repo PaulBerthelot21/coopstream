@@ -14,7 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { CsSocialSkeleton } from "@/components/ds/skeleton"
 
 type RoomResponse = {
   socialYoutube?: string | null
@@ -126,7 +126,7 @@ export function SocialLinksAdminPanel() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {loading ? (
-          <SocialFieldsSkeleton />
+          <CsSocialSkeleton />
         ) : !coopstreamKey ? (
           <div className="text-sm text-muted-foreground">
             Connecte-toi pour obtenir une coopstreamKey.
@@ -188,18 +188,5 @@ export function SocialLinksAdminPanel() {
         </Button>
       </CardFooter>
     </Card>
-  )
-}
-
-function SocialFieldsSkeleton() {
-  return (
-    <div className="flex flex-col gap-3" role="status" aria-label="Chargement des réseaux">
-      {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="flex flex-col gap-1.5">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ))}
-    </div>
   )
 }

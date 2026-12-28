@@ -10,6 +10,7 @@ import {
   reconcileWithHelix,
   scheduleEvent,
   setEventSubStatus,
+  setTemplateEnabled,
   startSimulation,
   stopSimulation,
   triggerEventNow,
@@ -26,6 +27,7 @@ const EMPTY_SNAPSHOT = {
   session: null,
   eventsubStatus: null,
   templates: [],
+  program: [],
   events: [],
   journal: [],
   overlays: { connected: false, lastPingAt: null, overlays: [], wheel: null },
@@ -110,19 +112,50 @@ export async function POST(
           )
         }
         const title = typeof body.title === "string" ? body.title.trim() : ""
-        if (!title) {
+        const kindHint = body.kind === "promo" ? "promo" : "toast"
+        if (!title && kindHint !== "promo") {
           return NextResponse.json({ error: "titre requis" }, { status: 400 })
         }
+        const intervalMs =
+          body.intervalMs == null && body.interval == null
+            ? null
+            : parseOffsetMs(body.interval ?? body.intervalMs)
+        if ((body.intervalMs != null || body.interval != null) && intervalMs == null) {
+          return NextResponse.json(
+            { error: "intervalle invalide (attendu HH:MM:SS)" },
+            { status: 400 },
+          )
+        }
+        const kind = body.kind === "promo" ? "promo" : "toast"
         const template = await scheduleEvent(roomKey, {
           templateId:
             typeof body.templateId === "string" ? body.templateId : undefined,
           offsetMs,
           toastType: typeof body.toastType === "string" ? body.toastType : "info",
-          title,
+          title: title || (kind === "promo" ? "Promo" : ""),
           message: typeof body.message === "string" ? body.message : "",
+          messages: body.messages,
           durationMs:
             typeof body.durationMs === "number" ? body.durationMs : undefined,
+          source: body.source === "simulation" ? "simulation" : "twitch",
+          kind,
+          enabled: body.enabled !== false,
+          intervalMs,
         })
+        return NextResponse.json({ ok: true, template })
+      }
+      case "enable":
+      case "disable": {
+        const templateId = sanitizeTemplateId(body.templateId)
+        if (!templateId) {
+          return NextResponse.json({ error: "templateId requis" }, { status: 400 })
+        }
+        const template = await setTemplateEnabled(
+          roomKey,
+          templateId,
+          action === "enable",
+          body.source === "simulation" ? "simulation" : "twitch",
+        )
         return NextResponse.json({ ok: true, template })
       }
       case "trigger": {
@@ -138,7 +171,11 @@ export async function POST(
         if (!templateId) {
           return NextResponse.json({ error: "templateId requis" }, { status: 400 })
         }
-        await cancelEvent(roomKey, templateId)
+        await cancelEvent(
+          roomKey,
+          templateId,
+          body.source === "simulation" ? "simulation" : "twitch",
+        )
         return NextResponse.json({ ok: true })
       }
       case "reconcile": {

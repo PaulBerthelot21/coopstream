@@ -3,19 +3,13 @@
 import * as React from "react"
 import { toast } from "sonner"
 
-import { Save, Target, Trophy } from "lucide-react"
-
-import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Skeleton } from "@/components/ui/skeleton"
+import { OverlayFollowerGoal } from "@/components/overlay/overlay-follower-goal"
+import { useOverlayPreset } from "@/components/overlay/overlay-preset-provider"
+import { CsButton } from "@/components/ds/button"
+import { CsField, CsInput } from "@/components/ds/forms"
+import { CsModal } from "@/components/ds/overlays"
+import { CsGoalPreviewSkeleton, CsGoalSkeleton } from "@/components/ds/skeleton"
+import { CHANNEL_STORAGE_KEY } from "@/lib/appearance"
 
 type RoomResponse = {
   followerGoalTitle?: string | null
@@ -24,202 +18,241 @@ type RoomResponse = {
 }
 
 export function FollowerGoalAdminPanel() {
-  const [coopstreamKey, setCoopstreamKey] = React.useState<string>("")
-
-  const [title, setTitle] = React.useState<string>("")
-  const [target, setTarget] = React.useState<string>("")
-  const [unit, setUnit] = React.useState<string>("followers")
-
+  const { preset, ready } = useOverlayPreset()
+  const [coopstreamKey, setCoopstreamKey] = React.useState("")
+  const [channel, setChannel] = React.useState("")
+  const [title, setTitle] = React.useState("")
+  const [target, setTarget] = React.useState("")
+  const [unit, setUnit] = React.useState("followers")
+  const [followersTotal, setFollowersTotal] = React.useState<number | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
+  const [editing, setEditing] = React.useState(false)
+  const [draftTitle, setDraftTitle] = React.useState("")
+  const [draftTarget, setDraftTarget] = React.useState("")
+  const [draftUnit, setDraftUnit] = React.useState("followers")
 
-  React.useEffect(() => {
-    let alive = true
-    const load = async () => {
-      setLoading(true)
-      try {
-        const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
-        if (!res.ok) return
-        const data = (await res.json()) as { coopstreamKey?: string }
-        const key = data.coopstreamKey?.trim() ?? ""
-        if (!alive) return
-        setCoopstreamKey(key)
-        if (!key) return
+  const load = React.useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/coopstream/rooms/me", { cache: "no-store" })
+      if (!res.ok) return
+      const data = (await res.json()) as { coopstreamKey?: string }
+      const key = data.coopstreamKey?.trim() ?? ""
+      setCoopstreamKey(key)
+      if (!key) return
 
-        const roomRes = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(key)}`,
-          { cache: "no-store" },
-        )
-        if (!roomRes.ok) return
-        const room = (await roomRes.json()) as RoomResponse
-        if (!alive) return
-
-        setTitle(room.followerGoalTitle ?? "")
-        const targetValue = room.followerGoalTarget
-        setTarget(
-          typeof targetValue === "number" && Number.isFinite(targetValue)
-            ? String(targetValue)
-            : "",
-        )
-        setUnit(room.followerGoalUnit ?? "followers")
-      } catch {
-        if (alive) toast.error("Impossible de charger l’objectif followers.")
-      } finally {
-        if (alive) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      alive = false
+      const roomRes = await fetch(`/api/coopstream/rooms/${encodeURIComponent(key)}`, {
+        cache: "no-store",
+      })
+      if (!roomRes.ok) return
+      const room = (await roomRes.json()) as RoomResponse
+      setTitle(room.followerGoalTitle ?? "")
+      const targetValue = room.followerGoalTarget
+      setTarget(
+        typeof targetValue === "number" && Number.isFinite(targetValue)
+          ? String(targetValue)
+          : "",
+      )
+      setUnit(room.followerGoalUnit ?? "followers")
+    } catch {
+      toast.error("Impossible de charger l’objectif followers.")
+    } finally {
+      setLoading(false)
     }
   }, [])
 
-  const postEvent = React.useCallback(
-    async (payload: { title: string; target: number; unit?: string }) => {
-      if (!coopstreamKey) return
-      setSaving(true)
+  React.useEffect(() => {
+    try {
+      setChannel(window.localStorage.getItem(CHANNEL_STORAGE_KEY)?.trim() ?? "")
+    } catch {
+      setChannel("")
+    }
+    void load()
+  }, [load])
+
+  React.useEffect(() => {
+    if (!channel) {
+      setFollowersTotal(null)
+      return
+    }
+    let alive = true
+    const readTotal = async () => {
       try {
-        const res = await fetch(
-          `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/events`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              type: "UPSERT_FOLLOWER_GOAL",
-              payload: {
-                title: payload.title,
-                target: payload.target,
-                unit: payload.unit,
-              },
-            }),
-          },
-        )
-        if (!res.ok) {
-          toast.error("Impossible de sauvegarder l’objectif followers.")
+        const qp = new URLSearchParams({ channel })
+        if (coopstreamKey) qp.set("coopstreamKey", coopstreamKey)
+        const res = await fetch(`/api/twitch/last-follower?${qp.toString()}`, {
+          cache: "no-store",
+        })
+        if (!res.ok || !alive) {
+          if (alive) setFollowersTotal(null)
           return
         }
-        toast.success("Objectif followers sauvegardé.")
+        const data = (await res.json()) as { total?: number }
+        if (!alive) return
+        setFollowersTotal(
+          typeof data.total === "number" && Number.isFinite(data.total) ? data.total : null,
+        )
       } catch {
-        toast.error("Impossible de sauvegarder l’objectif followers.")
-      } finally {
-        setSaving(false)
+        if (alive) setFollowersTotal(null)
       }
-    },
-    [coopstreamKey],
-  )
+    }
+    void readTotal()
+    return () => {
+      alive = false
+    }
+  }, [channel, coopstreamKey])
 
-  function onSave() {
-    const trimmedTitle = title.trim()
-    const parsedTarget = target.trim() ? Number(target) : NaN
+  const parsedTarget = target.trim() ? Number(target) : NaN
+  const hasTarget = Number.isFinite(parsedTarget)
+  const progress =
+    hasTarget && followersTotal != null && parsedTarget > 0
+      ? Math.max(0, Math.min(100, (followersTotal / parsedTarget) * 100))
+      : null
 
+  const openEdit = () => {
+    setDraftTitle(title)
+    setDraftTarget(target)
+    setDraftUnit(unit)
+    setEditing(true)
+  }
+
+  const save = async () => {
+    const trimmedTitle = draftTitle.trim()
+    const nextTarget = draftTarget.trim() ? Number(draftTarget) : NaN
     if (!trimmedTitle) {
       toast.error("Titre requis.")
       return
     }
-    if (!Number.isFinite(parsedTarget) || parsedTarget < 0) {
+    if (!Number.isFinite(nextTarget) || nextTarget < 0) {
       toast.error("Nombre à atteindre invalide.")
       return
     }
-
-    void postEvent({
-      title: trimmedTitle,
-      target: parsedTarget,
-      unit: unit.trim() || undefined,
-    })
+    if (!coopstreamKey) return
+    setSaving(true)
+    try {
+      const res = await fetch(
+        `/api/coopstream/rooms/${encodeURIComponent(coopstreamKey)}/events`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "UPSERT_FOLLOWER_GOAL",
+            payload: {
+              title: trimmedTitle,
+              target: nextTarget,
+              unit: draftUnit.trim() || undefined,
+            },
+          }),
+        },
+      )
+      if (!res.ok) {
+        toast.error("Impossible de sauvegarder l’objectif followers.")
+        return
+      }
+      setTitle(trimmedTitle)
+      setTarget(String(nextTarget))
+      setUnit(draftUnit.trim() || "followers")
+      setEditing(false)
+      toast.success("Objectif followers sauvegardé.")
+    } catch {
+      toast.error("Impossible de sauvegarder l’objectif followers.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
-    <main className="cs-page">
-      <header className="cs-page-header">
-        <div>
-          <p className="cs-kicker">Live</p>
-          <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Objectifs</h1>
-          <p className="cs-mute">Palier de followers et affichage overlay</p>
-        </div>
-      </header>
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-semibold flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-primary" />
-            Objectif followers
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Définis un texte (challenge) et un nombre de followers à atteindre pour l’overlay dédié.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {loading ? (
-            <GoalFormSkeleton />
-          ) : (
-            <>
-              <div className="grid gap-2">
-                <label className="text-xs text-muted-foreground">Texte à afficher (challenge)</label>
-                <Input
-                  placeholder="Ex: Objectif 1 000 abonnés"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
+    <section className="cs-goal-board" aria-label="Objectif followers">
+      <div className="cs-goal-copy">
+        {loading ? (
+          <CsGoalSkeleton />
+        ) : title || hasTarget ? (
+          <>
+            <p className="cs-kicker">Objectif actuel</p>
+            <h2 className="cs-display" style={{ fontSize: 28, margin: "6px 0 10px" }}>
+              {title || "Sans titre"}
+            </h2>
+            <p className="cs-goal-target">
+              {followersTotal != null ? followersTotal.toLocaleString("fr-FR") : "—"}
+              <span> / {hasTarget ? parsedTarget.toLocaleString("fr-FR") : "—"} {unit}</span>
+            </p>
+            {progress != null ? (
+              <div className="cs-goal-bar" aria-hidden="true">
+                <span style={{ width: `${progress.toFixed(0)}%` }} />
               </div>
-
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,0.4fr)]">
-                <div className="grid gap-2">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Target className="h-3.5 w-3.5" />
-                    Nombre à atteindre
-                  </label>
-                  <Input
-                    placeholder="Ex: 1000"
-                    inputMode="numeric"
-                    value={target}
-                    onChange={(e) => setTarget(e.target.value)}
-                  />
-                </div>
-                <div className="grid gap-2">
-                  <label className="text-xs text-muted-foreground">Unité</label>
-                  <Input
-                    placeholder="followers"
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-        </CardContent>
-        <CardFooter className="justify-end border-t border-border bg-muted/40">
-          <Button
-            size="sm"
-            className="gap-1.5"
-            onClick={onSave}
-            disabled={loading || saving || !coopstreamKey.trim()}
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{saving ? "Sauvegarde..." : "Sauvegarder"}</span>
-          </Button>
-        </CardFooter>
-      </Card>
-    </main>
-  )
-}
-
-function GoalFormSkeleton() {
-  return (
-    <div className="flex flex-col gap-3" role="status" aria-label="Chargement de l’objectif">
-      <div className="grid gap-2">
-        <Skeleton className="h-3 w-44" />
-        <Skeleton className="h-9 w-full" />
-      </div>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,0.4fr)]">
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-36" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-        <div className="grid gap-2">
-          <Skeleton className="h-3 w-12" />
-          <Skeleton className="h-9 w-full" />
+            ) : (
+              <p className="cs-mute">
+                Progression indisponible tant que le total Twitch n’est pas lu.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="cs-kicker">Objectif actuel</p>
+            <h2 className="cs-display" style={{ fontSize: 28, margin: "6px 0 10px" }}>
+              Aucun objectif
+            </h2>
+            <p className="cs-mute">Définis un texte et une cible pour l’overlay.</p>
+          </>
+        )}
+        <div className="cs-row" style={{ marginTop: 16 }}>
+          <CsButton size="sm" onClick={openEdit} disabled={loading || !coopstreamKey}>
+            Modifier
+          </CsButton>
         </div>
       </div>
-    </div>
+
+      <div className="cs-anim-preview" aria-label="Aperçu de l’overlay objectif">
+        {(!ready || (loading && !coopstreamKey)) ? (
+          <CsGoalPreviewSkeleton />
+        ) : (
+          <>
+            <p className="cs-kicker">Aperçu overlay</p>
+            <div className="cs-anim-preview-stage" data-preset={preset}>
+              {coopstreamKey ? (
+                <div
+                  className={
+                    preset === "lecalme-rebrand"
+                      ? "cs-anim-preview-goal is-rebrand"
+                      : "cs-anim-preview-goal"
+                  }
+                >
+                  <OverlayFollowerGoal
+                    key={preset}
+                    channel={channel || undefined}
+                    coopstreamKey={coopstreamKey}
+                    preset={preset}
+                  />
+                </div>
+              ) : (
+                <p className="cs-mute">Connecte une room pour prévisualiser l’overlay.</p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <CsModal open={editing} title="Modifier l’objectif" onClose={() => setEditing(false)}>
+        <div className="cs-program-form">
+          <CsField label="Texte à afficher">
+            <CsInput value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} />
+          </CsField>
+          <CsField label="Nombre à atteindre">
+            <CsInput
+              inputMode="numeric"
+              value={draftTarget}
+              onChange={(e) => setDraftTarget(e.target.value)}
+            />
+          </CsField>
+          <CsField label="Unité">
+            <CsInput value={draftUnit} onChange={(e) => setDraftUnit(e.target.value)} />
+          </CsField>
+          <CsButton size="sm" disabled={saving} onClick={() => void save()}>
+            {saving ? "Sauvegarde…" : "Enregistrer"}
+          </CsButton>
+        </div>
+      </CsModal>
+    </section>
   )
 }
-
