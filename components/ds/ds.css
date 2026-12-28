@@ -2008,6 +2008,109 @@ html.cs-capture .cs-footer-cles {
   }
 }
 
+.cs-live-home-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cs-live-home-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 42px);
+}
+
+.cs-live-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 28px;
+  margin: 0;
+  color: var(--cs-mute);
+  font-size: 14px;
+}
+
+.cs-live-status-item {
+  color: var(--cs-ink);
+}
+
+.cs-live-chrono {
+  font-family: var(--cs-font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.cs-live-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.cs-live-tile {
+  min-height: 420px;
+}
+
+.cs-live-clock-hand,
+.cs-live-slot-glow,
+.cs-live-wheel-pip,
+.cs-live-goal-core {
+  opacity: 0;
+  transition: opacity 180ms var(--cs-ease);
+}
+
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-clock-hand,
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-slot-glow,
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-wheel-pip,
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-goal-core {
+  opacity: 1;
+}
+
+.cs-live-tile:is(:hover, :focus-visible) .cs-live-clock-hand {
+  animation: cs-live-clock 900ms steps(1, end) infinite;
+}
+
+.cs-live-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  color: var(--cs-mute);
+  font-size: 14px;
+}
+
+.cs-subnav .cs-tab[aria-current="page"] {
+  color: var(--cs-ink);
+}
+
+.cs-subnav .cs-tab[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: var(--cs-ember);
+}
+
+.cs-subnav .cs-tab:focus-visible {
+  outline: 2px solid var(--cs-ember);
+  outline-offset: 2px;
+}
+
+@keyframes cs-live-clock {
+  0%, 100% { fill: #140e0b; }
+  50% { fill: #c2410c; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-live-tile:is(:hover, :focus-visible) .cs-live-clock-hand {
+    animation: none;
+    fill: #c2410c;
+  }
+}
+
 .cs-regie-banner {
   display: flex;
   flex-wrap: wrap;
@@ -2323,6 +2426,13 @@ html.cs-capture .cs-footer-cles {
   padding: 10px;
 }
 
+.cs-gage-block + .cs-gage-done,
+.cs-gage-done {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cs-line);
+}
+
 .cs-gage-head {
   display: flex;
   align-items: center;
@@ -2560,12 +2670,14 @@ html.cs-app .hidden.cs-btn {
   }
 
   .cs-home-tiles,
+  .cs-live-tiles,
   .cs-status-grid,
   .cs-app-header-bar {
     grid-template-columns: 1fr;
   }
 
-  .cs-home-tile {
+  .cs-home-tile,
+  .cs-live-tile {
     min-height: 280px;
   }
 

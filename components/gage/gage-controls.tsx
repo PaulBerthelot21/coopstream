@@ -8,23 +8,30 @@ import { CsButton } from "@/components/ds/button"
 import { CsLoading } from "@/components/ds/loading"
 import { postGageAction, useGageSnapshot } from "@/lib/overlay/use-gage"
 
-/** Gage en cours + boutons « Fait » / « Annuler » (tirage de la roue). */
+/** Gage en cours + compteur des gages terminés (tirage de la roue). */
 export function GageControls({
   coopstreamKey,
   className,
   hideWhenIdle = false,
   compact = false,
   onUpdated,
+  refreshNonce = 0,
 }: {
   coopstreamKey: string
   className?: string
   hideWhenIdle?: boolean
   compact?: boolean
   onUpdated?: () => void
+  refreshNonce?: number
 }) {
   const key = coopstreamKey.trim()
   const { snapshot, setSnapshot, refresh, loaded } = useGageSnapshot(key)
   const [busy, setBusy] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!refreshNonce) return
+    void refresh()
+  }, [refreshNonce, refresh])
 
   const act = React.useCallback(
     async (action: "done" | "cancel") => {
@@ -59,43 +66,48 @@ export function GageControls({
   }
 
   const pending = snapshot?.pending ?? null
-  const done = snapshot?.recentlyDone ?? null
+  const doneCount = snapshot?.doneCount ?? 0
+  const totalCount = snapshot?.totalCount ?? 0
 
-  if (hideWhenIdle && !pending && !done) return null
+  if (hideWhenIdle && !pending) return null
 
   return (
     <section className={className ?? "cs-card cs-gage-live"} data-compact={compact || undefined}>
-      <div className="cs-gage-head">
-        <span>
-          <Flame className="size-4" strokeWidth={1.5} />
-          Gage en cours
-        </span>
-        {snapshot ? (
-          <span className="cs-mute">
-            {snapshot.doneCount}/{snapshot.totalCount} faits
+      <div className="cs-gage-block">
+        <div className="cs-gage-head">
+          <span>
+            <Flame className="size-4" strokeWidth={1.5} />
+            Gage en cours
           </span>
-        ) : null}
+        </div>
+
+        {pending ? (
+          <>
+            <p className="cs-gage-text">{pending.text}</p>
+            <div className="cs-gage-actions">
+              <CsButton size="sm" disabled={busy} onClick={() => void act("done")}>
+                <Check className="size-4" />
+                Fait
+              </CsButton>
+              <CsButton size="sm" variant="secondary" disabled={busy} onClick={() => void act("cancel")}>
+                <Undo2 className="size-4" />
+                Annuler
+              </CsButton>
+            </div>
+          </>
+        ) : (
+          <p className="cs-mute">Aucun gage en attente.</p>
+        )}
       </div>
 
-      {pending ? (
-        <>
-          <p className="cs-gage-text">{pending.text}</p>
-          <div className="cs-gage-actions">
-            <CsButton size="sm" disabled={busy} onClick={() => void act("done")}>
-              <Check className="size-4" />
-              Fait
-            </CsButton>
-            <CsButton size="sm" variant="secondary" disabled={busy} onClick={() => void act("cancel")}>
-              <Undo2 className="size-4" />
-              Annuler
-            </CsButton>
-          </div>
-        </>
-      ) : done ? (
-        <p className="cs-gage-text">{done.text}</p>
-      ) : (
-        <p className="cs-mute">Aucun gage en attente.</p>
-      )}
+      <div className="cs-gage-done">
+        <div className="cs-gage-head">
+          <span>Gages terminés</span>
+          <span className="cs-mute">
+            {doneCount}/{totalCount}
+          </span>
+        </div>
+      </div>
     </section>
   )
 }

@@ -1,5 +1,6 @@
 export const workspaces = [
   { href: "/admin", label: "Live", links: [
+    { href: "/admin", label: "Accueil" },
     { href: "/admin/regie", label: "Programmation" },
     { href: "/admin/animations", label: "Animations" },
   ] },
@@ -36,8 +37,11 @@ export function workspaceForPath(path: string) {
 }
 
 export function isWorkspaceLinkActive(pathname: string, href: string) {
+  if (href === "/admin") {
+    return pathname === "/admin"
+  }
   if (href === "/admin/regie") {
-    return pathname === "/admin" || pathname === "/admin/regie" || pathname.startsWith("/admin/regie/")
+    return pathname === "/admin/regie" || pathname.startsWith("/admin/regie/")
   }
   if (href === "/admin/animations") {
     return LIVE_ANIMATION_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))

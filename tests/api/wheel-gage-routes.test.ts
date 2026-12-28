@@ -185,4 +185,47 @@ describe("/wheel-items/gage", () => {
 
     expect(res.status).toBe(409)
   })
+
+  it("POST restore remet un gage fait en Disponible", async () => {
+    room.mockResolvedValue({ id: "room-1", userId: "u" } as never)
+    updateMany.mockResolvedValue({ count: 1 } as never)
+
+    const res = await post("k1", { action: "restore", id: "b" })
+
+    expect(res.status).toBe(200)
+    expect(updateMany.mock.calls[0]![0]).toMatchObject({
+      where: { roomId: "room-1", id: "b", status: "DONE" },
+      data: { status: "IDLE", drawnAt: null, doneAt: null },
+    })
+  })
+
+  it("POST restore exige un id", async () => {
+    room.mockResolvedValue({ id: "room-1", userId: "u" } as never)
+    expect((await post("k1", { action: "restore" })).status).toBe(400)
+    expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it("POST restore renvoie 409 si le gage n'est pas fait", async () => {
+    room.mockResolvedValue({ id: "room-1", userId: "u" } as never)
+    updateMany.mockResolvedValue({ count: 0 } as never)
+
+    const res = await post("k1", { action: "restore", id: "idle" })
+    expect(res.status).toBe(409)
+  })
+
+  it("POST reset remet tous les gages Disponibles sans supprimer les textes", async () => {
+    room.mockResolvedValue({ id: "room-1", userId: "u" } as never)
+    updateMany.mockResolvedValue({ count: 4 } as never)
+    count.mockResolvedValue(0 as never)
+
+    const res = await post("k1", { action: "reset" })
+    const data = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(updateMany.mock.calls[0]![0]).toMatchObject({
+      where: { roomId: "room-1" },
+      data: { status: "IDLE", drawnAt: null, doneAt: null },
+    })
+    expect(data).toMatchObject({ ok: true, pending: null, recentlyDone: null, doneCount: 0 })
+  })
 })

@@ -18,7 +18,10 @@ describe("workspaceForPath", () => {
   })
 
   it("active les sous-liens Live et Overlays", () => {
-    expect(isWorkspaceLinkActive("/admin", "/admin/regie")).toBe(true)
+    expect(isWorkspaceLinkActive("/admin", "/admin")).toBe(true)
+    expect(isWorkspaceLinkActive("/admin", "/admin/regie")).toBe(false)
+    expect(isWorkspaceLinkActive("/admin/regie", "/admin")).toBe(false)
+    expect(isWorkspaceLinkActive("/admin/regie", "/admin/regie")).toBe(true)
     expect(isWorkspaceLinkActive("/admin/regie/outils", "/admin/regie")).toBe(true)
     expect(isWorkspaceLinkActive("/admin/streamdeck", "/admin/animations")).toBe(true)
     expect(isWorkspaceLinkActive("/admin/animations/roue", "/admin/animations")).toBe(true)

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation"
+import { LiveHome } from "@/components/admin/live-home"
 
 export default function LivePage() {
-  redirect("/admin/regie")
+  return <LiveHome />
 }

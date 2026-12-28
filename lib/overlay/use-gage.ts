@@ -4,9 +4,11 @@ import * as React from "react"
 
 import type { GageSnapshot } from "@/lib/overlay/gage"
 
+export type GageAction = "done" | "cancel" | "restore" | "reset"
+
 export async function postGageAction(
   coopstreamKey: string,
-  action: "done" | "cancel",
+  action: GageAction,
   id?: string,
 ): Promise<{ ok: boolean; snapshot: GageSnapshot | null }> {
   try {

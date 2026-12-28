@@ -94,7 +94,20 @@ export async function GET(
   }
 }
 
-/** Marque le gage en cours : `done` (fait) ou `cancel` (retour dans la roue). */
+const GAGE_ACTIONS = ["done", "cancel", "restore", "reset"] as const
+type GageAction = (typeof GAGE_ACTIONS)[number]
+
+function isGageAction(value: unknown): value is GageAction {
+  return typeof value === "string" && (GAGE_ACTIONS as readonly string[]).includes(value)
+}
+
+/**
+ * Cycle des gages :
+ * - `done` / `cancel` : gage en attente → Fait ou Disponible
+ * - `restore` : un gage Fait redevient Disponible
+ * - `reset` : annule le gage en attente et remet tous les gages Disponibles
+ *   (textes et historique conservés, aucun tirage)
+ */
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ key: string }> },
@@ -111,11 +124,15 @@ export async function POST(
   }
 
   const action = body.action
-  if (action !== "done" && action !== "cancel") {
+  if (!isGageAction(action)) {
     return NextResponse.json({ error: "action invalide" }, { status: 400 })
   }
   const id =
     typeof body.id === "string" && body.id.trim() ? body.id.trim() : undefined
+
+  if (action === "restore" && !id) {
+    return NextResponse.json({ error: "id requis" }, { status: 400 })
+  }
 
   try {
     const room = await prisma.coopStreamRoom.findUnique({
@@ -126,23 +143,41 @@ export async function POST(
       return NextResponse.json({ error: "room introuvable" }, { status: 404 })
     }
 
-    const result = await prisma.wheelTextChallenge.updateMany({
-      where: { roomId: room.id, status: "PENDING", ...(id ? { id } : {}) },
-      data:
-        action === "done"
-          ? { status: "DONE", doneAt: new Date() }
-          : { status: "IDLE", drawnAt: null, doneAt: null },
-    })
+    if (action === "reset") {
+      await prisma.wheelTextChallenge.updateMany({
+        where: { roomId: room.id },
+        data: { status: "IDLE", drawnAt: null, doneAt: null },
+      })
+    } else if (action === "restore") {
+      const result = await prisma.wheelTextChallenge.updateMany({
+        where: { roomId: room.id, id, status: "DONE" },
+        data: { status: "IDLE", drawnAt: null, doneAt: null },
+      })
+      if (result.count === 0) {
+        return NextResponse.json(
+          { error: "gage introuvable ou pas encore fait", ...(await buildSnapshot(room.id)) },
+          { status: 409 },
+        )
+      }
+    } else {
+      const result = await prisma.wheelTextChallenge.updateMany({
+        where: { roomId: room.id, status: "PENDING", ...(id ? { id } : {}) },
+        data:
+          action === "done"
+            ? { status: "DONE", doneAt: new Date() }
+            : { status: "IDLE", drawnAt: null, doneAt: null },
+      })
 
-    if (result.count === 0) {
-      return NextResponse.json(
-        { error: "aucun gage en attente", ...(await buildSnapshot(room.id)) },
-        { status: 409 },
-      )
+      if (result.count === 0) {
+        return NextResponse.json(
+          { error: "aucun gage en attente", ...(await buildSnapshot(room.id)) },
+          { status: 409 },
+        )
+      }
     }
 
     await safeRecordJournalEvent(authResult.key, {
-      id: `gage-${action}-${id ?? "pending"}-${Date.now()}`,
+      id: `gage-${action}-${id ?? "all"}-${Date.now()}`,
       type: "gage",
       payload: { action, id: id ?? null },
     })

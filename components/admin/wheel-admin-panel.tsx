@@ -10,6 +10,7 @@ import { CsField, CsInput } from "@/components/ds/forms"
 import { CsModal } from "@/components/ds/overlays"
 import { CsLoading } from "@/components/ds/loading"
 import { createWheelSpinEvent, publishWheelSpinEvent } from "@/lib/overlay/wheel-spin"
+import { postGageAction } from "@/lib/overlay/use-gage"
 
 type WheelItem = {
   id: string
@@ -34,6 +35,9 @@ export function WheelAdminPanel() {
   const [draftText, setDraftText] = React.useState("")
   const [editing, setEditing] = React.useState<WheelItem | null>(null)
   const [launching, setLaunching] = React.useState(false)
+  const [resetting, setResetting] = React.useState(false)
+  const [resetOpen, setResetOpen] = React.useState(false)
+  const [gageRefreshNonce, setGageRefreshNonce] = React.useState(0)
   const hasLoadedRef = React.useRef(false)
 
   React.useEffect(() => {
@@ -140,6 +144,40 @@ export function WheelAdminPanel() {
     }
   }
 
+  const bumpGage = () => setGageRefreshNonce((n) => n + 1)
+
+  const onRestore = async (id: string) => {
+    if (!coopstreamKey) return
+    const { ok } = await postGageAction(coopstreamKey, "restore", id)
+    if (!ok) {
+      toast.error("Impossible de remettre ce gage disponible.")
+      return
+    }
+    await refresh()
+    bumpGage()
+    toast.success("Gage remis disponible")
+  }
+
+  const onReset = async () => {
+    if (!coopstreamKey) return
+    setResetting(true)
+    try {
+      const { ok } = await postGageAction(coopstreamKey, "reset")
+      if (!ok) {
+        toast.error("Impossible de réinitialiser la roue.")
+        return
+      }
+      setResetOpen(false)
+      await refresh()
+      bumpGage()
+      toast.success("Roue réinitialisée. Tous les gages sont disponibles.")
+    } catch {
+      toast.error("Impossible de réinitialiser la roue.")
+    } finally {
+      setResetting(false)
+    }
+  }
+
   const launchLive = async () => {
     if (!coopstreamKey) return
     if (!window.confirm("Lancer la roue sur l’overlay OBS maintenant ?")) return
@@ -206,6 +244,7 @@ export function WheelAdminPanel() {
             coopstreamKey={coopstreamKey}
             className="cs-gage-live"
             compact
+            refreshNonce={gageRefreshNonce}
             onUpdated={() => void refresh()}
           />
         ) : null}
@@ -233,6 +272,14 @@ export function WheelAdminPanel() {
           >
             Ajouter un gage
           </CsButton>
+          <CsButton
+            size="sm"
+            variant="secondary"
+            disabled={!coopstreamKey || items.length === 0 || resetting}
+            onClick={() => setResetOpen(true)}
+          >
+            Réinitialiser la roue
+          </CsButton>
         </div>
 
         {loading ? (
@@ -250,6 +297,15 @@ export function WheelAdminPanel() {
                   </span>
                 </div>
                 <div className="cs-row" style={{ gap: 6 }}>
+                  {item.status === "DONE" ? (
+                    <CsButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void onRestore(item.id)}
+                    >
+                      Remettre disponible
+                    </CsButton>
+                  ) : null}
                   <CsButton
                     size="sm"
                     variant="secondary"
@@ -286,6 +342,34 @@ export function WheelAdminPanel() {
           <CsButton size="sm" onClick={() => void saveText()}>
             Enregistrer
           </CsButton>
+        </div>
+      </CsModal>
+
+      <CsModal
+        open={resetOpen}
+        title="Réinitialiser la roue"
+        onClose={() => {
+          if (!resetting) setResetOpen(false)
+        }}
+      >
+        <div className="cs-program-form">
+          <p className="cs-mute">
+            Le gage en attente sera annulé et tous les gages redeviendront Disponibles.
+            Les textes et l’historique sont conservés. Aucun tirage ne sera lancé.
+          </p>
+          <div className="cs-row" style={{ gap: 8 }}>
+            <CsButton
+              size="sm"
+              variant="secondary"
+              disabled={resetting}
+              onClick={() => setResetOpen(false)}
+            >
+              Annuler
+            </CsButton>
+            <CsButton size="sm" variant="danger" loading={resetting} onClick={() => void onReset()}>
+              Confirmer la réinitialisation
+            </CsButton>
+          </div>
         </div>
       </CsModal>
     </section>
