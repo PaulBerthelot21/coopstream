@@ -393,6 +393,47 @@ export function animationsScene(): Grid {
   return g
 }
 
+export function controlesScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+
+  rect(g, 8, 12, 50, 44, SCENE.shadow)
+  frame(g, 8, 12, 50, 44, SCENE.bark)
+  rect(g, 10, 14, 46, 40, "#241710")
+  const pads = [SCENE.ember, SCENE.beak, SCENE.glow, SCENE.sand, SCENE.leaf, SCENE.cream]
+  pads.forEach((color, i) => {
+    const x = 14 + (i % 3) * 13
+    const y = 18 + Math.floor(i / 3) * 16
+    rect(g, x, y, 11, 12, color)
+    rect(g, x + 1, y + 1, 9, 3, SCENE.cream)
+  })
+
+  rect(g, 64, 12, 24, 44, SCENE.shadow)
+  frame(g, 64, 12, 24, 44, SCENE.bark)
+  rect(g, 66, 14, 20, 40, "#1c140e")
+  rect(g, 70, 20, 12, 8, SCENE.ember)
+  rect(g, 70, 32, 12, 8, SCENE.beak)
+  rect(g, 70, 44, 12, 8, SCENE.glow)
+
+  rect(g, 0, 60, SCENE_W, 4, SCENE.wood)
+  rect(g, 0, 64, SCENE_W, 32, SCENE.walnut)
+  rect(g, 0, 63, SCENE_W, 1, SCENE.sand)
+
+  rect(g, 8, 70, 36, 20, SCENE.shadow)
+  frame(g, 8, 70, 36, 20, SCENE.bark)
+  rect(g, 10, 72, 32, 16, SCENE.cream)
+  rect(g, 12, 76, 18, 3, SCENE.walnut)
+  rect(g, 12, 81, 12, 2, SCENE.sand)
+
+  rect(g, 50, 70, 38, 20, SCENE.shadow)
+  frame(g, 50, 70, 38, 20, SCENE.bark)
+  rect(g, 52, 72, 34, 16, SCENE.paper)
+  rect(g, 56, 76, 10, 8, SCENE.ember)
+  rect(g, 70, 78, 12, 3, SCENE.walnut)
+
+  return g
+}
+
 function studioDesk(grid: Grid) {
   rect(grid, 0, 64, SCENE_W, 4, SCENE.wood)
   rect(grid, 0, 68, SCENE_W, 28, SCENE.walnut)
@@ -607,6 +648,107 @@ export function avatarStudioScene(): Grid {
   rect(g, 50, 85, 22, 2, SCENE.sand)
   rect(g, 74, 80, 10, 8, SCENE.ember)
 
+  return g
+}
+
+export function overlayScenesFamilyScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+  rect(g, 8, 12, 80, 48, SCENE.shadow)
+  frame(g, 8, 12, 80, 48, SCENE.bark)
+  rect(g, 11, 15, 74, 42, "#2b1c14")
+  rect(g, 11, 15, 74, 10, "#3d2a1c")
+  disc(g, 74, 20, 4, SCENE.tally)
+  rect(g, 18, 30, 28, 18, SCENE.walnut)
+  rect(g, 22, 34, 20, 3, SCENE.cream)
+  rect(g, 22, 40, 14, 2, SCENE.sand)
+  rect(g, 52, 32, 26, 16, SCENE.ink)
+  frame(g, 52, 32, 26, 16, SCENE.ember)
+  rect(g, 56, 38, 18, 2, SCENE.glow)
+  rect(g, 8, 66, 24, 22, SCENE.shadow)
+  frame(g, 8, 66, 24, 22, SCENE.bark)
+  rect(g, 36, 66, 24, 22, SCENE.shadow)
+  frame(g, 36, 66, 24, 22, SCENE.bark)
+  rect(g, 64, 66, 24, 22, SCENE.shadow)
+  frame(g, 64, 66, 24, 22, SCENE.beak)
+  return g
+}
+
+export function overlayWidgetsFamilyScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+  rect(g, 8, 12, 36, 50, SCENE.shadow)
+  frame(g, 8, 12, 36, 50, SCENE.bark)
+  rect(g, 11, 15, 30, 44, "#241710")
+  rect(g, 14, 20, 24, 6, SCENE.cream)
+  rect(g, 14, 29, 20, 5, SCENE.paper)
+  rect(g, 14, 37, 22, 5, SCENE.cream)
+  rect(g, 14, 45, 16, 5, SCENE.paper)
+  rect(g, 50, 12, 38, 22, SCENE.shadow)
+  frame(g, 50, 12, 38, 22, SCENE.bark)
+  rect(g, 54, 18, 18, 3, SCENE.ember)
+  rect(g, 54, 24, 26, 2, SCENE.sand)
+  rect(g, 50, 40, 38, 22, SCENE.shadow)
+  frame(g, 50, 40, 38, 22, SCENE.beak)
+  rect(g, 54, 46, 12, 10, SCENE.wood)
+  rect(g, 70, 48, 14, 3, SCENE.cream)
+  rect(g, 8, 68, 80, 20, SCENE.shadow)
+  frame(g, 8, 68, 80, 20, SCENE.bark)
+  rect(g, 14, 74, 28, 8, SCENE.walnut)
+  rect(g, 48, 76, 32, 3, SCENE.glow)
+  return g
+}
+
+export function overlayAlertsFamilyScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+  rect(g, 14, 16, 68, 22, SCENE.cream)
+  rect(g, 14, 16, 4, 22, SCENE.ember)
+  rect(g, 24, 22, 40, 3, SCENE.walnut)
+  rect(g, 24, 28, 28, 2, SCENE.sand)
+  rect(g, 22, 44, 60, 18, SCENE.paper)
+  rect(g, 22, 44, 4, 18, SCENE.beak)
+  rect(g, 32, 50, 34, 3, SCENE.walnut)
+  rect(g, 32, 56, 22, 2, SCENE.sand)
+  rect(g, 10, 70, 76, 16, SCENE.ink)
+  frame(g, 10, 70, 76, 16, SCENE.ember)
+  rect(g, 16, 76, 40, 3, SCENE.cream)
+  disc(g, 76, 78, 4, SCENE.tally)
+  return g
+}
+
+export function overlayGamesFamilyScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#22160f")
+  disc(g, 32, 36, 20, SCENE.shadow)
+  disc(g, 32, 36, 16, SCENE.walnut)
+  disc(g, 32, 36, 6, SCENE.ember)
+  rect(g, 31, 16, 2, 8, SCENE.glow)
+  rect(g, 58, 16, 28, 20, SCENE.shadow)
+  frame(g, 58, 16, 28, 20, SCENE.bark)
+  rect(g, 62, 22, 8, 8, SCENE.beak)
+  rect(g, 74, 22, 8, 8, SCENE.leaf)
+  rect(g, 10, 64, 76, 24, SCENE.shadow)
+  frame(g, 10, 64, 76, 24, SCENE.bark)
+  rect(g, 16, 70, 18, 12, SCENE.ember)
+  rect(g, 38, 70, 18, 12, SCENE.beak)
+  rect(g, 60, 70, 18, 12, SCENE.glow)
+  return g
+}
+
+export function overlayVisualsFamilyScene(): Grid {
+  const g = blank("#1c140e")
+  wall(g, "#241710")
+  rect(g, 0, 8, SCENE_W, 52, "#3a2418")
+  rect(g, 0, 40, SCENE_W, 20, SCENE.walnut)
+  rect(g, 18, 18, 60, 8, SCENE.cream)
+  rect(g, 24, 20, 48, 4, SCENE.ember)
+  rect(g, 28, 30, 40, 3, SCENE.sand)
+  frame(g, 12, 58, 28, 28, SCENE.beak)
+  rect(g, 16, 62, 20, 20, "#1a120e")
+  disc(g, 64, 70, 10, SCENE.wood)
+  disc(g, 64, 70, 4, SCENE.glow)
+  rect(g, 48, 84, 32, 4, SCENE.bark)
   return g
 }
 

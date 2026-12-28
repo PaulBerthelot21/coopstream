@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 
 import { ackToast, getPendingOverlayCue, tickRoom } from "@/lib/regie/engine"
 import { readKeyFromSearchParams, requireRoomKey } from "@/lib/overlay/room-auth"
+import { migrateLegacyRoomPromo } from "@/lib/regie/legacy-promo"
 import { listTemplates } from "@/lib/regie/store"
 import { regieReadErrorResponse, regieWriteErrorResponse } from "@/lib/regie/http"
 
@@ -12,11 +13,10 @@ export async function GET(req: NextRequest) {
   if (!room.ok) return NextResponse.json({ promo: null, programOwned: false })
 
   try {
+    await migrateLegacyRoomPromo(room.key)
     const promo = await getPendingOverlayCue(room.key, "promo")
     const templates = await listTemplates(room.key, "twitch")
-    const programOwned = templates.some(
-      (item) => item.kind === "promo" && item.enabled,
-    )
+    const programOwned = templates.some((item) => item.kind === "promo")
     return NextResponse.json(
       { promo, programOwned },
       { headers: { "Cache-Control": "no-store" } },

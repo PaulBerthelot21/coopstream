@@ -79,8 +79,10 @@ const ACTIONS: {
 
 export function RemotePanel({
   initialKey = "",
+  embedded = false,
 }: {
   initialKey?: string
+  embedded?: boolean
 }) {
   const [displayName, setDisplayName] = React.useState("Pote")
   const [coopstreamKey, setCoopstreamKey] = React.useState(initialKey)
@@ -245,11 +247,11 @@ export function RemotePanel({
   }, [clipUrl, coopstreamKey, displayName])
 
   return (
-    <div className="cs-page cs-page-narrow">
+    <div className={embedded ? "cs-controles-section" : "cs-page cs-page-narrow"}>
       <header className="cs-page-header">
         <div>
           <p className="cs-kicker">Télécommande potes</p>
-          <h1>Contrôle live</h1>
+          {embedded ? <h2 className="cs-display" style={{ fontSize: 28, margin: "8px 0" }}>Contrôle live</h2> : <h1>Contrôle live</h1>}
           <p className="cs-mute">
             Un bouton envoie un toast, un gage ou un son sur les overlays OBS
           </p>

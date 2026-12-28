@@ -24,7 +24,7 @@ const PREVIEW_HREFS: Record<OverlayTestKind, string> = {
   sound: "/overlay-sound-cue",
 }
 
-export function OverlayTestPanel() {
+export function OverlayTestPanel({ embedded = false }: { embedded?: boolean }) {
   const [displayName, setDisplayName] = React.useState("BryanTest")
   const [coopstreamKey, setCoopstreamKey] = React.useState("")
   const { preset } = useOverlayPreset()
@@ -78,11 +78,15 @@ export function OverlayTestPanel() {
     [coopstreamKey, displayName],
   )
 
-  return (
-    <main className="cs-page">
+  const content = (
+    <>
       <div>
-        <p className="cs-kicker">Overlays</p>
-        <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Test des alertes</h1>
+        <p className="cs-kicker">{embedded ? "Live" : "Overlays"}</p>
+        {embedded ? (
+          <h2 className="cs-display" style={{ fontSize: "clamp(22px, 3vw, 28px)", margin: "8px 0" }}>Test des alertes</h2>
+        ) : (
+          <h1 className="cs-display" style={{ fontSize: "clamp(30px, 4vw, 42px)", margin: "8px 0" }}>Test des alertes</h1>
+        )}
         <p className="cs-mute" style={{ maxWidth: 520 }}>
           Déclenche un toast follow, sub ou raid sur les sources OBS de la même origine
         </p>
@@ -155,6 +159,9 @@ export function OverlayTestPanel() {
           {origin || "ton domaine"}).
         </p>
       </div>
-    </main>
+    </>
   )
+
+  if (embedded) return <section className="cs-controles-section">{content}</section>
+  return <main className="cs-page">{content}</main>
 }

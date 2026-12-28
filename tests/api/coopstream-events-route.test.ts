@@ -157,6 +157,46 @@ describe("POST /api/coopstream/rooms/[key]/events", () => {
     })
   })
 
+  it("conserve lien et CTA sans relancer le cycle après reprise", async () => {
+    getSession.mockResolvedValue({
+      user: { id: "user-1", email: "a@b.c" },
+    } as never)
+    findUnique.mockResolvedValue({
+      id: "rid",
+      userId: "user-1",
+      promoMigrated: true,
+    } as never)
+    updateRoom.mockResolvedValue({} as never)
+
+    const response = await POST(
+      makeRequest({
+        type: "UPSERT_PROMO",
+        payload: {
+          enabled: true,
+          messages: ["abonne-toi"],
+          link: "https://youtube.com/@x",
+          cta: "Voir",
+          intervalMs: 120_000,
+          durationMs: 10_000,
+        },
+      }),
+      { params: Promise.resolve({ key: "promo-room" }) },
+    )
+
+    expect(response.status).toBe(200)
+    expect(updateRoom).toHaveBeenCalledWith({
+      where: { id: "rid" },
+      data: {
+        promoEnabled: false,
+        promoMessage: "abonne-toi",
+        promoLink: "https://youtube.com/@x",
+        promoCta: "Voir",
+        promoIntervalMs: 120_000,
+        promoDurationMs: 10_000,
+      },
+    })
+  })
+
   it("retourne 503 si UPSERT_PROMO échoue côté DB (ex. colonnes promo absentes)", async () => {
     getSession.mockResolvedValue({
       user: { id: "user-1", email: "a@b.c" },

@@ -96,7 +96,7 @@ export async function POST(
 
     const existingRoom = await prisma.coopStreamRoom.findUnique({
       where: { key: coopstreamKey },
-      select: { id: true, userId: true },
+      select: { id: true, userId: true, promoMigrated: true },
     })
 
     let roomId: string
@@ -310,7 +310,7 @@ export async function POST(
         await prisma.coopStreamRoom.update({
           where: { id: roomId },
           data: {
-            promoEnabled: payload.enabled,
+            promoEnabled: existingRoom?.promoMigrated ? false : payload.enabled,
             promoMessage: serializePromoMessages(messages),
             promoLink: link || null,
             promoCta: cta || null,

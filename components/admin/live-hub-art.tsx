@@ -5,18 +5,27 @@ import {
   SCENE_H,
   SCENE_W,
   animationsScene,
+  controlesScene,
   programmationScene,
   sceneToRects,
 } from "@/components/home/pixel-scene"
 
+export type LiveHubSpace = "programmation" | "animations" | "controles"
+
+function sceneFor(space: LiveHubSpace) {
+  if (space === "programmation") return programmationScene()
+  if (space === "animations") return animationsScene()
+  return controlesScene()
+}
+
 function PixelArt({
-  scene,
+  space,
   children,
 }: {
-  scene: "programmation" | "animations"
+  space: LiveHubSpace
   children?: ReactNode
 }) {
-  const rects = sceneToRects(scene === "programmation" ? programmationScene() : animationsScene())
+  const rects = sceneToRects(sceneFor(space))
   return (
     <svg
       className="cs-home-tile-art"
@@ -40,10 +49,10 @@ function PixelArt({
   )
 }
 
-export function LiveHubArt({ space }: { space: "programmation" | "animations" }) {
+export function LiveHubArt({ space }: { space: LiveHubSpace }) {
   if (space === "programmation") {
     return (
-      <PixelArt scene="programmation">
+      <PixelArt space={space}>
         <g className="cs-live-motion cs-live-motion-program">
           <rect className="cs-live-clock-hand" x={76} y={22} width={1} height={6} fill={SCENE.ink} />
           <rect className="cs-live-slot-glow" x={20} y={34} width={30} height={2} fill={SCENE.glow} />
@@ -52,11 +61,22 @@ export function LiveHubArt({ space }: { space: "programmation" | "animations" })
     )
   }
 
+  if (space === "animations") {
+    return (
+      <PixelArt space={space}>
+        <g className="cs-live-motion cs-live-motion-anim">
+          <rect className="cs-live-wheel-pip" x={68} y={16} width={4} height={3} fill={SCENE.cream} />
+          <rect className="cs-live-goal-core" x={23} y={29} width={2} height={2} fill={SCENE.glow} />
+        </g>
+      </PixelArt>
+    )
+  }
+
   return (
-    <PixelArt scene="animations">
-      <g className="cs-live-motion cs-live-motion-anim">
-        <rect className="cs-live-wheel-pip" x={68} y={16} width={4} height={3} fill={SCENE.cream} />
-        <rect className="cs-live-goal-core" x={23} y={29} width={2} height={2} fill={SCENE.glow} />
+    <PixelArt space={space}>
+      <g className="cs-live-motion cs-live-motion-controles">
+        <rect className="cs-live-pad-glow" x={14} y={18} width={11} height={12} fill={SCENE.glow} />
+        <rect className="cs-live-test-glow" x={70} y={20} width={12} height={3} fill={SCENE.cream} />
       </g>
     </PixelArt>
   )

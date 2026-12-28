@@ -1122,6 +1122,8 @@ export async function setEventSubStatus(
 }
 
 export async function getRegieSnapshot(roomKey: string, now = Date.now()) {
+  const { migrateLegacyRoomPromo } = await import("@/lib/regie/legacy-promo")
+  await migrateLegacyRoomPromo(roomKey)
   await tickRoom(roomKey, now, { reconcile: true })
   const session = await getLiveSession(roomKey)
   const templates = await listTemplates(

@@ -13,8 +13,10 @@ describe("chrome paths", () => {
 
   it("keeps chrome on the overlay library and alert tester", () => {
     expect(isOverlayOnlyPath("/overlay")).toBe(false)
+    expect(isOverlayOnlyPath("/overlay/scenes")).toBe(false)
     expect(isOverlayOnlyPath("/overlay-test")).toBe(false)
     expect(isBareChromePath("/overlay")).toBe(false)
+    expect(isBareChromePath("/overlay/widgets")).toBe(false)
   })
 
   it("keeps the design system as a private bare page", () => {

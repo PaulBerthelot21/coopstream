@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 
 import { prisma } from "@/lib/prisma"
+import { migrateLegacyRoomPromo } from "@/lib/regie/legacy-promo"
 import type { Challenge } from "@/lib/types/challenge"
 
 function toChallenge(external: {
@@ -38,6 +39,7 @@ export async function GET(
   }
 
   try {
+    await migrateLegacyRoomPromo(coopstreamKey)
     const room = await prisma.coopStreamRoom.findUnique({
       where: { key: coopstreamKey },
       select: {

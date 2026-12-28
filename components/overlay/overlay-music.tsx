@@ -16,6 +16,7 @@ export function OverlayMusic({ musicKey }: { musicKey: string }) {
   const report = useRef({ status: "paused", trackId: "", ended: false })
   const attempted = useRef("")
   useEffect(() => {
+    if (window.self !== window.top) return
     const playerId = crypto.randomUUID()
     let active = true
     let timer: ReturnType<typeof setTimeout>

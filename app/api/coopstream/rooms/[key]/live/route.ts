@@ -16,6 +16,7 @@ import {
   triggerEventNow,
 } from "@/lib/regie/engine"
 import { exportLiveJournal } from "@/lib/regie/journal"
+import { savePromoDisplay } from "@/lib/regie/legacy-promo"
 import { isRegieEventSubStatus } from "@/lib/regie/types"
 import { parseOffsetMs, parseRfc3339Ms } from "@/lib/regie/time"
 import { sanitizeTemplateId } from "@/lib/regie/ids"
@@ -143,6 +144,13 @@ export async function POST(
           intervalMs,
         })
         return NextResponse.json({ ok: true, template })
+      }
+      case "promo-display": {
+        await savePromoDisplay(roomKey, {
+          link: body.link,
+          cta: body.cta,
+        })
+        return NextResponse.json({ ok: true })
       }
       case "enable":
       case "disable": {

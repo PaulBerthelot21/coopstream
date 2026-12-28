@@ -4,6 +4,9 @@ const nextConfig = {
     return [
       { source: "/profile", destination: "/espace?section=profil", permanent: false },
       { source: "/settings", destination: "/espace?section=preferences", permanent: false },
+      { source: "/overlay/promo", destination: "/admin/regie", permanent: false },
+      { source: "/overlay/social", destination: "/admin/animations/reseaux", permanent: false },
+      { source: "/admin/promo", destination: "/admin/regie", permanent: false },
     ]
   },
   images: {

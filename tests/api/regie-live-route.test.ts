@@ -42,6 +42,7 @@ import { resetMemoryRegieStore } from "@/lib/regie/store"
 
 const getSession = vi.mocked(auth.api.getSession)
 const findRoom = vi.mocked(prisma.coopStreamRoom.findUnique)
+const updateRoom = vi.mocked(prisma.coopStreamRoom.update)
 
 function livePost(key: string, body: unknown) {
   return POST(
@@ -170,5 +171,22 @@ describe("API régie live", () => {
     )
     const bodyB = (await toastB.json()) as { toast: { title: string } | null }
     expect(bodyB.toast).toBeNull()
+  })
+
+  it("enregistre le lien et le CTA d’affichage promo", async () => {
+    updateRoom.mockResolvedValue({} as never)
+    const res = await livePost("room-a", {
+      action: "promo-display",
+      link: "https://youtube.com/@x",
+      cta: "Voir",
+    })
+    expect(res.status).toBe(200)
+    expect(updateRoom).toHaveBeenCalledWith({
+      where: { key: "room-a" },
+      data: {
+        promoLink: "https://youtube.com/@x",
+        promoCta: "Voir",
+      },
+    })
   })
 })

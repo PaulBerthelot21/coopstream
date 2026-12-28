@@ -16,6 +16,7 @@ export function readOverlayKey(search: string): string {
 export function useOverlayHeartbeat(overlay: string, enabled: boolean) {
   React.useEffect(() => {
     if (!enabled) return
+    if (window.self !== window.top) return
     const coopstreamKey = readOverlayKey(window.location.search)
     if (!coopstreamKey) return
 

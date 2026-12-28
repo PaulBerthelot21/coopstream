@@ -1,9 +1,14 @@
 import Link from "next/link"
 
-import { LiveHubArt } from "@/components/admin/live-hub-art"
+import { LiveHubArt, type LiveHubSpace } from "@/components/admin/live-hub-art"
 import { CsPage } from "@/components/ds/page"
 
-const TILES = [
+const TILES: {
+  href: string
+  title: string
+  description: string
+  space: LiveHubSpace
+}[] = [
   {
     href: "/admin/regie",
     title: "Messages",
@@ -16,7 +21,13 @@ const TILES = [
     description: "Objectifs, roue et réseaux sociaux.",
     space: "animations",
   },
-] as const
+  {
+    href: "/admin/controles",
+    title: "Contrôles",
+    description: "Tests d’alertes et actions ponctuelles.",
+    space: "controles",
+  },
+]
 
 export function LiveHome() {
   return (

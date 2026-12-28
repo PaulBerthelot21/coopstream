@@ -33,6 +33,10 @@ const DEFAULT_SIZE: Record<string, { width: number; height: number }> = {
   "/overlay-outro": { width: 1920, height: 1080 },
   "/overlay-pause": { width: 1920, height: 1080 },
   "/overlay-scene-chat": { width: 1920, height: 1080 },
+  "/overlay-intro-3d": { width: 1920, height: 1080 },
+  "/overlay-intro-cs": { width: 1920, height: 1080 },
+  "/overlay-talk": { width: 560, height: 520 },
+  "/overlay-music": { width: 480, height: 180 },
 }
 
 export function buildObsExport(input: {

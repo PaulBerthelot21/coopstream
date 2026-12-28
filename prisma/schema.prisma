@@ -46,6 +46,8 @@ model CoopStreamRoom {
   promoIntervalMs Int?
   /// Durée d’affichage d’une apparition (ms).
   promoDurationMs Int?
+  /// La promo room a été reprise dans les messages programmés.
+  promoMigrated   Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

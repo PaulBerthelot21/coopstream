@@ -41,6 +41,8 @@ type Draft = {
   message: string
   durationSec: string
   enabled: boolean
+  link: string
+  cta: string
 }
 
 const POLL_MS = 4000
@@ -55,6 +57,8 @@ const EMPTY_DRAFT: Draft = {
   message: "",
   durationSec: String(Math.round(REGIE_DEFAULT_DURATION_MS / 1000)),
   enabled: true,
+  link: "",
+  cta: "",
 }
 
 export function RegieLiveAdminPanel() {
@@ -65,6 +69,8 @@ export function RegieLiveAdminPanel() {
   const [channel, setChannel] = React.useState("")
   const [draft, setDraft] = React.useState<Draft | null>(null)
   const [preview, setPreview] = React.useState(false)
+  const [promoLink, setPromoLink] = React.useState("")
+  const [promoCta, setPromoCta] = React.useState("")
 
   useRegieEventSub({
     coopstreamKey,
@@ -88,6 +94,17 @@ export function RegieLiveAdminPanel() {
     if (!res.ok) return
     const data = (await res.json()) as Snapshot
     setSnapshot(data)
+    try {
+      const roomRes = await fetch(`/api/coopstream/rooms/${encodeURIComponent(key)}`, {
+        cache: "no-store",
+      })
+      if (!roomRes.ok) return
+      const room = (await roomRes.json()) as { promoLink?: string | null; promoCta?: string | null }
+      setPromoLink(room.promoLink?.trim() ?? "")
+      setPromoCta(room.promoCta?.trim() ?? "")
+    } catch {
+      // l’affichage overlay garde le dernier lien / CTA connus
+    }
   }, [])
 
   React.useEffect(() => {
@@ -161,7 +178,7 @@ export function RegieLiveAdminPanel() {
 
   const openCreate = () => {
     setPreview(false)
-    setDraft({ ...EMPTY_DRAFT })
+    setDraft({ ...EMPTY_DRAFT, link: promoLink, cta: promoCta })
   }
 
   const openEdit = (template: RegieTemplate) => {
@@ -177,6 +194,8 @@ export function RegieLiveAdminPanel() {
       message: template.message,
       durationSec: String(Math.round(template.durationMs / 1000)),
       enabled: template.enabled !== false,
+      link: promoLink,
+      cta: promoCta,
     })
   }
 
@@ -216,10 +235,17 @@ export function RegieLiveAdminPanel() {
       durationMs: Math.max(2, Number(draft.durationSec) || 6) * 1000,
       enabled: draft.enabled,
     })
-    if (ok) {
-      toast.success(draft.templateId ? "Message mis à jour." : "Message ajouté.")
-      setDraft(null)
+    if (!ok) return
+    if (draft.kind === "promo") {
+      const displayOk = await post({
+        action: "promo-display",
+        link: draft.link,
+        cta: draft.cta,
+      })
+      if (!displayOk) return
     }
+    toast.success(draft.templateId ? "Message mis à jour." : "Message ajouté.")
+    setDraft(null)
   }
 
   return (
@@ -355,15 +381,31 @@ export function RegieLiveAdminPanel() {
                     </CsField>
                   </>
                 ) : (
-                  <CsField
-                    label="Message"
-                    hint="Une ligne par texte. Plusieurs lignes s’alternent à l’écran."
-                  >
-                    <CsTextarea
-                      value={draft.message}
-                      onChange={(e) => setDraft({ ...draft, message: e.target.value })}
-                    />
-                  </CsField>
+                  <>
+                    <CsField
+                      label="Message"
+                      hint="Une ligne par texte. Plusieurs lignes s’alternent à l’écran."
+                    >
+                      <CsTextarea
+                        value={draft.message}
+                        onChange={(e) => setDraft({ ...draft, message: e.target.value })}
+                      />
+                    </CsField>
+                    <CsField label="Lien" hint="Facultatif, affiché sous le message sur /overlay-promo.">
+                      <CsInput
+                        value={draft.link}
+                        onChange={(e) => setDraft({ ...draft, link: e.target.value })}
+                        placeholder="https://…"
+                      />
+                    </CsField>
+                    <CsField label="Label CTA" hint="Facultatif.">
+                      <CsInput
+                        value={draft.cta}
+                        onChange={(e) => setDraft({ ...draft, cta: e.target.value })}
+                        placeholder="Voir les rediffs"
+                      />
+                    </CsField>
+                  </>
                 )}
                 <CsField label="Moment" hint="Depuis le début du live, par exemple 10 min.">
                   <CsInput
@@ -390,6 +432,11 @@ export function RegieLiveAdminPanel() {
                     onChange={(e) => setDraft({ ...draft, durationSec: e.target.value })}
                   />
                 </CsField>
+                <CsToggle
+                  label="Activer le message"
+                  checked={draft.enabled}
+                  onChange={(enabled) => setDraft({ ...draft, enabled })}
+                />
                 <div className="cs-row" style={{ gap: 8, flexWrap: "wrap" }}>
                   <CsButton size="sm" variant="secondary" onClick={() => setPreview((value) => !value)}>
                     {preview ? "Masquer l’aperçu" : "Aperçu"}
@@ -441,6 +488,8 @@ function IsolatedPreview({ draft }: { draft: Draft }) {
           {messages.length > 1 ? (
             <span>Puis : {messages.slice(1).join(" · ")}</span>
           ) : null}
+          {draft.cta ? <span>{draft.cta}</span> : null}
+          {draft.link ? <span>{draft.link.replace(/^https?:\/\//i, "")}</span> : null}
         </div>
       </div>
     )
