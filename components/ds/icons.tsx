@@ -116,3 +116,11 @@ export const IconOverlay = icon(
     <rect x="4" y="4" width="9" height="8" stroke="currentColor" strokeWidth="1.5" />
   </>,
 )
+
+export const IconSpace = icon(
+  <>
+    <rect x="6" y="2" width="4" height="4" fill="currentColor" />
+    <rect x="3" y="8" width="10" height="2" fill="currentColor" />
+    <rect x="4" y="10" width="8" height="4" fill="currentColor" />
+  </>,
+)

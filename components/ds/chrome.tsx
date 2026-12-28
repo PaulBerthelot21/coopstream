@@ -2,10 +2,27 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 
 import { DsBird } from "@/components/ds/ds-bird"
-import { IconMenu } from "@/components/ds/icons"
+import { IconLive, IconMenu, IconOverlay, IconSpace, IconStudio } from "@/components/ds/icons"
+import { ACCOUNT_PATH } from "@/lib/account-sections"
+import { workspaceForPath } from "@/lib/workspaces"
 import { cn } from "@/lib/utils"
+
+const FOOTER_LINKS = [
+  { href: "/admin", label: "Live", Icon: IconLive },
+  { href: "/studio", label: "Studio", Icon: IconStudio },
+  { href: "/overlay", label: "Overlays", Icon: IconOverlay },
+  { href: ACCOUNT_PATH, label: "Mon espace", Icon: IconSpace },
+] as const
+
+function isFooterLinkActive(pathname: string, href: string) {
+  if (href === ACCOUNT_PATH) {
+    return pathname === ACCOUNT_PATH || pathname === "/profile" || pathname === "/settings"
+  }
+  return workspaceForPath(pathname)?.href === href
+}
 
 export function CsHeader({
   live,
@@ -44,59 +61,34 @@ export function CsHeader({
   )
 }
 
-export function CsFooter({
-  live = false,
-  railLabel = "Châssis · piste A",
-  links = [
-    { href: "#tokens", label: "Tokens" },
-    { href: "#composants", label: "Composants" },
-    { href: "#regie", label: "Régie" },
-  ],
-  statusLabel,
-  timeLabel = "01:24:08",
-}: {
-  live?: boolean
-  railLabel?: string
-  links?: { href: string; label: string }[]
-  statusLabel?: string
-  timeLabel?: string
-}) {
-  const badge = statusLabel ?? (live ? "Live" : "Hors ligne")
+export function CsFooter({ live = false }: { live?: boolean }) {
+  const pathname = usePathname()
+
   return (
     <footer className="cs-footer-cles">
-      <div className="cs-wrap cs-footer-rail">
-        <span>{railLabel}</span>
-        <span className="cs-row">
-          <span className="cs-tally" data-on={live} />
-          {live ? "Antenne ouverte" : "Standby"}
-        </span>
-      </div>
       <div className="cs-wrap cs-footer-cles-inner">
-        <div className="cs-footer-perch">
-          <DsBird pixel={2} mood={live ? "watch" : "sleep"} perch={false} title="Mascotte du châssis" />
-          <span className="cs-footer-ledge" aria-hidden="true" />
-        </div>
-        <div className="cs-footer-copy">
-          <p className="cs-kicker" style={{ color: "#e07a2f" }}>CoopStream</p>
-          <p className="cs-title" style={{ fontSize: 26, margin: "8px 0 6px", color: "#fff6ea" }}>
-            Le pupitre se referme.
-          </p>
-          <p style={{ color: "#cbbba6", margin: 0, maxWidth: 420 }}>
-            Encre chaude, lampe tally, perchoir bas. L’oiseau reste au poste, même hors antenne.
-          </p>
-        </div>
-        <div className="cs-footer-aside">
-          <nav className="cs-footer-nav" aria-label="Pied de page">
-            {links.map((link) => (
-              <Link key={link.href} href={link.href}>{link.label}</Link>
-            ))}
-          </nav>
-          <div className="cs-footer-status">
-            <span className={live ? "cs-badge cs-badge-live" : "cs-badge cs-badge-off"}>
-              {badge}
-            </span>
-            <span className="cs-mono" style={{ color: "#cbbba6", fontSize: 12 }}>{timeLabel}</span>
+        <div className="cs-footer-brand">
+          <DsBird pixel={2} mood={live ? "watch" : "sleep"} perch title="Mascotte du châssis" />
+          <div className="cs-footer-copy">
+            <p className="cs-kicker">COOPSTREAM</p>
+            <p className="cs-footer-line">On se retrouve à l’antenne.</p>
           </div>
+        </div>
+        <nav className="cs-footer-nav" aria-label="Pied de page">
+          {FOOTER_LINKS.map(({ href, label, Icon }) => {
+            const active = isFooterLinkActive(pathname, href)
+            return (
+              <Link key={href} href={href} aria-current={active ? "page" : undefined}>
+                <Icon />
+                {label}
+              </Link>
+            )
+          })}
+        </nav>
+        <div className="cs-footer-status">
+          <span className={live ? "cs-badge cs-badge-live" : "cs-badge cs-badge-off"}>
+            {live ? "En direct" : "Hors antenne"}
+          </span>
         </div>
       </div>
     </footer>
