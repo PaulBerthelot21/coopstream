@@ -26,31 +26,28 @@ Note : pendant la phase `next build`, l’application applique des fallbacks con
 
 ## Migrations Prisma (production)
 
-`npm run build` ne fait que `prisma generate` — **pas** `prisma migrate deploy`. Après un merge qui ajoute des colonnes (ex. overlay promo), il faut appliquer les migrations sur la base **production** avant d’utiliser la feature.
+L’application runtime utilise `DATABASE_URL` (connexion Neon **poolée**, hôte `-pooler`). Prisma Migrate utilise une connexion **directe** distincte : `DATABASE_URL_UNPOOLED`, `DIRECT_URL` ou `POSTGRES_URL_NON_POOLING`. `prisma.config.ts` ne doit jamais pointer le CLI vers le pooler : `pg_advisory_lock` y laisse le verrou `72707369` et provoque `P1002`.
+
+Sur Vercel, le build production exécute `npm run build` puis `npm run prisma:migrate:deploy`. Le script conserve le verrou PostgreSQL et réessaie `P1002` si un autre déploiement migre déjà. Ne pas définir `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK`.
 
 ### Symptôme typique
 
 - `/admin/promo` → Sauvegarder échoue (toast d’erreur).
 - L’API `POST /api/coopstream/rooms/<key>/events` avec `UPSERT_PROMO` renvoie **503** `{ "error": "DB indisponible (migrations manquantes ?)" }` si les colonnes `promo*` n’existent pas encore.
+- Un déploiement Vercel réussit `next build` puis échoue sur `prisma migrate deploy` avec `P1002` / `pg_advisory_lock(72707369)`.
 
 ### Étapes (sans coller de secrets)
 
-1. Récupérer `DATABASE_URL` depuis le dashboard d’hébergement (Vercel → Project → Settings → Environment Variables, ou le provider Postgres / Neon). Ne pas coller l’URL dans un chat / ticket.
+1. Récupérer `DATABASE_URL` (poolée, runtime) et `DATABASE_URL_UNPOOLED` (directe, migrations) depuis le dashboard d’hébergement. Ne pas coller d’URL dans un chat / ticket.
 2. En local, depuis la racine du repo à jour (`main`) :
 
 ```bash
-export DATABASE_URL="…"   # URL prod, dans ton shell seulement
+export DATABASE_URL="…"              # poolée, shell seulement
+export DATABASE_URL_UNPOOLED="…"     # directe, shell seulement
 npm run prisma:migrate:deploy
 ```
 
-Équivalent : `npx prisma migrate deploy --schema prisma/schema.prisma`
-
-3. Vérifier que Prisma applique (ou confirme déjà appliquée) la migration `20261215080000_add_promo_overlay_fields` (colonnes `promoEnabled`, `promoMessage`, `promoLink`, `promoCta`, `promoIntervalMs`, `promoDurationMs` sur `CoopStreamRoom`).
-4. Recharger `/admin/promo` et sauvegarder à nouveau — pas besoin de redéployer l’app si le code promo est déjà en prod.
-
-### Pourquoi ce n’est pas dans `build`
-
-Au build Vercel, `DATABASE_URL` n’est pas toujours injectée (un fallback local est utilisé uniquement pour `prisma generate`). Brancher `migrate deploy` sur `build` risque donc d’échouer ou de viser la mauvaise base. La migration reste une étape **explicite** post-merge / pré-usage feature.
+3. Vérifier que Prisma applique (ou confirme déjà appliquée) les migrations en attente. Un second `npm run prisma:migrate:deploy` doit répondre `No pending migrations to apply`.
 
 ## Features live pack
 
@@ -158,20 +155,11 @@ export DATABASE_URL="postgresql://coopstream:coopstream@127.0.0.1:5432/coopstrea
 npm run test:live-migrate-deploy
 ```
 
-La recette refuse tout hôte non local. Elle prépare une base jetable au schéma pré-live avec un `_prisma_migrations` légitime, insère des données existantes, lance `prisma migrate deploy` deux fois, vérifie que ces données sont conservées et que le second passage répond `No pending migrations to apply`. Elle ne DROP aucune table `Live*`.
+La recette refuse tout hôte non local. Elle prépare une base jetable au schéma **antérieur** à `20261223120000_add_live_state_tables` (frontière chronologique, pas une liste d’exclusion), avec un `_prisma_migrations` légitime, insère des données existantes, lance `prisma migrate deploy` deux fois, vérifie que ces données sont conservées et que le second passage répond `No pending migrations to apply`. Elle ne DROP aucune table `Live*`.
 
-### Migration live (production) — ne pas lancer depuis la CI
+### Migration production
 
-`npm run build` ne fait que `prisma generate`. Après merge, appliquer **explicitement** sur la base cible (jamais coller `DATABASE_URL`) :
-
-```bash
-export DATABASE_URL="…"   # dashboard d’hébergement, shell local seulement
-npm run prisma:migrate:deploy
-```
-
-Vérifier que `20261223120000_add_live_state_tables` est appliquée (tables `LiveHypeState`, `LiveClip`, `LiveWheelSpin`, `LiveGsiSnapshot`, `LiveOverlayHeartbeat`, `LiveWheelHeartbeat`, `LiveTestEvent`). Un second `migrate deploy` doit être idempotent.
-
-La régie live ajoute `20261223140000_add_regie_live_tables` (`LiveStreamSession`, `LiveRegieTemplate`, `LiveRegieEvent`, `LiveRegieRuntime`). La V2 ajoute `20261223180000_add_regie_live_v2` (une session live par room, `LiveTwitchMessage`, `LiveJournalEvent`, file FIFO). Le lot de fiabilisation ajoute `20261223200000_regie_live_harden` (conversion des anciens `fired`, `displayedAt`, une seule lecture toast par room). À appliquer explicitement après merge, jamais depuis cette PR, et jamais coller `DATABASE_URL`.
+Le déploiement Vercel production applique `prisma migrate deploy` après un `next build` réussi, via la connexion directe. Un second passage doit être idempotent. Ne pas coller `DATABASE_URL` ni `DATABASE_URL_UNPOOLED`.
 
 ### Recette Régie Live V2
 

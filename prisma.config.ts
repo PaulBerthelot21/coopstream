@@ -2,6 +2,7 @@
 // npm install --save-dev prisma dotenv
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
+import { resolvePrismaCliDatabaseUrl } from "./scripts/prisma-database-url.mjs";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -9,6 +10,7 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    // Prisma 7 : le CLI (migrate) lit cette URL. Toujours la connexion directe.
+    url: resolvePrismaCliDatabaseUrl(process.env),
   },
 });

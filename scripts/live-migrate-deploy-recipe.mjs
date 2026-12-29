@@ -51,12 +51,33 @@ function prismaUrl(dbName) {
   return url.toString()
 }
 
+function prismaEnv(url) {
+  return {
+    ...process.env,
+    DATABASE_URL: url,
+    DIRECT_URL: url,
+    DATABASE_URL_UNPOOLED: url,
+    POSTGRES_URL_NON_POOLING: url,
+  }
+}
+
 function runPrisma(args, url) {
-  const result = spawnSync("npx", ["prisma", ...args, "--schema", "prisma/schema.prisma"], {
-    cwd: root,
-    encoding: "utf8",
-    env: { ...process.env, DATABASE_URL: url },
-  })
+  const command =
+    args[0] === "migrate" && args[1] === "deploy"
+      ? ["node", "scripts/prisma-migrate-deploy.mjs"]
+      : ["npx", "prisma", ...args, "--schema", "prisma/schema.prisma"]
+  const result =
+    process.platform === "win32"
+      ? spawnSync("cmd.exe", ["/c", ...command], {
+          cwd: root,
+          encoding: "utf8",
+          env: prismaEnv(url),
+        })
+      : spawnSync(command[0], command.slice(1), {
+          cwd: root,
+          encoding: "utf8",
+          env: prismaEnv(url),
+        })
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`
   process.stdout.write(output)
   if (result.status !== 0) fail(`prisma ${args.join(" ")} a échoué`)
@@ -258,23 +279,17 @@ async function main() {
   const url = prismaUrl(recipeDb)
   await resetDatabase(adminUrl, recipeDb)
 
-  const pending = [
-    liveMigration,
-    "20261223140000_add_regie_live_tables",
-    v2Migration,
-    hardenMigration,
-  ]
-  const preLive = migrationDirs().filter((name) => !pending.includes(name))
+  const dirs = migrationDirs()
+  const liveIndex = dirs.indexOf(liveMigration)
+  const v2Index = dirs.indexOf(v2Migration)
+  const hardenIndex = dirs.indexOf(hardenMigration)
+  if (liveIndex <= 0) fail(`frontière live introuvable: ${liveMigration}`)
+  if (v2Index < 0) fail(`migration V2 absente du dépôt: ${v2Migration}`)
+  if (hardenIndex < 0) fail(`migration harden absente du dépôt: ${hardenMigration}`)
+  const preLive = dirs.slice(0, liveIndex)
+  const pending = dirs.slice(liveIndex)
   if (preLive.length === 0) fail("aucune migration pré-live trouvée")
-  if (!migrationDirs().includes(liveMigration)) {
-    fail(`migration live absente du dépôt: ${liveMigration}`)
-  }
-  if (!migrationDirs().includes(v2Migration)) {
-    fail(`migration V2 absente du dépôt: ${v2Migration}`)
-  }
-  if (!migrationDirs().includes(hardenMigration)) {
-    fail(`migration harden absente du dépôt: ${hardenMigration}`)
-  }
+  if (pending.length === 0) fail("aucune migration à appliquer après le schéma pré-live")
 
   console.log("Prepare: tables Better Auth + SQL pré-live inchangé")
   await bootstrapAuthTables(url)
@@ -307,12 +322,13 @@ async function main() {
 
   console.log("\n== premier prisma migrate deploy ==")
   const first = runPrisma(["migrate", "deploy"], url)
-  if (
-    !first.includes(v2Migration) ||
-    !first.includes(hardenMigration) ||
-    !first.includes("successfully applied")
-  ) {
-    fail("le premier migrate deploy n'a pas appliqué les migrations live/régie/V2/harden")
+  if (!first.includes("successfully applied")) {
+    fail("le premier migrate deploy n'a pas appliqué les migrations en attente")
+  }
+  for (const name of pending) {
+    if (!first.includes(name)) {
+      fail(`le premier migrate deploy n'a pas appliqué ${name}`)
+    }
   }
 
   const afterFirst = await migrationRows(url)
@@ -337,6 +353,7 @@ async function main() {
     "LiveOverlayHeartbeat",
     "LiveRegieEvent",
     "LiveRegieRuntime",
+    "LiveRegiePreview",
     "LiveRegieTemplate",
     "LiveStreamSession",
     "LiveTestEvent",
@@ -378,7 +395,9 @@ async function main() {
   await resetDatabase(adminUrl, firedDb)
   const firedUrl = prismaUrl(firedDb)
   await bootstrapAuthTables(firedUrl)
-  const throughV2 = migrationDirs().filter((name) => name !== hardenMigration)
+  const throughV2 = dirs.slice(0, hardenIndex)
+  const pendingAfterV2 = dirs.slice(hardenIndex)
+  if (throughV2.length === 0) fail("aucune migration avant harden")
   for (const name of throughV2) {
     await execSqlFile(firedUrl, path.join(root, "prisma", "migrations", name, "migration.sql"))
   }
@@ -422,8 +441,13 @@ async function main() {
   await firedPrisma.$disconnect()
 
   const firedDeploy = runPrisma(["migrate", "deploy"], firedUrl)
-  if (!firedDeploy.includes(hardenMigration) || !firedDeploy.includes("successfully applied")) {
-    fail("la conversion fired n'a pas appliqué la migration harden")
+  if (!firedDeploy.includes("successfully applied")) {
+    fail("la conversion fired n'a pas appliqué les migrations en attente")
+  }
+  for (const name of pendingAfterV2) {
+    if (!firedDeploy.includes(name)) {
+      fail(`la conversion fired n'a pas appliqué ${name}`)
+    }
   }
   const check = client(firedUrl)
   const converted = await check.$queryRaw`
